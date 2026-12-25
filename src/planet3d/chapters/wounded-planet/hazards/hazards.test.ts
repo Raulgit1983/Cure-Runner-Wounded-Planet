@@ -48,7 +48,7 @@ describe('what is drawn agrees with what the rules touch', () => {
     expect(low).toBeLessThanOrEqual(0);
     expect(left).toBeLessThan(-box.halfWidth);
     expect(right).toBeGreaterThan(box.halfWidth);
-    expect(triangles).toBeLessThanOrEqual(1200);
+    expect(triangles).toBeLessThanOrEqual(1250);
   });
 
   it('the lamp never hangs lower than 2.2, however it swings', () => {

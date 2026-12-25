@@ -71,10 +71,11 @@ export const createSnag = (): Creature => {
     builder.loft({
       path: Array.from({ length: 10 }, (_, i) => {
         const angle = (Math.PI * i) / 9;
-        return at(-Math.cos(angle) * reach, Math.sin(angle) * rise - 0.08, depth + Math.sin(angle * 2 + twist) * 0.13);
+        return at(-Math.cos(angle) * reach, Math.sin(angle) * rise - 0.08 + Math.sin(angle * 5 + twist) * 0.025, depth + Math.sin(angle * 2 + twist) * 0.13);
       }),
       profile: (t) => {
-        const half = thick * (0.78 + 0.34 * Math.sin(Math.PI * t));
+        // Thick where it leaves the ground, thin where it goes back in, never smooth.
+        const half = thick * (1.3 - 0.62 * t + 0.09 * Math.sin(t * 21 + twist));
         return [half, half];
       },
       sides: 6,

@@ -1,6 +1,5 @@
 import { Color, Matrix4, Vector3 } from 'three';
-import type { ToyBuilder } from '../../render/toy';
-import { TOY_INK, type Point } from '../../render/toy';
+import { TOY_INK, ToyBuilder, type Point } from '../../render/toy';
 
 /**
  * Tiburoncín's round body and what is drawn on it. The shared kit lays its
@@ -28,6 +27,39 @@ export const skinAt = (toward: Vector3, out = new Vector3()) => {
   }
   return out;
 };
+
+/**
+ * The shared builder, plus paper: a cut-out that brings its own ink. Without an
+ * ink copy behind it no black specks look out where he turns away from us.
+ */
+export class PaperBuilder extends ToyBuilder {
+  private readonly paper = new Set<number>();
+  private sheets = 0;
+
+  /** What the graphics card draws: paper once, everything else with its ink. */
+  override get triangles() {
+    return super.triangles - this.sheets;
+  }
+
+  sheet(a: number, b: number, c: number) {
+    this.paper.add(a).add(b).add(c);
+    this.sheets += 1;
+    this.triangle(a, b, c);
+  }
+
+  override build() {
+    const made = super.build();
+    const all = made.hull.getIndex();
+    const kept: number[] = [];
+    if (all) {
+      for (let i = 0; i < all.count; i += 3) {
+        if (!this.paper.has(all.getX(i))) kept.push(all.getX(i), all.getX(i + 1), all.getX(i + 2));
+      }
+    }
+    made.hull.setIndex(kept);
+    return made;
+  }
+}
 
 /** Direction the skin faces there: across two tiny steps on it. */
 const facingAt = (toward: Vector3) => {
@@ -124,7 +156,7 @@ export const sheetAt = (toward: Vector3): Sheet => {
 };
 
 /** Draws on the skin through a sheet. `into` = the pivot the drawing hangs from. */
-export const createPen = (builder: ToyBuilder, sheet: Sheet, into: Matrix4 = new Matrix4()) => {
+export const createPen = (builder: PaperBuilder, sheet: Sheet, into: Matrix4 = new Matrix4()) => {
   const inverse = into.clone().invert();
   const press = ([x, y]: Point, lift: number, colour: Color) => {
     const toward = sheet.at.clone().addScaledVector(sheet.across, x).addScaledVector(sheet.up, y);
@@ -148,11 +180,11 @@ export const createPen = (builder: ToyBuilder, sheet: Sheet, into: Matrix4 = new
     for (let i = 0; i < count; i += 1) {
       const j = (i + 1) % count;
       for (let r = 0; r < rings.length - 1; r += 1) {
-        builder.triangle(rings[r][i], rings[r][j], rings[r + 1][i]);
-        builder.triangle(rings[r][j], rings[r + 1][j], rings[r + 1][i]);
+        builder.sheet(rings[r][i], rings[r][j], rings[r + 1][i]);
+        builder.sheet(rings[r][j], rings[r + 1][j], rings[r + 1][i]);
       }
       const inner = rings[rings.length - 1];
-      builder.triangle(inner[i], inner[j], centre);
+      builder.sheet(inner[i], inner[j], centre);
     }
   };
   return {
@@ -188,8 +220,8 @@ export const createPen = (builder: ToyBuilder, sheet: Sheet, into: Matrix4 = new
       for (let i = 0; i < last; i += 1) {
         const [a, b] = pairs[i];
         const [c, d] = pairs[i + 1];
-        builder.triangle(b, d, a);
-        builder.triangle(d, c, a);
+        builder.sheet(b, d, a);
+        builder.sheet(d, c, a);
       }
     }
   };

@@ -1,3 +1,4 @@
+import { Matrix4 } from 'three';
 import { bow, mixInk, type ToyBuilder } from '../../../render/toy';
 import { clamp01, smoothstep } from '../../../core/random';
 import { addCrack, at, pivot, POINT, strike, swing, type Creature } from './creature';
@@ -6,6 +7,9 @@ const DARK = '#1f2933';
 const COAT = '#6a7c8b';
 const BONE = '#ece0d6';
 const CORAL = '#ff7b72';
+/** Half height and half width of the head, from the neck to the nose. */
+const HEAD: ReadonlyArray<readonly [number, number]> = [[0.13, 0.12], [0.21, 0.21], [0.2, 0.215], [0.125, 0.14], [0.105, 0.115], [0.075, 0.085], [0.03, 0.035]];
+type Place = readonly [number, number, number];
 /** Height of his back bone. Low and broad, or he would look like a colt. */
 const HIGH = 0.4;
 
@@ -30,7 +34,7 @@ export const createHound = (): Creature => {
       sides: 5,
       paint: (t) => mixInk(COAT, DARK, t * 2)
     });
-  const spike = (builder: ToyBuilder, from: readonly [number, number, number], to: readonly [number, number, number], thick: number, ember: number) => {
+  const spike = (builder: ToyBuilder, from: Place, to: Place, thick: number, ember: number) => {
     builder.sway = ember;
     const [foot, tip] = [at(...from), at(...to)];
     builder.loft({
@@ -61,12 +65,13 @@ export const createHound = (): Creature => {
       spike(builder, [0.28, 0.17, 0], [0.38, 0.36, 0], 0.07, 1);
 
       builder.bone = 2;
+      // A broad forehead, a step down, a short blunt muzzle: a dog, not a wolf from a tale.
       builder.loft({
-        path: [at(0.16, 0.0, 0), at(0, 0.06, 0), at(-0.18, 0.03, 0), at(-0.4, -0.02, 0), at(-0.47, -0.03, 0)],
-        profile: (t) => (t < 0.1 ? [0.16, 0.15] : t < 0.3 ? [0.22, 0.21] : t < 0.6 ? [0.165, 0.16] : t < 0.8 ? [0.1, 0.105] : [0.05, 0.055]),
+        path: [at(0.18, -0.02, 0), at(0.08, 0.05, 0), at(-0.08, 0.07, 0), at(-0.17, 0.02, 0), at(-0.32, -0.01, 0), at(-0.41, -0.02, 0), at(-0.45, -0.02, 0)],
+        profile: (t) => HEAD[Math.round(t * 6)],
         sides: 7,
         depth: at(0, 0, 1),
-        paint: (t, theta) => mixInk(DARK, COAT, 0.45 + 0.5 * Math.sin(theta) - (t > 0.8 ? 0.4 : 0))
+        paint: (t, theta) => mixInk(DARK, COAT, 0.5 + 0.5 * Math.sin(theta) - (t > 0.9 ? 0.6 : 0))
       });
       // The jaw hangs a little open, with a row of teeth like Mateo's.
       builder.loft({
@@ -85,12 +90,16 @@ export const createHound = (): Creature => {
         });
       }
       builder.glow = 1;
-      for (const side of [1, -1]) builder.block({ a: 0.07, b: 0.05, c: 0.035, n: 2 }, 2, CORAL, at(-0.15, 0.1, 0.155 * side));
+      for (const side of [1, -1]) {
+        builder.block({ a: 0.078, b: 0.046, c: 0.035, n: 2 }, 2, CORAL, at(-0.1, 0.1, 0.19 * side), new Matrix4().makeRotationZ(0.42));
+      }
       builder.glow = 0;
+      // The brow comes down over it: that is what makes him a guard.
+      for (const side of [1, -1]) spike(builder, [0.03, 0.2, 0.175 * side], [-0.21, 0.1, 0.17 * side], 0.05, 0);
 
       builder.bone = 3;
-      spike(builder, [0, -0.02, 0.12], [0.06, 0.29, 0.19], 0.1, 0);
-      spike(builder, [0, -0.02, -0.12], [0.06, 0.29, -0.19], 0.1, 0);
+      spike(builder, [0, -0.02, 0.13], [0.07, 0.27, 0.2], 0.105, 0);
+      spike(builder, [0, -0.02, -0.13], [0.07, 0.27, -0.2], 0.105, 0);
       builder.bone = 4;
       spike(builder, [-0.05, -0.03, 0], [0.33, 0.26, 0], 0.085, 1);
       builder.bone = 5;
@@ -101,7 +110,7 @@ export const createHound = (): Creature => {
       leg(builder, 0.3, 0.13);
     },
     move({ beats, near, life, crumpled, calmed, id }) {
-      head.scale.setScalar(1.12);
+      head.scale.setScalar(1.2);
       // Turned a little across the path, so we see his flank and not only his nose.
       root.rotateY(id % 2 ? -0.38 : -0.24);
       const step = beats * Math.PI;
@@ -114,7 +123,7 @@ export const createHound = (): Creature => {
       }
       // Watching, and then flat: he knows somebody is about to fly over him.
       const duck = near > -0.4 ? smoothstep(0.95, 0.35, near) : 1 - clamp01((-near - 0.4) * 2);
-      head.rotation.z = -swing(beats) * 0.05 * life + duck * 0.22 + crumpled * 0.3;
+      head.rotation.z = -swing(beats) * 0.05 * life + duck * 0.2 - crumpled * 0.2;
       ears.rotation.z = -duck * 0.95 - crumpled * 1.1 - strike(beats) * 0.12 * life;
       tail.rotation.z = swing(beats * 2) * 0.09 * life - crumpled * 0.7;
       tail.rotation.y = Math.sin(beats * Math.PI * 2) * 0.6 * calmed * life;

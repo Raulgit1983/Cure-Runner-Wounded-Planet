@@ -12,13 +12,13 @@ import { createSharkModel } from './model';
  */
 
 /** High and always behind the notes (z < 0), so gold is drawn over him. */
-const FLIGHT = { x: 2.05, y: 3.35, z: -1.75, radiusX: 1, radiusY: 0.26, radiusZ: 0.95 };
-/** At the hero's shoulder, clear of his horns and of the path ahead. */
-const GUARD = { x: 1.4, y: 1.75, z: -0.9 };
+const FLIGHT = { x: 2.05, y: 3.12, z: -1.75, radiusX: 1, radiusY: 0.26, radiusZ: 0.95 };
+/** Over the hero's far shoulder. Not on the side the notes come from: they would cross his face. */
+const GUARD = { x: 0.3, y: 2.55, z: -1.05 };
 /** How far from the lens his nose may point, in radians. The tail shows behind. */
-const SIDEWAYS = 0.66;
+const SIDEWAYS = 0.56;
 /** Guarding, he looks a little ahead: that is where things come from. */
-const WATCH = 0.42;
+const WATCH = 0.56;
 /** Tail beats per second: at rest, with joy, in reduced motion. */
 const TAIL = { swim: 1.6, joy: 3.2, calm: 0.45 };
 const JOY_SECONDS = 1.15;
@@ -107,7 +107,8 @@ export const createShark: CreateShark = (kit) => {
     body.rotation.set(0, wave(0) * 0.07 - curl.value * 0.1, wave(0.5) * 0.045);
     stalk.rotation.set(-lift * 0.2, wave(0.9) * 0.26 + curl.value * 0.5, 0);
     // Turned a little, so its broad side is seen as in the drawing.
-    tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.7, wave(2.4) * 0.1);
+    // It leans out behind him: upright beside the back fin, the two are rabbit ears.
+    tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.7, wave(2.4) * 0.1 + turn.value * 0.95);
     dorsal.rotation.set(0, 0, wave(1.2) * 0.12);
     const flap = Math.sin(swim * 0.5) * beat;
     for (let i = 0; i < 2; i += 1) {
@@ -181,7 +182,7 @@ export const createShark: CreateShark = (kit) => {
           Math.sin(angle * 2 + 0.6) * FLIGHT.radiusY * wide +
           Math.sin(time * (calm ? 0.9 : 2.3)) * (calm ? 0.03 : 0.07) +
           // Guarding him he rises with every jump.
-          heroHeight * (0.56 + closeness * 0.44),
+          heroHeight * (0.56 + closeness * 0.24),
         mix(FLIGHT.z, GUARD.z, closeness) + Math.sin(angle) * FLIGHT.radiusZ * wide
       );
       if (loop > 0 && loop < 1) {

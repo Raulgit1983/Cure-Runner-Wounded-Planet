@@ -1,7 +1,7 @@
 import { Color, Matrix4, Object3D, Vector3 } from 'three';
 import type { Kit } from '../../contracts';
-import { createToy, ToyBuilder, type Point } from '../../render/toy';
-import { addFin, createPen, oval, paintBody, sheetAt, type Border, type Sheet } from './skin';
+import { createToy, type Point, type ToyBuilder } from '../../render/toy';
+import { addFin, createPen, oval, paintBody, PaperBuilder, sheetAt, type Border, type Sheet } from './skin';
 
 /**
  * Tiburoncín as Mateo has him: a fat drop of a body, enormous eyes at the sides
@@ -88,15 +88,17 @@ const finFrame = (position: Vector3, out: Vector3, flat: Vector3) => {
   return new Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(position);
 };
 
-const drawEye = (builder: ToyBuilder, sheet: Sheet, into: Matrix4, side: number) => {
+const drawEye = (builder: PaperBuilder, sheet: Sheet, into: Matrix4, side: number) => {
   const pen = createPen(builder, sheet, into);
-  // The thick lash above, the pale socket, the great pupil and three lights.
-  pen.shape(oval(side * 0.006, 0.014, 0.128, 0.142, 12), DARK, 0.014);
-  pen.shape(oval(0, -0.004, 0.107, 0.12, 12), WHITE, 0.022);
-  pen.shape(oval(-0.002, -0.004, 0.089, 0.108, 12), DARK, 0.03);
-  pen.shape(oval(-0.03, 0.045, 0.036, 0.038, 8), SHINE, 0.038);
-  pen.shape(oval(-0.012, -0.06, 0.02, 0.018, 6), SHINE, 0.038);
-  pen.shape(oval(0.045, 0.028, 0.013, 0.014, 6), SHINE, 0.038);
+  // As he draws it: a line round it, a lilac shade under the lid, white that
+  // shows towards the nose, a great dark pupil and three lights.
+  pen.shape(oval(0, 0.004, 0.121, 0.143, 16), DARK, 0.014);
+  pen.shape(oval(0, 0, 0.106, 0.126, 16), LILAC, 0.022);
+  pen.shape(oval(side * -0.004, -0.016, 0.1, 0.108, 16), WHITE, 0.028);
+  pen.shape(oval(side * 0.01, -0.006, 0.086, 0.103, 16), DARK, 0.036);
+  pen.shape(oval(side * 0.012 - 0.026, 0.04, 0.033, 0.036, 9), SHINE, 0.044);
+  pen.shape(oval(side * 0.012 - 0.008, -0.06, 0.018, 0.017, 7), SHINE, 0.044);
+  pen.shape(oval(side * 0.012 + 0.04, 0.026, 0.012, 0.013, 6), SHINE, 0.044);
 };
 
 /** The laugh: corners up, the upper lip waves like his, the chin is a deep bowl. */
@@ -111,7 +113,7 @@ const tooth = (x: number, half: number, long: number): Point[] => [
   [x - half, lip(x - half)], [x - half * 0.28, lip(x) - long], [x + half * 0.28, lip(x) - long], [x + half, lip(x + half)]
 ];
 
-const drawFace = (builder: ToyBuilder, sheet: Sheet, laugh: Matrix4, bite: Matrix4, bones: { body: number; laugh: number; bite: number }) => {
+const drawFace = (builder: PaperBuilder, sheet: Sheet, laugh: Matrix4, bite: Matrix4, bones: { body: number; laugh: number; bite: number }) => {
   builder.bone = bones.laugh;
   const open = createPen(builder, sheet, laugh);
   open.shape(LAUGH, MOUTH, 0.02, 0.018, [0, -0.12]);
@@ -160,16 +162,16 @@ const createRig = (mouth: Sheet, eyes: readonly [Sheet, Sheet]): SharkRig => {
 
 /** Builds him once: one buffer, two draws, twelve pivots to move. */
 export const createSharkModel = (kit: Kit) => {
-  const mouth = sheetAt(at(0, -0.13, 1));
-  const eyes = [sheetAt(at(-0.74, 0.3, 1)), sheetAt(at(0.74, 0.3, 1))] as const;
+  const mouth = sheetAt(at(0, -0.2, 1));
+  const eyes = [sheetAt(at(-0.72, 0.4, 1)), sheetAt(at(0.72, 0.4, 1))] as const;
   const rig = createRig(mouth, eyes);
-  const builder = new ToyBuilder();
+  const builder = new PaperBuilder();
   const hang = (node: Object3D) => {
     builder.bone = rig.bones.indexOf(node);
   };
 
   hang(rig.body);
-  paintBody(builder, kit.detail === 'light' ? 5 : 6, [hood, belly], [BLUE, WHITE, LILAC]);
+  paintBody(builder, kit.detail === 'light' ? 5 : 7, [hood, belly], [BLUE, WHITE, LILAC]);
   drawFace(builder, mouth, rig.laugh.matrix, rig.bite.matrix, {
     body: rig.bones.indexOf(rig.body),
     laugh: rig.bones.indexOf(rig.laugh),
@@ -230,7 +232,7 @@ export const createSharkModel = (kit: Kit) => {
     addFin(
       builder,
       { ...flipper, blade: side > 0 ? BLUE : LILAC, under: side > 0 ? LILAC : BLUE },
-      finFrame(at(0, 0, 0), at(side, -0.5, -0.25), at(side * 0.5, 1, 0.1).multiplyScalar(side))
+      finFrame(at(0, 0, 0), at(side, -0.5, -0.25), at(side * 0.4, 0.8, 0.6).multiplyScalar(side))
     );
     hang(rig.heels);
     addFin(
