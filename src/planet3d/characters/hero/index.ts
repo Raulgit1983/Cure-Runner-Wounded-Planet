@@ -2,7 +2,7 @@ import { Color, Group, Vector3 } from 'three';
 import {
   isAirPoseState,
   resolveCharacterPoseState,
-  type AirPoseState,
+  type CharacterPoseInput,
   type CharacterPoseState
 } from '@/game/systems/character/characterPoseState';
 import { PLANET_RADIUS } from '../../content/worldConfig';
@@ -81,7 +81,15 @@ export const createHero: CreateHero = (id, kit) => {
   const dimmed = [toy.part(BONE.eye), toy.part(BONE.gem)];
   const stand = new Vector3();
   let pose: CharacterPoseState = 'run';
-  let previousAirState: AirPoseState | null = null;
+  /** One question, asked again for every picture. */
+  const asked: CharacterPoseInput = {
+    finishResolved: false,
+    hitLockSeconds: 0,
+    landingLockSeconds: 0,
+    grounded: true,
+    velocityY: 0,
+    previousAirState: null
+  };
   let scale = 1;
 
   return {
@@ -117,15 +125,13 @@ export const createHero: CreateHero = (id, kit) => {
     },
     update(_time, seconds, camera, calm) {
       // The name of the pose is for the others; the picture is continuous.
-      pose = resolveCharacterPoseState({
-        finishResolved: motion.finished,
-        hitLockSeconds: motion.hitLockSeconds,
-        landingLockSeconds: motion.landingLockSeconds,
-        grounded: motion.grounded,
-        velocityY: motion.velocityY,
-        previousAirState
-      });
-      previousAirState = isAirPoseState(pose) ? pose : null;
+      asked.finishResolved = motion.finished;
+      asked.hitLockSeconds = motion.hitLockSeconds;
+      asked.landingLockSeconds = motion.landingLockSeconds;
+      asked.grounded = motion.grounded;
+      asked.velocityY = motion.velocityY;
+      pose = resolveCharacterPoseState(asked);
+      asked.previousAirState = isAirPoseState(pose) ? pose : null;
       mover.update(motion, seconds, calm);
       const { pose: now } = mover;
 
