@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { createRandom } from '../../core/random';
-import { createForestPlan, LOW_GROWTH, PATH_CLEARANCE } from './plan';
+import { createForestPlan, LOW_GROWTH, PATH_CLEARANCE, shiftForGoal } from './plan';
 import { createYawn, LONG_YAWN, longYawn, YAWN_SECONDS } from './yawns';
 
 describe('the plan of the forest', () => {
@@ -24,6 +24,17 @@ describe('the plan of the forest', () => {
 
   it('grows only low things between the path and us', () => {
     for (const spot of plan.glades) if (spot.latitude > 0 && spot.latitude < 0.3) expect(spot.size * 0.55).toBeLessThan(LOW_GROWTH);
+  });
+
+  it('brings a great tree to where the run ends', () => {
+    for (const angle of [-1, 0, 7.3, 33.4, 171.9]) {
+      const shift = shiftForGoal(plan.trees, angle);
+      expect(Math.abs(shift)).toBeLessThanOrEqual(Math.PI / 4 + 1e-9);
+      const nearest = Math.min(
+        ...plan.trees.filter(({ kind }) => kind === 'great').map((tree) => Math.abs(Math.sin((tree.angle + shift - angle) / 2)))
+      );
+      expect(nearest).toBeCloseTo(0);
+    }
   });
 
   it('has a light for the heart and fits the lights of the world', () => {

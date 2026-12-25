@@ -14,7 +14,7 @@ import { createFlock, type Flock } from './flock';
 import { createForestInk, createForestMaterial, createForestUniforms, type ForestKind } from './forestMaterial';
 import { createForestSky } from './forestSky';
 import { createGroundGeometry, createGroundMaterial, createThreadGeometry, createThreadMaterial, heightAt } from './ground';
-import { createForestPlan, directionOf, type Spot, type TreeKind } from './plan';
+import { createForestPlan, directionOf, shiftForGoal, type Spot, type TreeKind } from './plan';
 import { createSight } from './sight';
 import { moods } from './skin';
 import { poseTree, wrapAngle } from './treePose';
@@ -362,11 +362,9 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       }
     },
     endAt(angle) {
-      // The nearest great tree is taken there; the whole ring keeps its order.
-      const gap = (Math.PI * 2) / plan.trees.filter((tree) => tree.kind === 'great' && Math.abs(tree.latitude) < 1).length;
-      const first = plan.trees.find((tree) => tree.kind === 'great')?.angle ?? 0;
-      const off = angle + GOAL_AHEAD - first;
-      const shift = off - Math.round(off / gap) * gap;
+      // Before the first run there is no last bar line yet.
+      if (!Number.isFinite(angle)) return;
+      const shift = shiftForGoal(plan.trees, angle + GOAL_AHEAD);
       if (Math.abs(shift - wantedShift) < 1e-6 && aimed) return;
       wantedShift = shift;
       if (!aimed) for (const tree of trees) settle(tree, shift);

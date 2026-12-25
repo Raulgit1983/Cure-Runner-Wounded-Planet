@@ -153,3 +153,15 @@ export const createForestPlan = (): ForestPlan => {
 
   return { glades, heart: 0, sprouts, trees, spears, roots, leaves };
 };
+
+/**
+ * How far the whole ring of trees turns so that one great tree of the path
+ * stands exactly at `angle`. Never more than half the way to the next one.
+ */
+export const shiftForGoal = (trees: readonly TreeSpot[], angle: number) => {
+  const first = trees.find((tree) => tree.kind === 'great');
+  if (!first) return 0;
+  const gap = LAP / TREE_GROUPS;
+  const off = angle - first.angle;
+  return off - Math.round(off / gap) * gap;
+};
