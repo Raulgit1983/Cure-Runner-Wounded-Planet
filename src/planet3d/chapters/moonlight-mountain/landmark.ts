@@ -230,7 +230,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
       fragmentShader: `
         uniform vec3 uInk; uniform vec3 uSkyMid; varying float vHeight; flat varying float vKind;
         ${footGlsl}
-        void main() { gl_FragColor = vec4(mix(uInk, uSkyMid, smoothstep(0.35, -0.02, vHeight) * 0.6), solid(vHeight, vKind)); }`
+        void main() { gl_FragColor = vec4(mix(uInk, uSkyMid, smoothstep(mix(0.35, 0.62, uAfar), mix(-0.02, 0.16, uAfar), vHeight) * mix(0.6, 1.0, uAfar)), solid(vHeight, vKind)); }`
     })
   );
   for (const geometry of [disposer.add(createPeaks()), disposer.add(createFoot())]) {

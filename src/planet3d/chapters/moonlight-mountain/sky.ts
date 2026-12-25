@@ -164,17 +164,17 @@ export const createMountainSky = ({ uniforms, disposer }: Kit, own: MountainUnif
             vec4 map = texture2D(uMap, vAt * 0.5 + 0.5);
             float grain = texture2D(uDetail, vAt * 0.55).r;
             float inside = map.a * smoothstep(1.0, 0.985, r);
-            vec3 face = map.rgb * uMoon * (0.96 + 0.12 * uProgress + 0.12 * uMoonBeat) * (1.0 - grain * 0.07);
+            vec3 face = map.rgb * uMoon * (0.82 + 0.12 * uProgress + 0.24 * uMoonBeat) * (1.0 - grain * 0.07);
             // The line around it, drawn twice, as on his sheet; the second one opens with the beat.
             float side = smoothstep(0.30, 0.62, abs(vAt.x) / max(r, 0.001));
-            float outer = 1.055 + 0.050 * uMoonBeat + 0.02 * vAt.y;
+            float outer = 1.050 + 0.105 * uMoonBeat + 0.02 * vAt.y;
             float line = smoothstep(0.013, 0.005, abs(r - 0.985));
-            float second = smoothstep(0.013, 0.004, abs(r - outer)) * side * (0.55 + 0.45 * grain);
+            float second = smoothstep(0.013 + 0.010 * uMoonBeat, 0.004, abs(r - outer)) * side * (0.55 + 0.45 * grain);
             face = mix(face, vec3(0.10, 0.15, 0.18), line * 0.85);
             float out_ = max(r - 1.0, 0.0);
-            float glow = (exp(-out_ * 7.0) * (0.36 + 0.24 * uMoonBeat) + exp(-out_ * 2.0) * (0.17 + 0.07 * uMoonBeat)) * smoothstep(${HALO.toFixed(1)}, 1.7, r);
+            float glow = (exp(-out_ * 7.0) * (0.30 + 0.52 * uMoonBeat) + exp(-out_ * 2.0) * (0.15 + 0.17 * uMoonBeat)) * smoothstep(${HALO.toFixed(1)}, 1.7, r);
             vec3 halo = mix(uSkyGlow, uMoon, 0.6) * glow * (1.0 - inside);
-            halo += uMoon * second * (0.30 + 0.45 * uMoonBeat);
+            halo += uMoon * second * (0.26 + 0.74 * uMoonBeat);
             gl_FragColor = vec4(face * inside + halo, inside);
           }`
       })

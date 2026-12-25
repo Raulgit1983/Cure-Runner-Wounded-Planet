@@ -236,7 +236,7 @@ export const createSlab = (): BufferGeometry => {
   const first = builder.count;
   const face3 = new Vector3(-0.7, 0, 0.7);
   for (const [x, z, lean] of [[-0.2, 0.24, 0.34], [0.22, 0.1, -0.3]] as const) {
-    addShard(builder, random, { foot: new Vector3(x, -0.1, z), up: new Vector3(0, -1, 0), face: face3, lean, height: 1.25, width: 0.26, tip: 0.2, light: 0 });
+    addShard(builder, random, { foot: new Vector3(x, -0.1, z), up: new Vector3(0, -1, 0), face: face3, lean, height: 1.25, width: 0.26, tip: 0.2, light: 0, blunt: true });
   }
   const geometry = builder.build();
   const { aLight, aAlong, aSway } = geometry.attributes;
