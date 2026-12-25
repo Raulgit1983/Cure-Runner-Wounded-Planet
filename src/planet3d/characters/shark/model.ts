@@ -1,0 +1,240 @@
+import { Color, Matrix4, Object3D, Vector3 } from 'three';
+import type { Kit } from '../../contracts';
+import { createToy, ToyBuilder, type Point } from '../../render/toy';
+import { addFin, createPen, oval, paintBody, sheetAt, type Border, type Sheet } from './skin';
+
+/**
+ * Tiburoncín as Mateo has him: a fat drop of a body, enormous eyes at the sides
+ * of the head, a laugh as wide as his face. Nose to +z, one unit = one unit.
+ */
+const BLUE = '#69b4d2';
+const WHITE = '#fbfcf4';
+const LILAC = '#adb7df';
+const DARK = '#150112';
+const MOUTH = '#2a0820';
+const TONGUE = '#f98f90';
+const BLUSH = '#f9a5a0';
+const SHINE = '#fefffb';
+
+const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+/** Blue comes down between the eyes like a hood; the snout under it is white. */
+const hood: Border = (p) => {
+  const snout = p.z > 0 ? 0.16 * Math.exp(-((p.x / 0.215) ** 4)) : 0;
+  // Behind the gills the blue dips, then runs up over the tail.
+  return p.y - 0.075 - snout + 0.12 * Math.exp(-(((p.z + 0.38) / 0.24) ** 2));
+};
+/** The shaded belly, highest in the middle of his side. */
+const belly: Border = (p) => p.y + 0.285 - 0.06 * Math.max(0, -p.z);
+
+export interface SharkRig {
+  readonly root: Object3D;
+  readonly body: Object3D;
+  readonly stalk: Object3D;
+  readonly tail: Object3D;
+  readonly dorsal: Object3D;
+  /** His right and his left: seen from the front, left and right. */
+  readonly flippers: readonly [Object3D, Object3D];
+  readonly heels: Object3D;
+  /** Two drawings of one mouth; only one of them is shown. */
+  readonly laugh: Object3D;
+  readonly bite: Object3D;
+  readonly eyes: readonly [Object3D, Object3D];
+  /** In the order of the vertices' pivots. */
+  readonly bones: readonly Object3D[];
+}
+
+const pivot = (parent: Object3D | null, position = at(0, 0, 0)) => {
+  const node = new Object3D();
+  node.position.copy(position);
+  parent?.add(node);
+  return node;
+};
+/** A pivot lying on the skin: its y runs up the face, so a blink is a scale. */
+const pivotOn = (parent: Object3D, sheet: Sheet) => {
+  const node = pivot(parent, sheet.at);
+  node.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(sheet.across, sheet.up, sheet.facing));
+  node.updateMatrix();
+  return node;
+};
+
+/** Round piece between body and tail, blue above and lilac below. */
+const addStalk = (builder: ToyBuilder) => {
+  const sides = 8;
+  const rings: ReadonlyArray<readonly [number, number, number]> = [[0.16, 0.235, 0], [-0.04, 0.2, 0.01], [-0.2, 0.135, 0.025], [-0.36, 0.085, 0.03]];
+  const angle = (k: number) => ((k + 0.5) / sides) * Math.PI * 2;
+  for (let k = 0; k < sides; k += 1) {
+    const middle = Math.sin((angle(k) + angle(k + 1)) / 2);
+    const colour = new Color(middle > -0.3 ? BLUE : LILAC);
+    const strip = rings.map(([z, r, lift]) =>
+      [k, k + 1].map((side) => {
+        const out = at(Math.cos(angle(side)), Math.sin(angle(side)), 0);
+        return builder.vertex(at(out.x * r * 0.85, out.y * r + lift, z), out, colour, [z, side / sides]);
+      })
+    );
+    for (let i = 0; i < rings.length - 1; i += 1) {
+      const [a, b] = strip[i];
+      const [c, d] = strip[i + 1];
+      builder.triangle(a, c, b);
+      builder.triangle(b, c, d);
+    }
+  }
+};
+
+/** A fin's own frame: `out` away from the body, `flat` its broad side, nose as near +z as it goes. */
+const finFrame = (position: Vector3, out: Vector3, flat: Vector3) => {
+  const y = out.clone().normalize();
+  const x = flat.clone().addScaledVector(y, -flat.dot(y)).normalize();
+  return new Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(position);
+};
+
+const drawEye = (builder: ToyBuilder, sheet: Sheet, into: Matrix4, side: number) => {
+  const pen = createPen(builder, sheet, into);
+  // The thick lash above, the pale socket, the great pupil and three lights.
+  pen.shape(oval(side * 0.006, 0.014, 0.128, 0.142, 14), DARK, 0.014);
+  pen.shape(oval(0, -0.004, 0.107, 0.12, 14), WHITE, 0.022);
+  pen.shape(oval(-0.002, -0.004, 0.089, 0.108, 14), DARK, 0.03);
+  pen.shape(oval(-0.03, 0.045, 0.036, 0.038, 8), SHINE, 0.038);
+  pen.shape(oval(-0.012, -0.06, 0.02, 0.018, 6), SHINE, 0.038);
+  pen.shape(oval(0.045, 0.028, 0.013, 0.014, 6), SHINE, 0.038);
+};
+
+/** The laugh: corners up, the upper lip waves like his, the chin is a deep bowl. */
+const LAUGH: readonly Point[] = [
+  [-0.285, 0.075], [-0.272, -0.04], [-0.225, -0.14], [-0.135, -0.215], [0, -0.24], [0.135, -0.215], [0.225, -0.14], [0.272, -0.04],
+  [0.285, 0.075], [0.19, 0.035], [0.1, 0.038], [0, 0.05], [-0.1, 0.038], [-0.19, 0.035]
+];
+/** Height of the upper lip, where the teeth hang. */
+const lip = (x: number) => 0.05 + 0.3 * Math.max(0, Math.abs(x) - 0.17) - 0.13 * Math.min(0.1, Math.abs(x));
+/** Milk teeth: short, wide, with a blunt end. */
+const tooth = (x: number, half: number, long: number): Point[] => [
+  [x - half, lip(x - half)], [x - half * 0.28, lip(x) - long], [x + half * 0.28, lip(x) - long], [x + half, lip(x + half)]
+];
+
+const drawFace = (builder: ToyBuilder, sheet: Sheet, laugh: Matrix4, bite: Matrix4, bones: { body: number; laugh: number; bite: number }) => {
+  builder.bone = bones.laugh;
+  const open = createPen(builder, sheet, laugh);
+  open.shape(LAUGH, MOUTH, 0.02, 0.018);
+  open.shape([[-0.17, -0.18], [-0.09, -0.222], [0, -0.232], [0.09, -0.222], [0.17, -0.18], [0.15, -0.1], [0.06, -0.062], [-0.04, -0.066], [-0.14, -0.108]], TONGUE, 0.028);
+  for (const [x, half, long] of [[-0.2, 0.042, 0.052], [-0.108, 0.046, 0.06], [-0.01, 0.046, 0.052], [0.09, 0.046, 0.06], [0.186, 0.042, 0.052]]) {
+    open.shape(tooth(x, half, long), WHITE, 0.034, 0.009);
+  }
+
+  // The same mouth shut on the air: a grin of teeth.
+  builder.bone = bones.bite;
+  const shut = createPen(builder, sheet, bite);
+  shut.shape([[-0.27, 0.05], [-0.2, -0.045], [-0.08, -0.085], [0.08, -0.085], [0.2, -0.045], [0.27, 0.05], [0.12, 0.028], [0, 0.036], [-0.12, 0.028]], WHITE, 0.02, 0.018);
+  shut.line([[-0.25, 0.02], [-0.19, -0.03], [-0.13, 0.0], [-0.065, -0.045], [0, -0.006], [0.065, -0.045], [0.13, 0.0], [0.19, -0.03], [0.25, 0.02]], () => 0.009, DARK, 0.029);
+
+  builder.bone = bones.body;
+  const face = createPen(builder, sheet);
+  for (const side of [-1, 1]) {
+    // The corner of a smile, a nostril, and a brow like a thumb print.
+    face.line([[side * 0.262, 0.05], [side * 0.292, 0.072], [side * 0.315, 0.062]], (t) => 0.015 - 0.009 * t, DARK, 0.022);
+    face.shape(oval(side * 0.07, 0.215, 0.028, 0.016, 6, side * -0.5), DARK, 0.012);
+  }
+};
+
+
+const createRig = (mouth: Sheet, eyes: readonly [Sheet, Sheet]): SharkRig => {
+  const root = pivot(null);
+  const body = pivot(root);
+  const stalk = pivot(body, at(0, 0.05, -0.5));
+  const tail = pivot(stalk, at(0, 0.03, -0.33));
+  const dorsal = pivot(body, at(0, 0.34, -0.14));
+  const flippers = [pivot(body, at(-0.36, -0.12, 0.02)), pivot(body, at(0.36, -0.12, 0.02))] as const;
+  const heels = pivot(body, at(0, -0.31, -0.2));
+  const laugh = pivotOn(body, mouth);
+  const bite = pivotOn(body, mouth);
+  const lids = [pivotOn(body, eyes[0]), pivotOn(body, eyes[1])] as const;
+  return {
+    root, body, stalk, tail, dorsal, flippers, heels, laugh, bite, eyes: lids,
+    bones: [root, body, stalk, tail, dorsal, ...flippers, heels, laugh, bite, ...lids]
+  };
+};
+
+/** Builds him once: one buffer, two draws, twelve pivots to move. */
+export const createSharkModel = (kit: Kit) => {
+  const mouth = sheetAt(at(0, -0.13, 1));
+  const eyes = [sheetAt(at(-0.74, 0.3, 1)), sheetAt(at(0.74, 0.3, 1))] as const;
+  const rig = createRig(mouth, eyes);
+  const builder = new ToyBuilder();
+  const hang = (node: Object3D) => {
+    builder.bone = rig.bones.indexOf(node);
+  };
+
+  hang(rig.body);
+  paintBody(builder, kit.detail === 'light' ? 5 : 6, [hood, belly], [BLUE, WHITE, LILAC]);
+  drawFace(builder, mouth, rig.laugh.matrix, rig.bite.matrix, {
+    body: rig.bones.indexOf(rig.body),
+    laugh: rig.bones.indexOf(rig.laugh),
+    bite: rig.bones.indexOf(rig.bite)
+  });
+  eyes.forEach((sheet, i) => {
+    const side = i ? 1 : -1;
+    hang(rig.eyes[i]);
+    drawEye(builder, sheet, rig.eyes[i].matrix, side);
+    hang(rig.body);
+    const pen = createPen(builder, sheet);
+    pen.shape(oval(side * -0.05, 0.2, 0.034, 0.022, 7, side * -0.45), DARK, 0.012);
+    // Blush with its three pencil ticks, and the gills behind it.
+    pen.shape(oval(side * 0.02, -0.185, 0.062, 0.038, 9), BLUSH, 0.01);
+    for (const x of [-0.026, 0, 0.026]) pen.line([[side * 0.02 + x + 0.004, -0.168], [side * 0.02 + x - 0.004, -0.2]], () => 0.005, DARK, 0.017);
+    const flank = createPen(builder, sheetAt(at(side, 0.02, -0.02)));
+    for (const [x, half] of [[0.09, 0.115], [0, 0.12], [-0.085, 0.095]]) {
+      const toNose = side > 0 ? -x : x;
+      flank.line(
+        [-1, -0.4, 0.3, 1].map((t): Point => [toNose - side * 0.035 * t * t, t * half + 0.01]),
+        (t) => 0.004 + 0.013 * Math.sin(Math.PI * Math.min(1, t + 0.12)),
+        DARK,
+        0.007
+      );
+    }
+  });
+
+  hang(rig.body);
+  // Light on his forehead, as in the drawing.
+  createPen(builder, sheetAt(at(-0.42, 0.95, 0.75))).line([[-0.11, -0.05], [-0.05, 0.015], [0.03, 0.04], [0.1, 0.035]], (t) => 0.004 + 0.018 * Math.sin(Math.PI * t), SHINE, 0.006);
+  hang(rig.stalk);
+  addStalk(builder);
+  hang(rig.tail);
+  addFin(builder, {
+    lead: [[0.13, -0.04], [0.09, 0.14], [0, 0.32], [-0.13, 0.48], [-0.3, 0.6], [-0.35, 0.61]],
+    trail: [[-0.13, -0.02], [-0.19, 0.11], [-0.26, 0.25], [-0.32, 0.4], [-0.37, 0.54], [-0.37, 0.59]],
+    thick: 0.045, edge: WHITE, blade: BLUE
+  });
+  addFin(
+    builder,
+    {
+      lead: [[0.12, -0.04], [0.02, 0.12], [-0.11, 0.24], [-0.26, 0.33]],
+      trail: [[-0.13, -0.02], [-0.17, 0.09], [-0.22, 0.2], [-0.28, 0.32]],
+      thick: 0.04, edge: LILAC, blade: LILAC
+    },
+    new Matrix4().makeRotationZ(Math.PI)
+  );
+  hang(rig.dorsal);
+  addFin(builder, {
+    lead: [[0.22, -0.04], [0.15, 0.13], [0.03, 0.27], [-0.13, 0.36], [-0.24, 0.365]],
+    trail: [[-0.2, -0.04], [-0.18, 0.07], [-0.19, 0.17], [-0.24, 0.27], [-0.265, 0.34]],
+    thick: 0.06, edge: WHITE, blade: BLUE
+  });
+  [-1, 1].forEach((side, i) => {
+    hang(rig.flippers[i]);
+    // Blue above with a white front edge, pale below.
+    const flipper = { lead: [[0.15, -0.05], [0.16, 0.12], [0.1, 0.28], [-0.02, 0.38], [-0.07, 0.385]], trail: [[-0.15, -0.05], [-0.16, 0.1], [-0.17, 0.23], [-0.14, 0.34], [-0.1, 0.375]], thick: 0.055, edge: WHITE } as const;
+    addFin(
+      builder,
+      { ...flipper, blade: side > 0 ? BLUE : LILAC, under: side > 0 ? LILAC : BLUE },
+      finFrame(at(0, 0, 0), at(side, -0.5, -0.25), at(side * 0.5, 1, 0.1).multiplyScalar(side))
+    );
+    hang(rig.heels);
+    addFin(
+      builder,
+      { lead: [[0.11, -0.04], [0.1, 0.1], [0.01, 0.21], [-0.04, 0.215]], trail: [[-0.1, -0.04], [-0.12, 0.08], [-0.11, 0.17], [-0.07, 0.205]], thick: 0.04, edge: BLUE, blade: LILAC },
+      finFrame(at(side * 0.17, 0, 0), at(side * 0.45, -1, -0.25), at(side, 0.4, 0).multiplyScalar(side))
+    );
+  });
+
+  const toy = createToy(kit, builder, { bones: rig.bones, thickness: 0.014, marks: 1.1 });
+  return { rig, toy, triangles: builder.triangles };
+};
