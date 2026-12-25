@@ -18,6 +18,7 @@ import {
   type JourneyStageDefinition,
   type JourneyStageKey
 } from '@/game/content/journeyStages';
+import { applyRenderScale, scaledShake } from '@/game/config/renderScale';
 import { journeyConfig } from '@/game/content/journeyConfig';
 import {
   CHARACTER_RENDER_ORIGIN,
@@ -231,6 +232,7 @@ export class JourneyScene extends Phaser.Scene {
   }
 
   init(data?: { stage?: JourneyStageKey }) {
+    applyRenderScale(this);
     this.stageKey = data?.stage ?? 'wounded-planet';
     this.stage = journeyStages[this.stageKey] ?? journeyStages['wounded-planet'];
   }
@@ -758,7 +760,7 @@ export class JourneyScene extends Phaser.Scene {
 
       if (event.type === 'pulse_drop') {
         this.feedback.impact = Math.max(this.feedback.impact, Math.min(1, event.intensity * 0.32));
-        this.cameras.main.shake(90, 0.0032, true);
+        this.cameras.main.shake(90, scaledShake(0.0032), true);
 
         const state = sessionState.snapshot();
         const runFailed = this.runnerLoop.snapshot().runFailed;

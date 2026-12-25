@@ -4,6 +4,7 @@ import { uiText } from '@/ui/nativeText';
 import Phaser from 'phaser';
 import { createRewardArt } from './rewardArt';
 
+import { scaledZoom } from '@/game/config/renderScale';
 import { journeyConfig } from '@/game/content/journeyConfig';
 import type { JourneyStageDefinition, JourneyStageKey } from '@/game/content/journeyStages';
 import {
@@ -328,7 +329,7 @@ export class FinishFlow {
         this.isMoonlight ? 255 : 186,
         false
       );
-      this.scene.cameras.main.zoomTo(1.06, 460, 'Cubic.easeOut');
+      this.scene.cameras.main.zoomTo(scaledZoom(1.06), 460, 'Cubic.easeOut');
       this.host.emitLightMotes(this.ingredient.x, this.ingredient.y, {
         count: 10,
         spread: 48,

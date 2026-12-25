@@ -1,6 +1,7 @@
 import { uiText } from '@/ui/nativeText';
 import Phaser from 'phaser';
 
+import { applyRenderScale, logicalPointer } from '@/game/config/renderScale';
 import { journeyConfig } from '@/game/content/journeyConfig';
 import { journeyStages, type JourneyStageKey } from '@/game/content/journeyStages';
 import {
@@ -64,6 +65,7 @@ export class LevelEntryScene extends Phaser.Scene {
   }
 
   init(data?: { stage?: JourneyStageKey }) {
+    applyRenderScale(this);
     this.stageKey = data?.stage ?? 'wounded-planet';
     this.transitioning = false;
   }
@@ -688,8 +690,9 @@ export class LevelEntryScene extends Phaser.Scene {
     let tracking = false;
 
     band.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      startX = pointer.x;
-      startY = pointer.y;
+      const point = logicalPointer(this, pointer);
+      startX = point.x;
+      startY = point.y;
       tracking = true;
     });
 
@@ -700,8 +703,9 @@ export class LevelEntryScene extends Phaser.Scene {
 
       tracking = false;
 
-      const deltaX = pointer.x - startX;
-      const deltaY = pointer.y - startY;
+      const point = logicalPointer(this, pointer);
+      const deltaX = point.x - startX;
+      const deltaY = point.y - startY;
 
       if (Math.abs(deltaX) >= SWIPE_THRESHOLD_PX && Math.abs(deltaX) > Math.abs(deltaY)) {
         // Swiping left brings the next character in from the right.
@@ -711,9 +715,9 @@ export class LevelEntryScene extends Phaser.Scene {
 
       if (Math.abs(deltaX) <= TAP_SLOP_PX && Math.abs(deltaY) <= TAP_SLOP_PX) {
         // A tap on a side portrait selects it; a tap on the active one does nothing.
-        if (pointer.x < centerX - CAROUSEL_SLOT_OFFSET_X * 0.5) {
+        if (point.x < centerX - CAROUSEL_SLOT_OFFSET_X * 0.5) {
           step(-1);
-        } else if (pointer.x > centerX + CAROUSEL_SLOT_OFFSET_X * 0.5) {
+        } else if (point.x > centerX + CAROUSEL_SLOT_OFFSET_X * 0.5) {
           step(1);
         }
       }

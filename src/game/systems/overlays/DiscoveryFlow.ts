@@ -8,6 +8,7 @@ import {
   type DiscoveryBeatId,
   type DiscoveryBeatDefinition
 } from '@/game/content/overlayText';
+import { scaledZoom } from '@/game/config/renderScale';
 import { journeyConfig } from '@/game/content/journeyConfig';
 import { createPanelButton } from '@/ui/panelButton';
 import {
@@ -166,7 +167,7 @@ export class DiscoveryFlow {
 
     if (!nextBeat) {
       this.host.resumeIfAllowed();
-      this.scene.cameras.main.zoomTo(1, 170, 'Cubic.easeOut');
+      this.scene.cameras.main.zoomTo(scaledZoom(1), 170, 'Cubic.easeOut');
     }
   }
 
@@ -200,7 +201,7 @@ export class DiscoveryFlow {
     }
 
     if (this.scene.cameras?.main) {
-      this.scene.cameras.main.zoomTo(1, 120, 'Cubic.easeOut');
+      this.scene.cameras.main.zoomTo(scaledZoom(1), 120, 'Cubic.easeOut');
     }
   }
 
@@ -249,7 +250,7 @@ export class DiscoveryFlow {
       duration: 190,
       ease: 'Back.easeOut'
     });
-    this.scene.cameras.main.zoomTo(1.02, 170, 'Cubic.easeOut');
+    this.scene.cameras.main.zoomTo(scaledZoom(1.02), 170, 'Cubic.easeOut');
   }
 
   private createStage(x: number, y: number) {

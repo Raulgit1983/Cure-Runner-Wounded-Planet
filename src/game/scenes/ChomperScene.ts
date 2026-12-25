@@ -3,6 +3,7 @@ import { JourneyPoster } from '@/ui/JourneyPoster';
 import { uiText } from '@/ui/nativeText';
 import Phaser from 'phaser';
 
+import { applyRenderScale, logicalPointer } from '@/game/config/renderScale';
 import { getCharacter } from '@/game/content/playableCharacters';
 import arenaUrl from '@/assets/chomper/runtime/arena-v1.webp';
 import { localPreferenceStore } from '@/game/services/persistence/localPreferenceStore';
@@ -58,6 +59,10 @@ export class ChomperScene extends Phaser.Scene {
   private readonly onVisibility = () => { if (document.hidden) this.onBlur(); };
 
   constructor() { super('chomper'); }
+
+  init() {
+    applyRenderScale(this);
+  }
 
   preload() {
     ChomperArtRenderer.preload(this);
@@ -122,7 +127,7 @@ export class ChomperScene extends Phaser.Scene {
     this.modal = this.add.container(0, 0, [scrim, panel, this.modalTitle, this.modalBody, action, home]).setDepth(10);
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.y > 120) this.jump();
+      if (logicalPointer(this, pointer).y > 120) this.jump();
     });
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('blur', this.onBlur);

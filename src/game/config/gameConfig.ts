@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { journeyConfig } from '@/game/content/journeyConfig';
+import { framebufferSize } from '@/game/config/renderScale';
 import { BootScene } from '@/game/scenes/BootScene';
 
 export const createGameConfig = (parent: string): Phaser.Types.Core.GameConfig => {
@@ -8,15 +8,15 @@ export const createGameConfig = (parent: string): Phaser.Types.Core.GameConfig =
     banner: false,
     type: Phaser.AUTO,
     parent,
-    width: journeyConfig.logicalSize.width,
-    height: journeyConfig.logicalSize.height,
+    width: framebufferSize.width,
+    height: framebufferSize.height,
     backgroundColor: '#10141d',
     scene: [BootScene],
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: journeyConfig.logicalSize.width,
-      height: journeyConfig.logicalSize.height
+      width: framebufferSize.width,
+      height: framebufferSize.height
     },
     input: {
       activePointers: 2,

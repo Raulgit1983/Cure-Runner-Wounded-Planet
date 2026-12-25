@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 
 import { importWithRecovery } from '@/app/importWithRecovery';
 import sharkTextureUrl from '@/assets/creatures/tiburoncin-ok.png';
+import { applyRenderScale } from '@/game/config/renderScale';
+import { journeyConfig } from '@/game/content/journeyConfig';
 import { journeyStages, type JourneyStageKey } from '@/game/content/journeyStages';
 import { getFirstLevel } from '@/game/content/levels/levelRegistry';
 import { listRuntimeCharacterPoses } from '@/game/content/playableCharacters';
@@ -27,6 +29,10 @@ export class BootScene extends Phaser.Scene {
 
   constructor() {
     super('boot');
+  }
+
+  init() {
+    applyRenderScale(this);
   }
 
   preload() {
@@ -85,8 +91,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   private showError() {
-    const centerX = Math.round(this.scale.width * 0.5);
-    const centerY = Math.round(this.scale.height * 0.5);
+    const centerX = Math.round(journeyConfig.logicalSize.width * 0.5);
+    const centerY = Math.round(journeyConfig.logicalSize.height * 0.5);
 
     // Surface a tap-to-reload only on the (rare) load failure path. This is the
     // one case where the neutral handoff intentionally becomes a visible screen.
