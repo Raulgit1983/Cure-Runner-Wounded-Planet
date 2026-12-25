@@ -67,6 +67,10 @@ export const localPreferenceStore = {
       return;
     }
 
-    window.localStorage.removeItem(STORAGE_KEY);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Nothing was stored if storage is blocked.
+    }
   }
 };

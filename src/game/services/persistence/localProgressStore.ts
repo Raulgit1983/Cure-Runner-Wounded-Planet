@@ -33,13 +33,18 @@ export const localProgressStore = {
       return;
     }
 
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        awakeningLevel: clamp01(snapshot.awakeningLevel),
-        collectedSparks: Math.max(0, Math.floor(snapshot.collectedSparks))
-      })
-    );
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          awakeningLevel: clamp01(snapshot.awakeningLevel),
+          collectedSparks: Math.max(0, Math.floor(snapshot.collectedSparks))
+        })
+      );
+    } catch {
+      // Storage can be blocked (private mode, cookies off, an embedding frame).
+      // Progress then lives for this visit only; the run must not break.
+    }
   },
 
   clear() {
@@ -47,6 +52,10 @@ export const localProgressStore = {
       return;
     }
 
-    window.localStorage.removeItem(STORAGE_KEY);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Nothing was stored if storage is blocked.
+    }
   }
 };

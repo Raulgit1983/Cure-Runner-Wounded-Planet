@@ -7,7 +7,36 @@ const chunkFailurePatterns = [
   /error loading dynamically imported module/i
 ];
 
-const canUseSessionStorage = () => typeof window !== 'undefined' && 'sessionStorage' in window;
+/**
+ * Reading `window.sessionStorage` throws when storage is blocked (cookies off,
+ * some private modes, an embedding frame). A successful import must never fail
+ * because of the retry flag, so every access goes through here.
+ */
+const retryFlag = {
+  isSet(): boolean {
+    try {
+      return window.sessionStorage.getItem(CHUNK_RETRY_KEY) !== null;
+    } catch {
+      // Without storage a reload could loop, so behave as if we already retried.
+      return true;
+    }
+  },
+  set() {
+    try {
+      window.sessionStorage.setItem(CHUNK_RETRY_KEY, '1');
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  clear() {
+    try {
+      window.sessionStorage.removeItem(CHUNK_RETRY_KEY);
+    } catch {
+      // Nothing was stored.
+    }
+  }
+};
 
 const isRecoverableChunkError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
@@ -15,26 +44,13 @@ const isRecoverableChunkError = (error: unknown) => {
   return chunkFailurePatterns.some((pattern) => pattern.test(message));
 };
 
-const clearChunkRetryFlag = () => {
-  if (!canUseSessionStorage()) {
-    return;
-  }
-
-  window.sessionStorage.removeItem(CHUNK_RETRY_KEY);
-};
-
 export const importWithRecovery = async <T>(loader: () => Promise<T>) => {
   try {
     const loaded = await loader();
-    clearChunkRetryFlag();
+    if (typeof window !== 'undefined') retryFlag.clear();
     return loaded;
   } catch (error) {
-    if (
-      isRecoverableChunkError(error) &&
-      canUseSessionStorage() &&
-      !window.sessionStorage.getItem(CHUNK_RETRY_KEY)
-    ) {
-      window.sessionStorage.setItem(CHUNK_RETRY_KEY, '1');
+    if (typeof window !== 'undefined' && isRecoverableChunkError(error) && !retryFlag.isSet() && retryFlag.set()) {
       window.location.reload();
 
       return new Promise<never>(() => undefined);
