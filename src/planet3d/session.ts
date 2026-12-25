@@ -58,11 +58,29 @@ export interface SessionOptions {
 }
 
 const FINALE_BPM = 96;
-/** Seconds into the finale. */
-const PULL_BACK_FROM = 1.5;
-const PULL_BACK_SECONDS = 4;
-const LINE_AT = 4.2;
-const CARD_AT = 7;
+const FINALE_BEAT = 60 / FINALE_BPM;
+/**
+ * Seconds into the finale. The camera leaves the hero, rests half way while
+ * Tiburoncín circles him, and goes on out; then one wave of light runs from the
+ * hero to the far side, climbs the roots, and lets the words appear.
+ */
+const HALF_WAY = { from: 0.7, to: 2.5, at: 0.46 };
+const ALL_OUT = { from: 3.5, to: 5.6 };
+const LOOP = { from: 1.5, to: 3.7 };
+const WAVE = { from: 3.7, to: 6 };
+const ROOTS_FROM = 5.3;
+const ROOTS_EVERY = 5;
+const SPIRAL = { from: 5.1, to: 7 };
+const LINE_AT = 6.1;
+const CARD_AT = 8.4;
+/** How much larger the hero is drawn from far away, as on a tiny planet. */
+const FAR_SCALE = 1.25;
+/** Beyond this angle from the hero a light is out of his sight, in radians. */
+const IN_SIGHT = 0.75;
+/** The opening: a slow turn with the biggest hub in front, faintly breathing. */
+const OPENING_SPIN = { from: 0.06, perSecond: 0.045 };
+const OPENING_NOTES = 10;
+const FINALE_NOTES = 34;
 /** Way back down to the hero for another lap. */
 const RETURN_SECONDS = 2.4;
 const HINT_SECONDS = 9;
@@ -98,6 +116,17 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
   let rippleIn = 0;
   let music: PlanetMusic | null = null;
   const at = new Vector3();
+  const heart = layout.hubs.reduce((best, hub) => (hub.radius > best.radius ? hub : best), layout.hubs[0]);
+  /** Height of the little hops of joy, on the beat: two, then a rest. */
+  const hop = (calm: boolean) => {
+    const beat = Math.max(0, finaleTime - 0.3) / FINALE_BEAT;
+    if (calm) return 0.08 * Math.sin(beat * Math.PI * 0.5) ** 2;
+    const inBar = beat % 4;
+    if (inBar >= 2 || finaleTime < 0.3) return 0;
+    const t = Math.min(1, (inBar % 1) / 0.86);
+    return (inBar < 1 ? 0.36 : 0.5) * 4 * t * (1 - t);
+  };
+  let hopped = 0;
   const chest = () => at.set(0, PLANET_RADIUS + hero.motion.height + 0.85, 0.1);
 
   const hud = createPlanetHud(options.layer, {
@@ -111,6 +140,7 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
   hud.hideEnd();
   hud.setLight(0, total);
   hud.setInARow(0);
+  notes.spiralCount = OPENING_NOTES;
 
   const openSound = () => {
     if (music) return;
@@ -136,7 +166,11 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
     hud.setLight(0, total);
     hud.setInARow(0);
     for (let index = 0; index < total; index += 1) planet.setLight(index, 0);
+    planet.garden.sleep();
   };
+
+  const inSight = ([x, y]: Direction) =>
+    x * Math.sin(planet.travel) + y * Math.cos(planet.travel) > Math.cos(IN_SIGHT);
 
   const wake = (light: number) => {
     // A hit may have dimmed it again while its light was on the way.
@@ -164,16 +198,29 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
       case 'collect': {
         notes.locate(event.note, planet.travel, at);
         effects.sparkle(at, clamp01(event.inARow / 24));
-        if (event.light >= 0) {
-          const { light } = event;
+        const { light } = event;
+        if (light >= 0 && inSight(lights[light])) {
           effects.send(at, lights[light], () => wake(light));
+        } else {
+          // The rest of the planet wakes out of sight: here a plant answers.
+          const site = planet.garden.claim(planet.travel);
+          const arrive = () => {
+            if (light >= 0) wake(light);
+            if (site !== null && phase !== 'intro') {
+              planet.garden.wake(site);
+              const { angle, latitude } = planet.garden.sites[site];
+              planet.emitWave(angle, (latitude * Math.PI * PLANET_RADIUS) / 180, 0.45);
+            }
+          };
+          if (site !== null) effects.send(at, planet.garden.sites[site].direction, arrive);
+          else if (light >= 0) effects.send(at, lights[light], arrive);
         }
         if (audible()) {
           const delay = ((event.note.beat - model.beats) * 60) / Math.max(30, model.tempo);
           music?.pluck(event.collected - 1, Math.min(0.2, delay), event.inARow);
         }
         if (event.inARow % 10 === 0) cheer = 1.3;
-        hud.setLight(model.lit.size, total);
+        hud.setLight(model.light * total, total);
         hud.setInARow(event.inARow);
         break;
       }
@@ -182,7 +229,7 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
         effects.stumble(hero.motion.height);
         nudge = 1;
         if (audible()) music?.stumble();
-        hud.setLight(model.lit.size, total);
+        hud.setLight(model.light * total, total);
         hud.setInARow(0);
         break;
       case 'shield-ready':
@@ -205,7 +252,9 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
         phase = 'finale';
         finaleTime = 0;
         rippleIn = 0;
+        hopped = 0;
         hero.motion.finished = true;
+        notes.spiralCount = FINALE_NOTES;
         hud.setVisible(false);
         hud.setHint(false);
         clock.setBpm(FINALE_BPM);
@@ -219,10 +268,34 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
 
   const startRunning = () => {
     phase = 'running';
+    planet.spin = 0;
+    if (!model.lit.has(heart.light)) planet.setLight(heart.light, 0);
     hintTime = 0;
     model.begin();
     hud.setVisible(true);
     hud.setHint(laps === 0);
+  };
+
+  /** The first picture: his planet, its largest hub just alive, a few notes. */
+  const open = () => {
+    const { opening } = rig;
+    const turned = OPENING_SPIN.from + rig.introTime * OPENING_SPIN.perSecond;
+    planet.spin = (turned - planet.travel) * opening;
+    const pulse = options.reducedMotion() ? 0.5 : clock.pulse;
+    planet.setLight(heart.light, (0.5 + 0.3 * pulse) * smoothstep(0.2, 0.8, opening));
+    notes.spiral = 0.8 * smoothstep(0.45, 1, opening);
+  };
+
+  /** One wave from the hero to the far side; then light keeps climbing. */
+  const shine = (calm: boolean) => {
+    const glory = uniforms.uGlory.value;
+    const t = clamp01((finaleTime - WAVE.from) / (WAVE.to - WAVE.from));
+    glory.x = (t * 0.7 + smoothstep(0, 1, t) * 0.3) * (Math.PI + 0.6);
+    glory.y = smoothstep(WAVE.from, WAVE.from + 0.5, finaleTime);
+    glory.w = Math.sin(Math.PI * Math.min(1, t * 1.04)) ** 0.6 * (calm ? 0.4 : 1);
+    const climbing = finaleTime - ROOTS_FROM;
+    glory.z = climbing < 0 ? -1 : -0.3 + ((climbing % ROOTS_EVERY) / ROOTS_EVERY) * 2.4;
+    if (t > 0.1) planet.garden.wakeAll();
   };
 
   const step = (seconds: number) => {
@@ -241,19 +314,27 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
 
     const { motion } = hero;
     const { jumper } = model;
-    motion.height = jumper.height;
+    const calm = options.reducedMotion();
+    const celebrating = phase === 'finale' || phase === 'end';
+    motion.height = celebrating ? hop(calm) : jumper.height;
     motion.velocityY = jumper.velocityY;
     motion.grounded = jumper.grounded;
     motion.hitLockSeconds = model.hitLock;
     motion.landingLockSeconds = model.landingLock;
     runtime.ground = { beats: model.beats, perSecond: model.tempo / 60 };
 
-    const calm = options.reducedMotion();
-    if (phase === 'finale' || phase === 'end') {
+    if (celebrating) {
       finaleTime += seconds;
       // The song goes on over a planet that has come to rest.
       clock.setBpm(FINALE_BPM);
-      rig.pullBack = clamp01((finaleTime - PULL_BACK_FROM) / PULL_BACK_SECONDS);
+      rig.pullBack =
+        HALF_WAY.at * smoothstep(HALF_WAY.from, HALF_WAY.to, finaleTime) +
+        (1 - HALF_WAY.at) * smoothstep(ALL_OUT.from, ALL_OUT.to, finaleTime);
+      shark.loop = calm ? 0 : clamp01((finaleTime - LOOP.from) / (LOOP.to - LOOP.from));
+      shine(calm);
+      // A puff every time he touches the ground, while he is close enough.
+      if (hopped > 0.02 && motion.height <= 0.02 && rig.pullBack < 0.6 && !calm) effects.dust(0, 0.4);
+      hopped = motion.height;
       rippleIn -= seconds;
       if (rippleIn <= 0) {
         rippleIn = (60 / FINALE_BPM) * 4;
@@ -264,7 +345,6 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
         phase = 'end';
         hud.showEnd({ notes: model.collected, inARow: model.bestInARow });
       }
-      if (finaleTime < 3.4) cheer = Math.max(cheer, 0.6);
     } else {
       clock.setBpm(model.tempo);
       if (phase === 'running') clock.sync(model.beats);
@@ -288,14 +368,22 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
     hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
     notes.spiral =
       phase === 'finale' || phase === 'end'
-        ? smoothstep(1.2, 4.5, finaleTime)
+        ? smoothstep(SPIRAL.from, SPIRAL.to, finaleTime)
         : phase === 'intro' && returning > 0
           ? Math.min(notes.spiral, smoothstep(0.35, 1, returning / RETURN_SECONDS))
           : 0;
+    if (phase === 'intro' && returning === 0 && laps === 0) open();
+    const { uGlory } = uniforms;
+    if (phase === 'intro' && laps > 0) uGlory.value.y = Math.min(uGlory.value.y, returning / RETURN_SECONDS);
+    if (phase === 'running') uGlory.value.set(0, 0, -1, 0);
+    const far = 1 + FAR_SCALE * Math.max(rig.opening, smoothstep(0, 1, rig.pullBack));
+    hero.scale = far;
+    shark.scale = far;
   };
 
   const place = (seconds: number) => {
     effects.density = runtime.particles;
+    effects.calm = options.reducedMotion();
     notes.update(
       model.course.notes,
       planet.travel,

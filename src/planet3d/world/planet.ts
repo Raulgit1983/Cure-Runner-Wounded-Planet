@@ -22,6 +22,7 @@ import { WAVE_SLOTS, type WorldUniforms } from '../render/worldUniforms';
 import { createLensGeometry, createMetalworkGeometry } from './metalwork';
 import { createPanelGeometry, createPanelMaterial } from './panels';
 import { lightForProgress, type PlanetLayout } from './planetLayout';
+import { createGarden, type Garden } from './garden';
 import { createRoots } from './roots';
 import {
   createBandageGeometry,
@@ -35,8 +36,12 @@ export interface Planet {
   /** Rotates under the hero. Parent notes and hazards here. */
   readonly node: Group;
   readonly layout: PlanetLayout;
+  /** Small plants along the path. */
+  readonly garden: Garden;
   /** Radians run so far. The hero stands on this track angle. */
   travel: number;
+  /** Opening only: radians added to the turn, so the shot can be composed. */
+  spin: number;
   /**
    * Target light of one panel or hub (0..1). It eases in over `update`.
    * Indices: `layout.panels[i].light` and `layout.hubs[i].light`.
@@ -150,6 +155,7 @@ export const createPlanet = (
             vec3 lit = mix(uCore * vec3(0.30, 0.66, 0.42), uCore * 1.02, heart) * beat;
             lit += vec3(1.0, 1.0, 0.92) * exp(-r * r * 14.0) * 0.55;
             lit *= 1.0 - marks.x * 0.16;
+            lit *= 1.0 + gloryRing(vWorld) * 0.9 + gloryPassed(vWorld) * 0.32;
             colour = mix(colour, lit * (0.9 + 0.55 * vLight), smoothstep(0.02, 0.9, vLight));
             colour *= 1.0 - smoothstep(0.86, 1.0, r) * 0.75;
             gl_FragColor = vec4(colour, 1.0);
@@ -377,6 +383,8 @@ export const createPlanet = (
     core, panels, metal, metalInk, lenses, flatInk, veins, moss, bandage,
     roots, rootsInk, cuffs, cuffsInk, buds, atmosphere
   );
+  const garden = createGarden(layout, uniforms, disposer);
+  node.add(garden.node);
   for (const child of node.children) child.frustumCulled = false;
 
   const waveAges = new Float32Array(WAVE_SLOTS).fill(-1);
@@ -384,6 +392,7 @@ export const createPlanet = (
   let nextWave = 0;
   let awake = 0;
   let travel = 0;
+  let spin = 0;
   const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   const measure = () => {
@@ -396,12 +405,19 @@ export const createPlanet = (
   return {
     node,
     layout,
+    garden,
     get travel() {
       return travel;
     },
     set travel(value) {
       travel = value;
-      node.rotation.z = value % (Math.PI * 2);
+      node.rotation.z = (value + spin) % (Math.PI * 2);
+    },
+    get spin() {
+      return spin;
+    },
+    set spin(value) {
+      spin = value;
     },
     get awake() {
       return awake;
@@ -442,6 +458,7 @@ export const createPlanet = (
       if (object.parent !== node) node.add(object);
     },
     update(seconds) {
+      garden.update(seconds);
       // Quick to wake, slow to fade.
       const wake = 1 - Math.exp(-seconds * 6.5);
       const fade = 1 - Math.exp(-seconds * 2.6);

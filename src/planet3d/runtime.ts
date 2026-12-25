@@ -61,6 +61,8 @@ export interface PlanetRuntime {
   ground: GroundDrive | null;
   readonly time: number;
   readonly running: boolean;
+  /** The title belongs on the picture right now. */
+  readonly introTitle: boolean;
   onStep(listener: StepListener): () => void;
   /** After every placement, with the seconds that passed (0 between steps). */
   onPlace(listener: StepListener): () => void;
@@ -187,8 +189,12 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
       uniforms.uPulse.value = pulse;
       applyMood(planet.awake);
       rig.update(seconds, time, pulse, hero.motion.height, calm);
+      // The first look at the planet has a little more light in its shadows.
+      uniforms.uFillSky.value.multiplyScalar(1 + rig.opening * 0.35);
+      uniforms.uFillGround.value.multiplyScalar(1 + rig.opening * 0.35);
       sky.moonSize = rig.moonSize;
-      sky.update(time, rig.camera, calm);
+      sky.moonRise = rig.away;
+      sky.update(time, rig.camera, calm, planet.travel);
       drift.update(time, planet.travel, calm);
       hero.update(time, rig.camera);
       shark.update(time, seconds, hero.motion.height, rig.camera);
@@ -216,7 +222,7 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
 
     const draw = () => {
       scene.updateMatrixWorld();
-      pipeline.render();
+      pipeline.render(rig.away);
     };
 
     const advance = (seconds: number) => {
@@ -266,6 +272,9 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
       },
       get running() {
         return running;
+      },
+      get introTitle() {
+        return rig.introTime < INTRO_TITLE_SECONDS;
       },
       get particles() {
         return particles;

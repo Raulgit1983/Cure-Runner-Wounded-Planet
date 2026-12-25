@@ -29,9 +29,11 @@ export interface Sky {
   readonly node: Group;
   /** Angular radius of the moon, in radians. */
   moonSize: number;
+  /** 0..1: up and out over the planet's shoulder, as on the cover. */
+  moonRise: number;
   /** World-space direction of the moon. */
   readonly moonDirection: Vector3;
-  update(time: number, camera: PerspectiveCamera, reducedMotion: boolean): void;
+  update(time: number, camera: PerspectiveCamera, reducedMotion: boolean, travel: number): void;
 }
 
 export const createSky = (
@@ -41,6 +43,7 @@ export const createSky = (
 ): Sky => {
   const node = new Group();
   const random = createRandom(88);
+  const cloudTravel = { value: 0 };
 
   const dome = new Mesh(
     disposer.add(new SphereGeometry(DOME, 32, 24)),
@@ -50,7 +53,7 @@ export const createSky = (
         side: BackSide,
         depthWrite: false,
         depthTest: false,
-        uniforms: { ...uniforms, uMoonDir: { value: MOON_DIRECTION } },
+        uniforms: { ...uniforms, uMoonDir: { value: MOON_DIRECTION }, uCloudTravel: cloudTravel },
         vertexShader: `
           varying vec3 vDir;
           void main() {
@@ -61,16 +64,16 @@ export const createSky = (
           uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow;
           uniform vec3 uCloud; uniform vec3 uMoonDir;
           uniform sampler2D uPatina; uniform sampler2D uDetail;
-          uniform float uTime;
+          uniform float uTime; uniform float uCloudTravel;
           varying vec3 vDir;
           void main() {
             vec3 dir = normalize(vDir);
             float around = atan(dir.z, dir.x);
             float height = dir.y;
             // Long soft washes, like the horizontal pencil sky of the cover.
-            vec2 drift = vec2(uTime * 0.0016, 0.0);
+            vec2 drift = vec2(uTime * 0.0016 + uCloudTravel, 0.0);
             float wash = texture2D(uPatina, vec2(around * 0.32, height * 2.3) + drift).r;
-            float wisps = texture2D(uPatina, vec2(around * 0.8 + wash * 0.10, height * 6.0) - drift * 2.0).g;
+            float wisps = texture2D(uPatina, vec2(around * 0.8 + wash * 0.10, height * 6.0) + drift * 2.0).g;
             float h = height + (wash - 0.5) * 0.16;
             vec3 colour = mix(uSkyLow, uSkyMid, smoothstep(-0.36, 0.02, h));
             colour = mix(colour, uSkyTop, smoothstep(-0.02, 0.34, h));
@@ -188,13 +191,13 @@ export const createSky = (
         blendSrc: SrcAlphaFactor,
         blendDst: OneMinusSrcAlphaFactor,
         depthWrite: false,
-        uniforms: { uMap: { value: moonTexture }, uMoon: uniforms.uMoon },
+        uniforms: { uMap: { value: moonTexture }, uMoon: uniforms.uMoon, uProgress: uniforms.uProgress },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
-          uniform sampler2D uMap; uniform vec3 uMoon; varying vec2 vUv;
+          uniform sampler2D uMap; uniform vec3 uMoon; uniform float uProgress; varying vec2 vUv;
           void main() {
             vec4 map = texture2D(uMap, vUv);
-            gl_FragColor = vec4(map.rgb * uMoon * 1.12, map.a);
+            gl_FragColor = vec4(map.rgb * uMoon * (1.12 + 0.2 * uProgress), map.a);
           }`
       })
     )
@@ -236,23 +239,38 @@ export const createSky = (
   const yAxis = new Vector3();
   const zAxis = new Vector3();
   let moonSize = 0.16;
+  let moonRise = 0;
 
   return {
     node,
     moonDirection: MOON_DIRECTION,
+    get moonRise() {
+      return moonRise;
+    },
+    set moonRise(value) {
+      moonRise = value;
+    },
     get moonSize() {
       return moonSize;
     },
     set moonSize(value) {
       moonSize = value;
     },
-    update(time, camera, reducedMotion) {
+    update(time, camera, reducedMotion, travel) {
+      // Clouds follow the run from very far away.
+      cloudTravel.value = travel * (reducedMotion ? 0.012 : 0.026);
       twinkle.value = reducedMotion ? 0 : 1;
       node.position.copy(camera.position);
       const distance = DOME * 0.9;
       const radius = Math.tan(moonSize) * distance;
       for (const [mesh, scale] of [[moon, 1], [halo, 2.6]] as const) {
-        mesh.position.copy(MOON_DIRECTION).multiplyScalar(distance);
+        // Measured in moon radii, so every screen shows the same share of it.
+        right.setFromMatrixColumn(camera.matrixWorld, 0);
+        mesh.position
+          .copy(MOON_DIRECTION)
+          .multiplyScalar(distance)
+          .addScaledVector(right, -radius * 0.16 * moonRise);
+        mesh.position.y += radius * 0.5 * moonRise;
         mesh.quaternion.copy(camera.quaternion);
         mesh.scale.setScalar(radius * scale);
       }

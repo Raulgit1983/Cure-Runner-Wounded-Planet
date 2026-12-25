@@ -18,6 +18,7 @@ import type { Planet } from '../world/planet';
  * The drawings are taller and wider than what counts as a touch.
  */
 const POOL = 6;
+const DRAWN_HEIGHT = 1.16;
 const DARK = new Color('#2c1a36');
 const BODY = new Color('#5b2f55');
 const TIP = new Color('#ff6a4a');
@@ -256,6 +257,8 @@ export const createHazardField = (
             vec3 colour = pencilLight(albedo, n, view, marks);
             // Its own rim, so the dark shape never sinks into a dark sky.
             colour += mix(vec3(0.52, 0.20, 0.34), uCore * 0.4, uEased) * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.4) * 0.8;
+            // A thin cold edge cuts the silhouette out of ground and sky.
+            colour += vec3(0.62, 0.78, 1.0) * smoothstep(0.42, 0.14, clamp(dot(n, view), 0.0, 1.0)) * (0.34 + marks.x * 0.3) * (1.0 - uEased);
             colour += tip * heat * (0.38 + 0.30 * uPulse);
             gl_FragColor = vec4(colour, 1.0);
           }`
@@ -323,7 +326,7 @@ export const createHazardField = (
           } else if (piece.id) {
             // The finale sends them home: down through the crack.
             const size = Math.max(0, 1 - retreat);
-            piece.node.scale.set(0.6 + 0.4 * size, Math.max(0.001, size), 0.6 + 0.4 * size);
+            piece.node.scale.set(0.6 + 0.4 * size, Math.max(0.001, size * DRAWN_HEIGHT), 0.6 + 0.4 * size);
             piece.eased.value += (1 - piece.eased.value) * (1 - Math.exp(-seconds * 7));
             if (retreat === 0 || size === 0) {
               piece.id = 0;
@@ -338,7 +341,8 @@ export const createHazardField = (
           free.id = hazard.id;
           free.eased.value = 0;
           free.node.visible = true;
-          free.node.scale.setScalar(1);
+          // Drawn taller than what counts as a touch, so it reads early.
+          free.node.scale.set(1.06, DRAWN_HEIGHT, 1.06);
           planet.placeOnTrack(free.node, hazard.beat * BEAT_ANGLE);
           // No two of them stand the same way round.
           if (hazard.id % 2) free.node.rotateY(hazard.kind === 'snag' ? Math.PI : 2.3);

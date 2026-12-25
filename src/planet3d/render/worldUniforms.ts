@@ -1,5 +1,6 @@
 import { Color, Vector3, Vector4 } from 'three';
-import { moods, type Mood } from '../content/worldConfig';
+import { moods, moodStops, type Mood, type MoodId } from '../content/worldConfig';
+import { smoothstep } from '../core/random';
 import type { PencilTextures } from './pencilTextures';
 
 /** Ripples of light that can cross the panels at the same time. */
@@ -18,6 +19,11 @@ export const createWorldUniforms = (textures: PencilTextures, lightCount: number
   uLight: { value: new Float32Array(lightCount) },
   uWave: { value: Array.from({ length: WAVE_SLOTS }, () => new Vector4(0, 1, 0, -1)) },
   uWavePower: { value: new Float32Array(WAVE_SLOTS) },
+  /**
+   * The finale. x: radians the wave has gone from the hero, y: light it leaves
+   * behind, z: where the glow is along the roots, w: strength of its ring.
+   */
+  uGlory: { value: new Vector4(0, 0, -1, 0) },
   uKeyDir: { value: new Vector3(-0.56, 0.76, -0.14).normalize() },
   uKey: { value: new Color() },
   uRimDir: { value: new Vector3(0.78, 0.22, -0.6).normalize() },
@@ -64,16 +70,19 @@ const toLinear = (mood: Mood): LinearMood => ({
 
 /** Blends night, teal and dawn along the overall progress (0..1). */
 export const createMoodBlender = (uniforms: WorldUniforms) => {
-  const steps = [toLinear(moods.night), toLinear(moods.teal), toLinear(moods.dawn)];
+  const linear = Object.fromEntries(
+    Object.entries(moods).map(([id, mood]) => [id, toLinear(mood)])
+  ) as Record<MoodId, LinearMood>;
+  const names = Object.keys(linear.night.colours);
   return (progress: number) => {
-    const position = Math.min(0.9999, Math.max(0, progress)) * (steps.length - 1);
-    const index = Math.floor(position);
-    const local = position - index;
-    // Hold each mood a little so the three movements read as three places.
-    const t = local * local * (3 - 2 * local);
-    const from = steps[index];
-    const to = steps[index + 1];
-    for (const name of Object.keys(from.colours)) {
+    let index = 0;
+    while (index < moodStops.length - 2 && progress > moodStops[index + 1][0]) index += 1;
+    const [start, fromId] = moodStops[index];
+    const [end, toId] = moodStops[index + 1];
+    const t = smoothstep(start, end, progress);
+    const from = linear[fromId];
+    const to = linear[toId];
+    for (const name of names) {
       const target = uniforms[name as keyof WorldUniforms].value as Color;
       target.copy(from.colours[name]).lerp(to.colours[name], t);
     }

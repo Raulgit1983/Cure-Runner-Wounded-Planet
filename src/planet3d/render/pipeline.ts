@@ -11,9 +11,7 @@ import {
   type PerspectiveCamera,
   type Scene
 } from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { QualitySettings } from '../core/qualityLadder';
 import type { WorldUniforms } from './worldUniforms';
@@ -22,13 +20,18 @@ import type { WorldUniforms } from './worldUniforms';
  * Scene -> half-resolution bloom of what is brighter than paper white -> one
  * final pass (miniature blur, grade, film shoulder, paper, vignette, sRGB).
  *
+ * The multisampled picture is resolved exactly once: bloom is added to a plain
+ * copy. Blending into the multisampled target would make a phone load and
+ * resolve all of its samples a second time.
+ *
  * The film curve leaves everything below 0.72 exactly as it is and only rolls
  * off the lights, keeping hue. A full ACES curve would shift Mateo's drawings.
  */
 export interface Pipeline {
   readonly renderer: WebGLRenderer;
   setSize(width: number, height: number, quality: QualitySettings): void;
-  render(): void;
+  /** `wide`: 0..1, how far out the camera is. From afar everything is in focus. */
+  render(wide: number): void;
   dispose(): void;
 }
 
@@ -116,44 +119,74 @@ export const createPipeline = (
   const canFloat =
     renderer.extensions.has('EXT_color_buffer_float') ||
     renderer.extensions.has('EXT_color_buffer_half_float');
-  const target = new WebGLRenderTarget(1, 1, {
-    type: canFloat ? HalfFloatType : UnsignedByteType,
-    samples: 4
-  });
-  const composer = new EffectComposer(renderer, target);
-  const scenePass = new RenderPass(scene, camera);
-  const bloom = new UnrealBloomPass(new Vector2(2, 2), 0.62, 0.72, 1.0);
+  const type = canFloat ? HalfFloatType : UnsignedByteType;
+  /** Drawn directly without multisampling, or filled from `drawn` with it. */
+  const picture = new WebGLRenderTarget(1, 1, { type });
+  let drawn: WebGLRenderTarget | null = null;
+  const bloom = new UnrealBloomPass(new Vector2(2, 2), 0.52, 0.66, 1.0);
   (bloom.highPassUniforms as Record<string, { value: number }>).smoothWidth.value = 0.35;
-  const finalPass = new ShaderPass(createFinalMaterial(uniforms), 'tDiffuse');
-  composer.addPass(scenePass);
-  composer.addPass(bloom);
-  composer.addPass(finalPass);
+  const copyMaterial = new ShaderMaterial({
+    name: 'planet3d-resolve',
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }`
+  });
+  const finalMaterial = createFinalMaterial(uniforms);
+  const quad = new FullScreenQuad(finalMaterial);
 
   let frame = 0;
+  let tilt = 0;
   return {
     renderer,
     setSize(width, height, quality) {
       const ratio = Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio);
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
-      composer.setPixelRatio(ratio);
-      composer.setSize(width, height);
-      bloom.setSize(width * ratio * quality.bloomScale, height * ratio * quality.bloomScale);
-      const local = finalPass.material.uniforms;
-      local.uTexel.value.set(1 / (width * ratio), 1 / (height * ratio));
-      local.uTilt.value = quality.tiltShift ? 4.5 * ratio : 0;
+      const w = Math.max(1, Math.floor(width * ratio));
+      const h = Math.max(1, Math.floor(height * ratio));
+      picture.setSize(w, h);
+      if (drawn && drawn.samples !== quality.samples) {
+        drawn.dispose();
+        drawn = null;
+      }
+      if (quality.samples > 0) {
+        drawn ??= new WebGLRenderTarget(w, h, { type, samples: quality.samples });
+        drawn.setSize(w, h);
+      }
+      bloom.setSize(w * quality.bloomScale, h * quality.bloomScale);
+      const local = finalMaterial.uniforms;
+      local.tDiffuse.value = picture.texture;
+      local.uTexel.value.set(1 / w, 1 / h);
+      tilt = quality.tiltShift ? 4.5 * ratio : 0;
       local.uAspect.value = width / height;
     },
-    render() {
+    render(wide) {
+      finalMaterial.uniforms.uTilt.value = tilt * (1 - wide);
       frame = (frame + 1) % 512;
-      finalPass.material.uniforms.uGrainTime.value = uniforms.uTime.value === 0 ? 0 : frame * 0.37;
+      finalMaterial.uniforms.uGrainTime.value = uniforms.uTime.value === 0 ? 0 : frame * 0.37;
       renderer.info.reset();
-      composer.render(0);
+      renderer.setRenderTarget(drawn ?? picture);
+      renderer.render(scene, camera);
+      if (drawn) {
+        copyMaterial.uniforms.tDiffuse.value = drawn.texture;
+        quad.material = copyMaterial;
+        renderer.setRenderTarget(picture);
+        quad.render(renderer);
+      }
+      bloom.render(renderer, picture, picture, 0, false);
+      quad.material = finalMaterial;
+      renderer.setRenderTarget(null);
+      quad.render(renderer);
     },
     dispose() {
       bloom.dispose();
-      finalPass.dispose();
-      composer.dispose();
+      copyMaterial.dispose();
+      finalMaterial.dispose();
+      quad.dispose();
+      drawn?.dispose();
+      picture.dispose();
     }
   };
 };

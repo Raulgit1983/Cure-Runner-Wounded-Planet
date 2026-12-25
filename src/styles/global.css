@@ -959,6 +959,8 @@ body::before {
 .entry-flow__header { padding-top: 52px; }
 .entry-shell__quick-actions { left: calc(12px + env(safe-area-inset-left, 0px)); max-width: none; flex-flow: row wrap; justify-content: flex-end; }
 .entry-shell__quick-action { white-space: nowrap; }
+/* A narrow window with a mouse: it would wrap over the title. */
+@media (max-width: 480px) { .entry-shell__quick-action--ghost { display: none; } }
 .hud__eyebrow { font-size: 12px; letter-spacing: 0.04em; opacity: 1; }
 .hud__value { font-size: 17px; }
 .hud__hint { font-size: 15px; line-height: 1.4; }

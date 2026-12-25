@@ -14,6 +14,18 @@ export const lightingGlsl = /* glsl */ `
   uniform float uPulse;
   uniform float uTime;
   uniform float uProgress;
+  uniform vec4 uGlory;
+
+  float gloryAngle(vec3 world) { return acos(clamp(normalize(world).y, -1.0, 1.0)); }
+  /** Light that stays where the finale's wave has already been. */
+  float gloryPassed(vec3 world) {
+    float angle = gloryAngle(world);
+    return smoothstep(angle - 0.05, angle + 0.55, uGlory.x) * uGlory.y;
+  }
+  float gloryRing(vec3 world) {
+    float away = gloryAngle(world) - uGlory.x;
+    return uGlory.w * exp(-away * away * 34.0);
+  }
 
   // marks: x = strokes, y = crossed strokes, z = paper grain
   vec3 pencilLight(vec3 albedo, vec3 n, vec3 view, vec3 marks) {
@@ -108,10 +120,14 @@ export const createToonMaterial = (
       varying float vAlong;
       void main() {
         vec3 p = swayed(position);
-        vec4 world = modelMatrix * vec4(p, 1.0);
+        mat4 place_ = modelMatrix;
+        #ifdef USE_INSTANCING
+          place_ = modelMatrix * instanceMatrix;
+        #endif
+        vec4 world = place_ * vec4(p, 1.0);
         vWorld = world.xyz;
         vLocal = p;
-        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vNormalW = normalize(mat3(place_) * normal);
         vColour = color;
         vMark = aMark;
         vAlong = aAlong;
@@ -153,6 +169,7 @@ export const createToonMaterial = (
         float side = 1.0 - clamp(dot(normalize(vNormalW), normalize(vWorld)), 0.0, 1.0);
         emission += uCore * light * pow(side, 2.0) * (0.10 + 0.07 * uPulse);
         emission += uCore * lightWaves(up) * 0.75;
+        emission += albedo * gloryPassed(vWorld) * 0.34 + uCore * gloryRing(vWorld) * 0.7;
         `
             : ''
         }
@@ -160,10 +177,13 @@ export const createToonMaterial = (
           glow === 'root'
             ? `
         // Light climbs each root as the planet wakes, then keeps travelling.
-        float reach = smoothstep(vAlong - 0.25, vAlong, light * 1.3);
+        float reach = smoothstep(vAlong - 0.25, vAlong, light * 1.3) * step(0.0005, vAlong);
         float travel = pow(0.5 + 0.5 * sin(vAlong * 15.0 - uTime * 1.7), 14.0);
         float vein = smoothstep(0.18, 0.55, marks.x);
         emission += uCore * reach * (vein * 0.16 + travel * 0.55);
+        float climb = vAlong - uGlory.z;
+        emission += uCore * uGlory.y * (exp(-climb * climb * 45.0) * 1.1 + 0.12 * step(vAlong, uGlory.z) * vein);
+        emission += albedo * uGlory.y * 0.35;
         albedo = mix(albedo, vec3(0.36, 0.47, 0.36), reach * vAlong * 0.55);
         `
             : ''
@@ -204,9 +224,13 @@ export const createInkHullMaterial = (
       ${swayGlsl}
       attribute vec3 aHull;
       void main() {
-        vec4 world = modelMatrix * vec4(swayed(position), 1.0);
+        mat4 place_ = modelMatrix;
+        #ifdef USE_INSTANCING
+          place_ = modelMatrix * instanceMatrix;
+        #endif
+        vec4 world = place_ * vec4(swayed(position), 1.0);
         float away = distance(cameraPosition, world.xyz);
-        world.xyz += normalize(mat3(modelMatrix) * aHull) * (uThickness + away * 0.0011);
+        world.xyz += normalize(mat3(place_) * aHull) * (uThickness + away * 0.0011);
         gl_Position = projectionMatrix * viewMatrix * world;
       }
     `,

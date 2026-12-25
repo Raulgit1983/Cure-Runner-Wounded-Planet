@@ -81,6 +81,14 @@ const HUB_TABLE: ReadonlyArray<readonly [number, number, number]> = [
   [300, -83, 1.6]
 ];
 
+/** Mateo's crossed plasters, on the camera side where they pass close by. */
+export const PLASTER = { length: 2.3, width: 0.74 } as const;
+export const PLASTER_SPOTS = [
+  { longitude: 60, latitude: 9.5, turn: 0.35, size: 1 },
+  // Beside the biggest hub, for the opening shot.
+  { longitude: 285, latitude: 9.5, turn: -0.5, size: 1.12 }
+] as const;
+
 const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],

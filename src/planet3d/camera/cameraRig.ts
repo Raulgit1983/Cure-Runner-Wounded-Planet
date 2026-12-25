@@ -14,8 +14,8 @@ interface Framing {
 }
 
 const PORTRAIT: Framing = {
-  position: new Vector3(-7, PLANET_RADIUS + 3.4, 6.4),
-  target: new Vector3(3, PLANET_RADIUS + 0.2, -0.9),
+  position: new Vector3(-7.3, PLANET_RADIUS + 3.75, 6.75),
+  target: new Vector3(3.05, PLANET_RADIUS - 0.2, -0.9),
   fov: 55
 };
 const LANDSCAPE: Framing = {
@@ -43,6 +43,10 @@ export interface CameraRig {
   speed: number;
   /** 0..1: a small dip after a landing or a stumble. */
   nudge: number;
+  /** 0..1: how far out the camera is, in the opening or in the finale. */
+  readonly away: number;
+  /** 1 in the opening shot, 0 once it has come down to the hero. */
+  readonly opening: number;
   /** Angular radius the moon should have in this shot. */
   readonly moonSize: number;
   resize(width: number, height: number): void;
@@ -62,7 +66,7 @@ export const createCameraRig = (): CameraRig => {
   const middle = new Vector3();
   let aspect = 1;
   /** Finale only: slides the picture to leave room for the words, in screens. */
-  const room = { x: 0, y: 0, width: 1, height: 1 };
+  const room = { x: 0, y: 0, title: 0, width: 1, height: 1 };
   let introTime = INTRO_SECONDS;
   let pullBack = 0;
   let speed = 0;
@@ -70,6 +74,9 @@ export const createCameraRig = (): CameraRig => {
   let follow = 0;
   let moonSize = 0.14;
   let introMoon = 0.2;
+  let opening = 0;
+  let away = 0;
+  const start = new Vector3();
 
   const bezier = (out: Vector3, a: Vector3, b: Vector3, c: Vector3, t: number) =>
     out
@@ -104,6 +111,12 @@ export const createCameraRig = (): CameraRig => {
     set nudge(value) {
       nudge = value;
     },
+    get away() {
+      return away;
+    },
+    get opening() {
+      return opening;
+    },
     get moonSize() {
       return moonSize;
     },
@@ -115,7 +128,8 @@ export const createCameraRig = (): CameraRig => {
       // Beside the planet on a phone on its side, under it everywhere else.
       const sideways = aspect >= 1 && height <= 520;
       room.x = sideways ? 0.16 : 0;
-      room.y = sideways ? 0 : mix(0.13, 0.03, clamp01((height - 560) / 300));
+      room.title = sideways ? 0.07 : 0;
+      room.y = sideways ? 0 : mix(0.165, 0.03, clamp01((height - 600) / 260));
       const t = smoothstep(PORTRAIT_ASPECT, LANDSCAPE_ASPECT, aspect);
       chase.position.lerpVectors(PORTRAIT.position, LANDSCAPE.position, t);
       chase.target.lerpVectors(PORTRAIT.target, LANDSCAPE.target, t);
@@ -133,14 +147,15 @@ export const createCameraRig = (): CameraRig => {
       // Slide so the moon peeks out over the planet's shoulder, as on the cover.
       const across = new Vector3(-MOON_DIRECTION.z, 0, MOON_DIRECTION.x).normalize();
       wide.position.addScaledVector(across, -distance * Math.tan(half * share) * 0.34);
-      introMoon = half * share * 1.08;
+      introMoon = half * share * 1.02;
     },
     update(seconds, time, pulse, heroHeight, reducedMotion) {
       const calm = reducedMotion ? 0 : 1;
       follow += (heroHeight - follow) * (1 - Math.exp(-seconds * 7));
       const swoop = clamp01((introTime - INTRO_HOLD) / INTRO_SWOOP);
       const eased = swoop * swoop * swoop * (swoop * (swoop * 6 - 15) + 10);
-      const away = Math.max(1 - eased, smoothstep(0, 1, pullBack));
+      opening = 1 - eased;
+      away = Math.max(opening, smoothstep(0, 1, pullBack));
 
       position.copy(chase.position);
       target.copy(chase.target);
@@ -156,7 +171,7 @@ export const createCameraRig = (): CameraRig => {
         // An arc that rises over the planet instead of cutting through it.
         middle.copy(wide.position).multiplyScalar(0.36);
         middle.y = PLANET_RADIUS * 2.3;
-        bezier(position, position.clone(), middle, wide.position, away);
+        bezier(position, start.copy(position), middle, wide.position, away);
         target.lerp(wide.target, smoothstep(0, 0.9, away));
         const orbit = calm * Math.sin(time * 0.25) * 0.8 * away;
         position.x += orbit * 0.4;
@@ -167,9 +182,10 @@ export const createCameraRig = (): CameraRig => {
       camera.lookAt(target);
       camera.fov = chase.fov * (1 + calm * (speed * 0.06 + pulse * 0.0025) * (1 - away));
       const slide = smoothstep(0.2, 1, pullBack);
-      if (slide > 0) {
+      if (slide > 0 || (opening > 0 && room.title > 0)) {
         const { width, height } = room;
-        camera.setViewOffset(width, height, room.x * slide * width, room.y * slide * height, width, height);
+        const down = room.y * slide + room.title * opening * (1 - slide);
+        camera.setViewOffset(width, height, room.x * slide * width, down * height, width, height);
       } else if (camera.view?.enabled) {
         camera.clearViewOffset();
       }

@@ -14,6 +14,8 @@ export interface PlanetShell {
   /** Empty layer above the canvas; `hud/createPlanetHud.ts` fills it. */
   readonly hud: HTMLElement;
   setPhase(phase: ShellPhase): void;
+  /** The files did not arrive: says so and offers to ask for them again. */
+  offerRetry(retry: () => void): void;
   /** Puts the keyboard on the game itself, away from any button. */
   focusStage(): void;
   open(): void;
@@ -58,7 +60,13 @@ export const createShell = (): PlanetShell => {
   back.type = 'button';
   back.textContent = planetText.back;
   back.addEventListener('click', () => dialog.close());
-  unavailable.append(unavailableCopy, back);
+  const again = element('button', 'editorial-button planet3d__retry');
+  again.type = 'button';
+  again.textContent = planetText.retry;
+  again.hidden = true;
+  let retry: (() => void) | null = null;
+  again.addEventListener('click', () => retry?.());
+  unavailable.append(unavailableCopy, again, back);
 
   const hud = element('div', 'planet3d__hud');
 
@@ -89,8 +97,18 @@ export const createShell = (): PlanetShell => {
       if (phase === 'unavailable') {
         // Written now, not before, so the alert is announced.
         unavailableCopy.textContent = planetText.unavailable;
+        again.hidden = true;
+        back.classList.remove('editorial-button--secondary');
         back.focus({ preventScroll: true });
       }
+    },
+    offerRetry(action) {
+      retry = action;
+      dialog.dataset.phase = 'unavailable';
+      unavailableCopy.textContent = planetText.offline;
+      again.hidden = false;
+      back.classList.add('editorial-button--secondary');
+      again.focus({ preventScroll: true });
     },
     focusStage() {
       stage.focus({ preventScroll: true });

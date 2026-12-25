@@ -1,4 +1,5 @@
 import './planet3d.css';
+import { importWithRecovery } from '@/app/importWithRecovery';
 import { getCharacter } from '@/game/content/playableCharacters';
 import { localPreferenceStore } from '@/game/services/persistence/localPreferenceStore';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
@@ -45,46 +46,68 @@ export async function openPlanet3D(options: OpenPlanet3DOptions = {}): Promise<v
     return;
   }
 
-  try {
-    const [{ createPlanetRuntime }, { createPlanetSession }] = await Promise.all([
-      import('./runtime'),
-      import('./session')
-    ]);
-    if (closed) return;
-    const character = getCharacter(options.characterId ?? localPreferenceStore.loadCharacterId());
-    const created = await createPlanetRuntime({
-      canvas: shell.canvas,
-      character,
-      reducedMotion: prefersReducedMotion
-    });
-    if (closed) {
-      created.dispose();
+  const start = async (load: () => Promise<PlanetCode>) => {
+    let code: PlanetCode;
+    try {
+      code = await load();
+    } catch (error) {
+      report(error);
+      // Once more by hand; that attempt may reload the page if a new version
+      // of the game has replaced the files this one asks for.
+      if (!closed) shell.offerRetry(() => again(() => importWithRecovery(loadCode)));
       return;
     }
-    runtime = created;
-    cleanup.push(() => created.dispose());
-    const session = createPlanetSession(created, {
-      layer: shell.hud,
-      reducedMotion: prefersReducedMotion,
-      leave: () => shell.dialog.close(),
-      resumed: () => shell.focusStage()
-    });
-    cleanup.push(() => session.dispose());
-    cleanup.push(bindInput(shell, session));
-    bindLifecycle(shell, created, session, cleanup);
-    shell.focusStage();
+    if (closed) return;
+    try {
+      const [{ createPlanetRuntime }, { createPlanetSession }] = code;
+      const character = getCharacter(options.characterId ?? localPreferenceStore.loadCharacterId());
+      const created = await createPlanetRuntime({
+        canvas: shell.canvas,
+        character,
+        reducedMotion: prefersReducedMotion
+      });
+      if (closed) {
+        created.dispose();
+        return;
+      }
+      runtime = created;
+      cleanup.push(() => created.dispose());
+      const session = createPlanetSession(created, {
+        layer: shell.hud,
+        reducedMotion: prefersReducedMotion,
+        leave: () => shell.dialog.close(),
+        resumed: () => shell.focusStage()
+      });
+      cleanup.push(() => session.dispose());
+      cleanup.push(bindInput(shell, session));
+      bindLifecycle(shell, created, session, cleanup);
+      shell.focusStage();
 
-    if (import.meta.env.DEV) {
-      const { attachDebugHandle } = await import('./debugHandle');
+      if (import.meta.env.DEV) {
+        const { attachDebugHandle } = await import('./debugHandle');
+        if (closed) return;
+        cleanup.push(attachDebugHandle(created, session));
+      }
+    } catch (error) {
+      report(error);
+      runtime?.stop();
       if (closed) return;
-      cleanup.push(attachDebugHandle(created, session));
+      shell.setPhase('unavailable');
     }
-  } catch (error) {
-    if (import.meta.env.DEV) console.error('[planet3d]', error);
-    runtime?.stop();
-    if (!closed) shell.setPhase('unavailable');
-  }
+  };
+  const again = (load: () => Promise<PlanetCode>) => {
+    shell.setPhase('loading');
+    void start(load);
+  };
+  await start(loadCode);
 }
+
+const loadCode = () => Promise.all([import('./runtime'), import('./session')]);
+type PlanetCode = Awaited<ReturnType<typeof loadCode>>;
+
+const report = (error: unknown) => {
+  if (import.meta.env.DEV) console.error('[planet3d]', error);
+};
 
 const bindLifecycle = (
   shell: PlanetShell,
@@ -110,8 +133,7 @@ const bindLifecycle = (
       runtime.stop();
     } else resume();
   };
-  const showPhase = () =>
-    shell.setPhase(runtime.getState().introTitle ? 'intro' : 'playing');
+  const showPhase = () => shell.setPhase(runtime.introTitle ? 'intro' : 'playing');
   const onLost = (event: Event) => {
     event.preventDefault();
     lost = true;

@@ -17,5 +17,8 @@ export const planetText = {
   pause: 'Pausa',
   resume: 'Seguir',
   leave: 'Salir',
-  unavailable: 'Este dispositivo no puede abrir el planeta en 3D.'
+  unavailable: 'Este dispositivo no puede abrir el planeta en 3D.',
+  /** The download failed; the device is fine. New copy, for Raúl to review. */
+  offline: 'No se pudo descargar el planeta.',
+  retry: 'Reintentar'
 } as const;

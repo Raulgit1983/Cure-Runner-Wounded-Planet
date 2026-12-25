@@ -2,7 +2,7 @@ import { CanvasTexture, Color, SRGBColorSpace } from 'three';
 import { planetPalette } from '../content/worldConfig';
 import { between, createRandom, type Random } from '../core/random';
 import { GeometryBuilder } from '../render/GeometryBuilder';
-import { directionFrom, type PlanetLayout } from './planetLayout';
+import { directionFrom, PLASTER, PLASTER_SPOTS, type PlanetLayout } from './planetLayout';
 import { tangentFrame, toVector, wrap, type TangentFrame } from './surface';
 
 /**
@@ -276,40 +276,37 @@ export const createMossGeometry = () => {
   return builder.build();
 };
 
-/** Mateo's crossed plasters, on the camera side where they pass close by. */
-export const BANDAGE_SPOT = { longitude: 60, latitude: 9.5, length: 2.3, width: 0.74 } as const;
-
 export const createBandageGeometry = () => {
   const builder = new GeometryBuilder();
   const white = new Color('#ffffff');
-  const frame = tangentFrame(
-    toVector(directionFrom(BANDAGE_SPOT.longitude, BANDAGE_SPOT.latitude)),
-    0.35
-  );
-  const { length, width } = BANDAGE_SPOT;
-  [0.78, -0.72].forEach((turn, strip) => {
-    const cos = Math.cos(turn);
-    const sin = Math.sin(turn);
-    const rows = 15;
-    const columns = 6;
-    const first = builder.count;
-    for (let row = 0; row < rows; row += 1) {
-      for (let column = 0; column < columns; column += 1) {
-        const u = row / (rows - 1);
-        const v = column / (columns - 1);
-        const x = (u - 0.5) * length;
-        const y = (v - 0.5) * width;
-        const bulge = Math.exp(-x * x * 3) * 0.035;
-        builder.vertex({
-          position: wrap(frame, x * cos - y * sin, x * sin + y * cos, 0.05 + strip * 0.05 + bulge),
-          normal: frame.up,
-          colour: white,
-          mark: [u, v]
-        });
+  for (const spot of PLASTER_SPOTS) {
+    const frame = tangentFrame(toVector(directionFrom(spot.longitude, spot.latitude)), spot.turn);
+    const length = PLASTER.length * spot.size;
+    const width = PLASTER.width * spot.size;
+    [0.78, -0.72].forEach((turn, strip) => {
+      const cos = Math.cos(turn);
+      const sin = Math.sin(turn);
+      const rows = 15;
+      const columns = 6;
+      const first = builder.count;
+      for (let row = 0; row < rows; row += 1) {
+        for (let column = 0; column < columns; column += 1) {
+          const u = row / (rows - 1);
+          const v = column / (columns - 1);
+          const x = (u - 0.5) * length;
+          const y = (v - 0.5) * width;
+          const bulge = Math.exp(-x * x * 3) * 0.035;
+          builder.vertex({
+            position: wrap(frame, x * cos - y * sin, x * sin + y * cos, 0.05 + strip * 0.05 + bulge),
+            normal: frame.up,
+            colour: white,
+            mark: [u, v]
+          });
+        }
       }
-    }
-    builder.grid(first, rows, columns);
-  });
+      builder.grid(first, rows, columns);
+    });
+  }
   return builder.build();
 };
 

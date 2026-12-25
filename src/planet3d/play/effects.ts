@@ -24,7 +24,7 @@ import type { Planet } from '../world/planet';
 export interface Effects {
   /** Joins the world. The comets turn with the planet, the rest does not. */
   readonly node: Group;
-  /** Gold burst where a note was taken. */
+  /** Drawn stars where a note was taken, behind the hero: his face stays clear. */
   sparkle(at: Vector3, strength: number): void;
   dust(height: number, power: number): void;
   stumble(height: number): void;
@@ -35,6 +35,8 @@ export interface Effects {
   /** 0..1, eased. */
   shield: number;
   density: number;
+  /** Reduced motion: fewer sparks and no rings. */
+  calm: boolean;
   update(seconds: number, heroHeight: number): void;
   reset(): void;
 }
@@ -44,10 +46,12 @@ const PUFFS = 40;
 const COMETS = 10;
 const TAIL = 22;
 
-const gold = new Color(1.5, 0.92, 0.3);
-const pale = new Color(1.4, 1.25, 0.85);
+const gold = new Color(1.12, 0.74, 0.26);
+const pale = new Color(1.1, 1.0, 0.7);
+const ringTone = new Color(0.85, 0.62, 0.28);
 const mint = new Color(planetPalette.core).multiplyScalar(1.25);
-const chalk = new Color('#cfd8c2');
+const chalk = new Color('#d9dfcd');
+const dustShade = new Color('#c3cdb9');
 /** Splinters of the thorns he ran into. */
 const splinter = new Color('#8a3a5e');
 
@@ -83,12 +87,13 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
           transparent: true,
           depthWrite: false,
           blending: spark ? AdditiveBlending : NormalBlending,
-          uniforms: { uTime: uniforms.uTime, uPointScale: pointScale },
+          uniforms: { uTime: uniforms.uTime, uPointScale: pointScale, uDetail: uniforms.uDetail },
           vertexShader: /* glsl */ `
             uniform float uTime; uniform float uPointScale;
             attribute vec3 aVelocity; attribute vec3 aColour; attribute vec3 aLife;
-            varying vec3 vColour; varying float vAge;
+            varying vec3 vColour; varying float vAge; varying float vRing;
             void main() {
+              vRing = step(aLife.z, 0.0);
               float age = uTime - aLife.x;
               vAge = clamp(age / max(aLife.y, 0.001), 0.0, 1.0);
               vColour = aColour;
@@ -96,38 +101,55 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
               vec3 p = position + aVelocity * slow + vec3(0.0, ${spark ? '-1.5' : '0.25'} * age * age, 0.0);
               vec4 view = viewMatrix * vec4(p, 1.0);
               gl_Position = projectionMatrix * view;
-              float size = aLife.z * ${spark ? '(1.0 - vAge * vAge)' : '(0.55 + 0.75 * sqrt(vAge))'};
+              float size = ${
+                spark
+                  ? 'abs(aLife.z) * mix(1.0 - vAge * vAge, 0.35 + 0.65 * sqrt(vAge), vRing)'
+                  : 'aLife.z * (0.45 + 0.85 * sqrt(vAge))'
+              };
               gl_PointSize = age < 0.0 || vAge >= 1.0 ? 0.0 : min(size * uPointScale / -view.z, 160.0);
             }`,
           fragmentShader: spark
             ? /* glsl */ `
-            varying vec3 vColour; varying float vAge;
+            varying vec3 vColour; varying float vAge; varying float vRing;
             void main() {
               vec2 p = (gl_PointCoord - 0.5) * 2.0;
               float r = length(p);
+              if (vRing > 0.5) {
+                // One loop of the pencil, opening and thinning out.
+                float wobble = 0.03 * sin(atan(p.y, p.x) * 3.0 + 1.0);
+                float line = smoothstep(0.10 - 0.06 * vAge, 0.0, abs(r - 0.84 + wobble));
+                gl_FragColor = vec4(vColour * line * (1.0 - vAge) * 0.8, 1.0);
+                return;
+              }
               // A drawn four-point star inside a soft dot.
               float star = smoothstep(0.16, 0.0, abs(p.x * p.y) * 6.0 + r * 0.16);
               float light = exp(-r * r * 9.0) + star * smoothstep(1.0, 0.2, r) * 0.8;
               gl_FragColor = vec4(vColour * light * (1.0 - vAge), 1.0);
             }`
             : /* glsl */ `
-            varying vec3 vColour; varying float vAge;
+            uniform sampler2D uDetail;
+            varying vec3 vColour; varying float vAge; varying float vRing;
             void main() {
               vec2 p = (gl_PointCoord - 0.5) * 2.0;
               float theta = atan(p.y, p.x);
-              float r = length(p) + 0.07 * sin(theta * 5.0) + 0.04 * sin(theta * 3.0 + 1.0);
-              float body = smoothstep(0.86, 0.80, r);
-              float line = smoothstep(0.62, 0.70, r) * body;
-              float fade = 1.0 - smoothstep(0.35, 1.0, vAge);
-              vec3 colour = mix(vColour, vec3(0.05, 0.035, 0.06), line * 0.85);
-              if (body * fade < 0.01) discard;
-              gl_FragColor = vec4(colour, body * fade * 0.86);
+              // A little cloud of pencil dust: soft lobes, hatched, thin grey line.
+              float r = length(p) + 0.075 * abs(sin(theta * 4.0 + vColour.r * 9.0)) + 0.03 * sin(theta * 2.0);
+              float body = smoothstep(0.90, 0.70, r);
+              float line = smoothstep(0.70, 0.76, r) * smoothstep(0.88, 0.80, r);
+              float strokes = texture2D(uDetail, gl_PointCoord * 0.22 + vColour.gb).r;
+              float fade = pow(1.0 - vAge, 1.5);
+              vec3 colour = vColour * (1.0 - strokes * 0.30);
+              colour = mix(colour, vec3(0.20, 0.17, 0.19), line * 0.55);
+              float alpha = body * fade * 0.72;
+              if (alpha < 0.01) discard;
+              gl_FragColor = vec4(colour, alpha);
             }`
         })
       )
     );
     points.frustumCulled = false;
-    points.renderOrder = spark ? 12 : 11;
+    // Sparks belong behind the drawing of the hero (10), dust in front of it.
+    points.renderOrder = spark ? 8 : 11;
     points.onBeforeRender = measure as typeof points.onBeforeRender;
     node.add(points);
     let next = 0;
@@ -180,7 +202,7 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
             vTone = aTone;
             vec4 view = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * view;
-            gl_PointSize = min((0.10 + 0.34 * aTone) * uPointScale / -view.z, 120.0);
+            gl_PointSize = min((0.08 + 0.26 * aTone) * uPointScale / -view.z, 120.0);
           }`,
         fragmentShader: /* glsl */ `
           varying float vTone;
@@ -193,7 +215,7 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
     )
   );
   cometPoints.frustumCulled = false;
-  cometPoints.renderOrder = 12;
+  cometPoints.renderOrder = 8;
   cometPoints.onBeforeRender = measure as typeof cometPoints.onBeforeRender;
   planet.node.add(cometPoints);
 
@@ -242,8 +264,11 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
 
   const spot = new Vector3();
   const speed = new Vector3();
+  /** From the note towards the horizon, away from the camera. */
+  const behind = new Vector3(0.12, 0.05, -0.35);
   let shield = 0;
   let density = 1;
+  let calm = false;
   const amount = (count: number) => Math.max(2, Math.round(count * density));
 
   const spread = (at: Vector3, count: number, power: number, tones: Color[], size: number, seconds: number) => {
@@ -269,6 +294,12 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
     set shield(value) {
       shield = value;
     },
+    get calm() {
+      return calm;
+    },
+    set calm(value) {
+      calm = value;
+    },
     get density() {
       return density;
     },
@@ -276,15 +307,27 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
       density = value;
     },
     sparkle(at, strength) {
-      spread(at, 9 + strength * 7, 3.2, [gold, pale, gold], 0.34, 0.5);
-      sparks.emit(at, speed.set(-1.6, 0, 0), gold, 0.16, 1.05);
+      spot.copy(at).add(behind);
+      const count = (6 + strength * 3) * (calm ? 0.5 : 1);
+      const from = random() * 6.28;
+      for (let i = 0; i < amount(count); i += 1) {
+        // A fan of stars that opens away from him, seen as a drawing.
+        const theta = from + (i / count) * Math.PI * 2;
+        const power = between(random, 2.4, 4) * (calm ? 0.5 : 1);
+        speed.set(Math.cos(theta) * power * 0.8 - 1.2, Math.sin(theta) * power + 1.1, -Math.cos(theta) * power * 0.35);
+        sparks.emit(spot, speed, i % 3 ? gold : pale, between(random, 0.42, 0.66), between(random, 0.24, 0.42));
+      }
+      if (!calm) sparks.emit(spot, speed.set(-1.2, 0.2, 0), ringTone, 0.38, -(1.5 + strength * 0.5));
     },
     dust(height, power) {
-      for (let i = 0; i < amount(5 + power * 4); i += 1) {
+      const count = amount(4 + power * 4);
+      for (let i = 0; i < count; i += 1) {
         const side = i % 2 ? 1 : -1;
-        spot.set(side * between(random, 0.15, 0.5) - 0.1, PLANET_RADIUS + height + 0.1, between(random, -0.1, 0.5));
-        speed.set(side * between(random, 0.7, 2) - 2.6, between(random, 0.3, 1.1) * power, between(random, -0.3, 0.8));
-        puffs.emit(spot, speed, chalk, between(random, 0.3, 0.5), between(random, 0.2, 0.36) * (0.7 + 0.4 * power));
+        const share = between(random, 0.6, 1.2);
+        // Opens sideways from the feet and stays low, clear of what comes next.
+        spot.set(side * between(random, 0.2, 0.42) - 0.12, PLANET_RADIUS + height + 0.07, between(random, 0, 0.45));
+        speed.set((side > 0 ? 1.5 : -3.6) * share, between(random, 0.1, 0.55) * power, between(random, -0.2, 0.7));
+        puffs.emit(spot, speed, i % 3 ? chalk : dustShade, between(random, 0.38, 0.62), between(random, 0.24, 0.42) * (0.65 + 0.4 * power));
       }
     },
     stumble(height) {

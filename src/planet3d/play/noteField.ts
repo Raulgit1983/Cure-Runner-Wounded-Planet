@@ -16,9 +16,8 @@ import {
   Vector3,
   type PerspectiveCamera
 } from 'three';
-import { BEAT_ANGLE, planetPalette } from '../content/worldConfig';
+import { BEAT_ANGLE, PLANET_RADIUS, planetPalette } from '../content/worldConfig';
 import { smoothstep } from '../core/random';
-import { trackPoseInWorld } from '../core/trackSpace';
 import type { CourseNote } from '../game/course';
 import type { Disposer } from '../render/disposer';
 import { lightingGlsl } from '../render/inkMaterials';
@@ -30,6 +29,8 @@ import type { WorldUniforms } from '../render/worldUniforms';
  */
 const DEPTH = 0.075;
 const CAPACITY = 48;
+/** Where the opening and the finale are seen from; opposite the moon. */
+const TOWARDS_VIEWER = new Vector3(-0.9, 0, 0.44);
 
 type Outline = Array<[number, number]>;
 
@@ -115,6 +116,8 @@ export interface NoteField {
   readonly node: Group;
   /** 0..1: the finale's spiral of notes around the planet. */
   spiral: number;
+  /** Notes in that spiral: a few for the opening, many for the finale. */
+  spiralCount: number;
   update(
     notes: readonly CourseNote[],
     travel: number,
@@ -150,11 +153,14 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
           vec3 view = normalize(cameraPosition - vWorld);
           vec3 marks = texture2D(uDetail, vLocal.xy * 0.75 + 0.2).rgb;
           vec3 gold = mix(vec3(0.90, 0.46, 0.07), vec3(1.0, 0.74, 0.22), smoothstep(-0.45, 0.5, vLocal.y + vLocal.x * 0.4));
-          gold *= 1.0 - marks.x * 0.30;
+          // Against the orange dawn: paler, creamier, a thicker line around it.
+          float dawn = smoothstep(0.62, 0.84, uProgress) * (1.0 - 0.75 * uGlory.y);
+          gold = mix(gold, mix(vec3(1.0, 0.64, 0.17), vec3(1.0, 0.89, 0.50), smoothstep(-0.4, 0.35, vLocal.y + vLocal.x * 0.4)), dawn);
+          gold *= 1.0 - marks.x * mix(0.30, 0.18, dawn);
           vec3 lit = pencilLight(gold, n, view, marks) * 0.5;
           float front = clamp(dot(n, view), 0.0, 1.0);
           // Lit from inside: this is what the bloom picks up.
-          vec3 colour = lit + gold * (0.76 + 0.26 * uPulse) + vec3(0.46, 0.30, 0.10) * pow(front, 6.0);
+          vec3 colour = lit + gold * (0.76 + 0.10 * dawn + 0.26 * uPulse) + vec3(0.46, 0.30, 0.10) * pow(front, 6.0);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })
@@ -163,14 +169,15 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
     new ShaderMaterial({
       name: 'planet3d-note-ink',
       side: BackSide,
-      uniforms: { uInk: { value: new Color(planetPalette.ink) } },
+      uniforms: { uInk: { value: new Color(planetPalette.ink) }, uProgress: uniforms.uProgress },
       vertexShader: /* glsl */ `
+        uniform float uProgress;
         attribute vec3 aHull;
         void main() {
           mat4 place = modelMatrix * instanceMatrix;
           vec4 world = place * vec4(position, 1.0);
           float away = distance(cameraPosition, world.xyz);
-          world.xyz += normalize(mat3(place) * aHull) * (0.020 + away * 0.0014);
+          world.xyz += normalize(mat3(place) * aHull) * (0.020 + away * 0.0014) * (1.0 + 0.45 * smoothstep(0.62, 0.84, uProgress)) * min(1.0, length(place[0].xyz));
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
@@ -200,6 +207,8 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
   const haloSize = new BufferAttribute(new Float32Array(haloCapacity), 1).setUsage(DynamicDrawUsage);
   haloGeometry.setAttribute('position', haloPosition);
   haloGeometry.setAttribute('aSize', haloSize);
+  const haloPower = new BufferAttribute(new Float32Array(haloCapacity), 1).setUsage(DynamicDrawUsage);
+  haloGeometry.setAttribute('aPower', haloPower);
   const pointScale = { value: 1 };
   const halos = new Points(
     haloGeometry,
@@ -209,18 +218,21 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,
-        uniforms: { uPulse: uniforms.uPulse, uPointScale: pointScale },
+        uniforms: { uPulse: uniforms.uPulse, uProgress: uniforms.uProgress, uPointScale: pointScale },
         vertexShader: /* glsl */ `
-          uniform float uPointScale; uniform float uPulse; attribute float aSize;
+          uniform float uPointScale; uniform float uPulse; attribute float aSize; attribute float aPower;
+          varying float vPower;
           void main() {
+            vPower = aPower;
             vec4 view = viewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * view;
             gl_PointSize = min(aSize * (1.0 + 0.16 * uPulse) * uPointScale / -view.z, 220.0);
           }`,
         fragmentShader: /* glsl */ `
+          uniform float uProgress; varying float vPower;
           void main() {
             float r = length(gl_PointCoord - 0.5) * 2.0;
-            gl_FragColor = vec4(vec3(1.0, 0.62, 0.20) * exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r) * 0.42, 1.0);
+            gl_FragColor = vec4(vec3(1.0, 0.62, 0.20) * exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r) * 0.42 * vPower * (1.0 - 0.6 * smoothstep(0.62, 0.84, uProgress)), 1.0);
           }`
       })
     )
@@ -242,9 +254,13 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
   const axisY = new Vector3(0, 1, 0);
   const axisZ = new Vector3(0, 0, 1);
   let spiral = 0;
+  let spiralCount = 34;
 
-  const locate = (note: CourseNote, travel: number, out: Vector3) =>
-    out.fromArray(trackPoseInWorld(note.beat * BEAT_ANGLE, travel, note.height).position);
+  const locate = (note: CourseNote, travel: number, out: Vector3) => {
+    const angle = note.beat * BEAT_ANGLE - travel;
+    const radius = PLANET_RADIUS + note.height;
+    return out.set(Math.sin(angle) * radius, Math.cos(angle) * radius, 0);
+  };
 
   return {
     node,
@@ -254,11 +270,17 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
     set spiral(value) {
       spiral = value;
     },
+    get spiralCount() {
+      return spiralCount;
+    },
+    set spiralCount(value) {
+      spiralCount = value;
+    },
     locate,
     update(notes, travel, time, pulse, camera, calm) {
       let halo = 0;
       for (const set of sets) set.count = 0;
-      const put = (shape: 'single' | 'pair', size: number, yaw: number, roll: number) => {
+      const put = (shape: 'single' | 'pair', size: number, yaw: number, roll: number, power = 1) => {
         const set = sets[shape === 'single' ? 0 : 1];
         if (size <= 0.01 || set.count >= CAPACITY || halo >= haloCapacity) return;
         face.copy(camera.quaternion);
@@ -269,6 +291,7 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
         set.count += 1;
         haloPosition.setXYZ(halo, position.x, position.y, position.z);
         haloSize.setX(halo, size * 1.9);
+        haloPower.setX(halo, power);
         halo += 1;
       };
 
@@ -284,11 +307,13 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
         const size =
           smoothstep(9, 6.5, ahead) * (note.state === 'missed' ? smoothstep(-2.6, -0.6, ahead) * 0.8 : 1);
         const yaw = calm ? 0.25 : Math.sin(time * 1.5 + phase) * 0.62;
-        put(note.shape, size * (1 + pulse * 0.07), yaw, Math.sin(phase) * 0.12);
+        // Behind a hazard it stays dim until the hazard has been read.
+        const power = note.quiet ? smoothstep(2.4, 1.2, ahead) : 1;
+        put(note.shape, size * (1 + pulse * 0.07), yaw, Math.sin(phase) * 0.12, power);
       }
 
       if (spiral > 0.01) {
-        const total = 34;
+        const total = spiralCount;
         for (let i = 0; i < total; i += 1) {
           const climb = (i / total + time * (calm ? 0.012 : 0.03)) % 1;
           const theta = climb * Math.PI * 5 + (i % 2) * Math.PI + time * (calm ? 0.05 : 0.16);
@@ -298,7 +323,10 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
             -13 + climb * 32,
             Math.sin(theta) * radius
           );
-          const size = 1.9 * spiral * Math.sin(climb * Math.PI) ** 0.6;
+          // None of them passes in front of the hero.
+          const near = smoothstep(0.05, 0.4, position.dot(TOWARDS_VIEWER) / radius);
+          const level = smoothstep(7, 9, position.y) * smoothstep(19, 17, position.y);
+          const size = 1.9 * spiral * Math.sin(climb * Math.PI) ** 0.6 * (1 - near * level);
           put(i % 3 === 0 ? 'pair' : 'single', size, Math.sin(time * 1.1 + i) * 0.5, Math.sin(i * 2.3) * 0.2);
         }
       }
@@ -311,6 +339,7 @@ export const createNoteField = (uniforms: WorldUniforms, disposer: Disposer): No
       haloGeometry.setDrawRange(0, halo);
       haloPosition.needsUpdate = true;
       haloSize.needsUpdate = true;
+      haloPower.needsUpdate = true;
     }
   };
 };

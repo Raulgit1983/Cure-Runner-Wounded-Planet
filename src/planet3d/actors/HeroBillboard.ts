@@ -32,8 +32,29 @@ export interface HeroBillboard {
   castShadow: boolean;
   /** 1 = solid. The moment after a hit he is a little see-through, never blinking. */
   opacity: number;
+  /** Finale only: the whole drawing larger, growing from the feet. */
+  scale: number;
   update(time: number, camera: PerspectiveCamera): void;
 }
+
+/** Lowest row of ink in a drawing, or null when it cannot be read. */
+const inkBottom = (texture: Texture): number | null => {
+  const image = texture.image as HTMLImageElement;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth || image.width;
+  canvas.height = image.naturalHeight || image.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = data.length - 1; i >= 0; i -= 4) {
+    if (data[i] > 60) return Math.floor(i / 4 / canvas.width) + 1;
+  }
+  return null;
+};
+
+/** Poses that stand on the ground but whose ink reaches lower than the run. */
+const STANDING: ReadonlyArray<keyof CharacterPoseSet> = ['finishAwakened', 'hit', 'landing'];
 
 const RUN_FPS = 10;
 const RUN_CYCLE = ['runContact', 'runPass', 'runPush', 'runPass'] as const;
@@ -87,6 +108,18 @@ export const createHeroBillboard = async (
     disposer
   );
 
+  // Those poses are lifted by what hangs below the feet line, or the ground
+  // would cut the drawing. The art itself is never touched.
+  const lifts = new Map<Texture, number>();
+  for (const key of STANDING) {
+    const texture = textures.get(key);
+    const bottom = texture && inkBottom(texture);
+    if (texture && bottom) {
+      lifts.set(texture, Math.max(0, bottom - metrics.groundedBaselineRow + 2) * unitsPerPixel);
+    }
+  }
+  let scale = 1;
+
   const node = new Group();
   node.add(shadow.cast, shadow.blob, sprite);
 
@@ -113,6 +146,12 @@ export const createHeroBillboard = async (
     set opacity(value) {
       material.uniforms.uOpacity.value = value;
     },
+    get scale() {
+      return scale;
+    },
+    set scale(value) {
+      scale = value;
+    },
     get castShadow() {
       return shadow.castEnabled;
     },
@@ -136,9 +175,11 @@ export const createHeroBillboard = async (
       const texture = textures.get(key) ?? resting;
       material.uniforms.uMap.value = texture;
       shadow.setSilhouette(texture);
-      sprite.position.set(0, PLANET_RADIUS + motion.height, 0);
+      const lift = lifts.get(texture) ?? 0;
+      sprite.position.set(0, PLANET_RADIUS + (motion.height + lift) * scale, 0);
+      sprite.scale.setScalar(scale);
       sprite.quaternion.copy(camera.quaternion);
-      shadow.update(0, 0, motion.height);
+      shadow.update(0, 0, motion.height + lift, 1, scale);
     }
   };
 };

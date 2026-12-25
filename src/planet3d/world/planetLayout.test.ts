@@ -1,3 +1,4 @@
+import { createGardenPlan, GARDEN_CLEARANCE_DEGREES, pickSite } from './gardenPlan';
 import { describe, expect, it } from 'vitest';
 import { BEAT_ANGLE, BEATS_PER_LAP, PLANET_RADIUS, TRACK_BAND_DEGREES } from '../content/worldConfig';
 import { createBeatClock } from '../core/beatClock';
@@ -58,6 +59,22 @@ describe('track space', () => {
     const pose = trackPose(1.1, 0, 2);
     const dot = pose.up.reduce((sum, value, index) => sum + value * pose.forward[index], 0);
     expect(dot).toBeCloseTo(0);
+  });
+});
+
+describe('garden', () => {
+  const sites = createGardenPlan(createPlanetLayout());
+
+  it('keeps every plant off the path and is the same garden every time', () => {
+    for (const site of sites) expect(Math.abs(site.latitude)).toBeGreaterThan(GARDEN_CLEARANCE_DEGREES);
+    expect(createGardenPlan(createPlanetLayout())).toEqual(sites);
+  });
+
+  it('has an answer in sight wherever the hero is, asleep ones first', () => {
+    for (let travel = 0; travel < Math.PI * 2; travel += 0.05) {
+      expect(pickSite(sites, () => false, travel)?.asleep).toBe(true);
+      expect(pickSite(sites, () => true, travel)?.asleep).toBe(false);
+    }
   });
 });
 

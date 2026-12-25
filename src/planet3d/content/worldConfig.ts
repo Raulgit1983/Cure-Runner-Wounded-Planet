@@ -25,7 +25,7 @@ export const TRACK_BAND_DEGREES = 30;
 /** Fixed simulation step. Rendering interpolation is not needed at this rate. */
 export const FIXED_STEP = 1 / 60;
 
-export type MoodId = 'night' | 'teal' | 'dawn';
+export type MoodId = 'night' | 'teal' | 'lilac' | 'dawn';
 
 export interface Mood {
   skyTop: string;
@@ -49,7 +49,10 @@ export interface Mood {
   lightTint: string;
 }
 
-/** Three movements. Night comes from the cover, teal from Moonlight Mountain. */
+/**
+ * Three movements. Night comes from the cover, teal from Moonlight Mountain.
+ * Lilac is only passed through: teal and orange would meet in grey.
+ */
 export const moods: Record<MoodId, Mood> = {
   night: {
     skyTop: '#11132b',
@@ -87,6 +90,24 @@ export const moods: Record<MoodId, Mood> = {
     shadowTint: '#ecfffa',
     lightTint: '#fffdf2'
   },
+  lilac: {
+    skyTop: '#232f63',
+    skyMid: '#5661a0',
+    skyLow: '#b48fbd',
+    skyGlow: '#f6d3bd',
+    cloud: '#d3b0cf',
+    key: '#ece9f4',
+    keyIntensity: 0.97,
+    rim: '#ffdcae',
+    rimIntensity: 0.95,
+    fillSky: '#7f8bb2',
+    fillGround: '#454462',
+    atmosphere: '#c9b4e4',
+    moon: '#fffaf2',
+    stars: 0.55,
+    shadowTint: '#f4f0ff',
+    lightTint: '#fffaf4'
+  },
   dawn: {
     skyTop: '#3d3f7c',
     skyMid: '#9a6b96',
@@ -106,6 +127,17 @@ export const moods: Record<MoodId, Mood> = {
     lightTint: '#fffaf2'
   }
 };
+
+/** Light of the planet at which each mood is complete; equal ones are held. */
+export const moodStops: ReadonlyArray<readonly [number, MoodId]> = [
+  [0, 'night'],
+  [0.2, 'night'],
+  [0.36, 'teal'],
+  [0.54, 'teal'],
+  [0.66, 'lilac'],
+  [0.82, 'dawn'],
+  [1, 'dawn']
+];
 
 /** Sampled from `planet-home.webp`, Mateo's planet in colour. */
 export const planetPalette = {

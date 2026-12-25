@@ -23,7 +23,7 @@ export interface GroundShadow {
   readonly cast: Mesh;
   castEnabled: boolean;
   /** `x`/`z` on the ground, `height` above it, `size` of the drawing. */
-  update(x: number, z: number, height: number, strength?: number): void;
+  update(x: number, z: number, height: number, strength?: number, scale?: number): void;
   setSilhouette(texture: Texture): void;
 }
 
@@ -119,18 +119,18 @@ export const createGroundShadow = (
     setSilhouette(texture) {
       castUniforms.uMap.value = texture;
     },
-    update(x, z, height, strength = 1) {
+    update(x, z, height, strength = 1, scale = 1) {
       const near = Math.exp(-height * 0.7);
-      const size = options.width * (0.65 + 0.35 * near);
+      const size = options.width * scale * (0.65 + 0.35 * near);
       blobUniforms.uCentre.value.set(x, 0, z);
       blobUniforms.uAcross.value.set(size, 0, 0);
       blobUniforms.uAway.value.set(0, 0, -size * 0.62);
       blobUniforms.uStrength.value = 0.85 * near * strength;
       castUniforms.uCentre.value
         .set(x, 0, z)
-        .addScaledVector(options.away, height / options.canvas);
-      castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas);
-      castUniforms.uAway.value.copy(options.away);
+        .addScaledVector(options.away, (height / options.canvas) * scale);
+      castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas * scale);
+      castUniforms.uAway.value.copy(options.away).multiplyScalar(scale);
       castUniforms.uStrength.value = 0.5 * (0.35 + 0.65 * near) * strength;
     }
   };

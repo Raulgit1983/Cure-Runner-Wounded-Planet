@@ -272,6 +272,11 @@ export const createPanelMaterial = (uniforms: WorldUniforms, lightCount: number)
         colour += glow * (1.0 - line * 0.7);
         colour += uCore * lightWaves(localUp) * (0.5 + marks.x * 0.5);
 
+        // The finale: every panel shines from inside, the ink stays ink.
+        float passed = gloryPassed(vWorld);
+        colour += (albedo * 0.24 + uCore * uCore * (0.10 + 0.07 * uPulse + 0.20 * exp(-max(hubEdge, 0.0) * 0.8))) * passed * (1.0 - line);
+        colour += uCore * gloryRing(vWorld) * (0.55 + marks.x * 0.4) * (1.0 - line * 0.6);
+
         // Air between us and the curve of the planet.
         float haze = pow(1.0 - clamp(dot(up, view), 0.0, 1.0), 3.4);
         colour = mix(colour, uAtmosphere * 0.9, haze * 0.55);
