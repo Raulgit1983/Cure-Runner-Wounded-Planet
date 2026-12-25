@@ -38,6 +38,8 @@ export interface ShardPlan {
   /** -1..1: on which side of its width the point is. */
   tip: number;
   light: number;
+  /** Beside the path nothing safe comes to a sharp point: that is how danger looks. */
+  blunt?: boolean;
 }
 
 const pick = <T,>(random: Random, list: readonly T[]) => list[Math.floor(random() * list.length)];
@@ -58,18 +60,20 @@ export const addShard = (builder: GeometryBuilder, random: Random, plan: ShardPl
   const face = flat.clone().addScaledVector(axis, 0.12).normalize();
   const depth = width * between(random, 0.2, 0.28);
   const half = width / 2;
-  // Its outline, going round: foot, shoulder, point, shoulder, foot.
+  // Its outline, going round: foot, shoulder, point, shoulder, foot. On the side
+  // of the point the shoulder is high, on the other one long slanted cut leads
+  // up to it: a blade, as in his pencil lines. A blunt one keeps both high.
+  const shoulder = (towards: number) => height * ((plan.blunt ? 0.62 + 0.24 * towards : 0.34 + 0.30 * towards) + between(random, -0.05, 0.05));
   const outline: Array<[number, number]> = [
     [-half * between(random, 0.5, 0.7), 0],
     [half * between(random, 0.5, 0.7), 0],
-    [half, height * (0.62 + 0.24 * Math.max(0, tip) + between(random, -0.06, 0.06))],
+    [half, shoulder(Math.max(0, tip))],
     [half * tip, height],
-    [-half, height * (0.62 + 0.24 * Math.max(0, -tip) + between(random, -0.06, 0.06))]
+    [-half, shoulder(Math.max(0, -tip))]
   ];
   const middle: [number, number] = [0, height * 0.5];
-  const inset = outline.map(([s, a], i): [number, number] =>
-    i < 2 ? [s * 0.72, 0] : [middle[0] + (s - middle[0]) * 0.76, middle[1] + (a - middle[1]) * (i === 3 ? 0.84 : 0.88)]
-  );
+  const heart = outline.reduce<[number, number]>(([x, y], [s, a]) => [x + s / 5, y + a / 5], [0, 0]);
+  const inset = outline.map(([s, a], i): [number, number] => (i < 2 ? [s * 0.72, 0] : [heart[0] + (s - heart[0]) * 0.76, heart[1] + (a - heart[1]) * 0.8]));
   const at = (s: number, a: number, d: number) => foot.clone().addScaledVector(wide, s).addScaledVector(axis, a).addScaledVector(face, d);
   const phase = random();
   const paneTone = pick(random, mirrorTones);
@@ -150,10 +154,10 @@ const addStone = (builder: GeometryBuilder, random: Random, foot: Vector3, up: V
 type Member = readonly [number, number, number, number, number];
 const MEMBERS: Record<Cluster['kind'], readonly Member[]> = {
   wall: [
-    [3.5, 1.5, 0.1, 0, 0.42], [3.1, 0.66, -0.6, -0.35, -0.3], [2.3, 0.56, 0.95, 0.3, 0.62], [2.0, 0.5, -1.0, 0.4, -0.72],
-    [1.3, 0.4, 0.25, 0.75, -0.24]
+    [3.7, 1.75, 0.1, 0, 0.42], [3.2, 0.85, -0.6, -0.35, -0.3], [2.5, 0.78, 0.95, 0.3, 0.62], [2.2, 0.7, -1.0, 0.4, -0.72],
+    [1.5, 0.55, 0.25, 0.75, -0.24]
   ],
-  great: [[5.6, 1.5, 0, 0, -0.26], [4.6, 0.9, 0.95, -0.3, 0.36], [3.6, 0.7, -0.95, 0.25, -0.5]],
+  great: [[5.8, 1.8, 0, 0, -0.26], [4.7, 1.15, 0.95, -0.3, 0.36], [3.7, 0.95, -0.95, 0.25, -0.5]],
   small: [[0.85, 0.32, 0, 0, 0.36], [0.6, 0.24, -0.26, 0.1, -0.5], [0.42, 0.18, 0.3, 0.12, 0.85]],
   cap: [[1.9, 0.75, 0, 0, 0.3], [1.5, 0.5, 0.6, 0.2, 0.66], [1.3, 0.42, -0.6, 0, -0.55]]
 };
@@ -237,6 +241,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           vec3 grey = vec3(dot(vColour, vec3(0.3, 0.59, 0.11)));
           vec3 asleep = mix(grey, vColour, 0.7) * vec3(0.36, 0.45, 0.48);
           vec3 awake = vColour * mix(vec3(0.74, 0.97, 0.88), vec3(1.02, 0.98, 1.10), smoothstep(0.1, 0.8, vAlong));
+          awake *= mix(vec3(1.0), vec3(1.16, 0.95, 1.14), smoothstep(0.42, 0.95, uProgress));
           vec3 albedo = mix(asleep, awake, lit) * (1.06 - marks.x * 0.30);
           vec3 colour = pencilLight(albedo, n, view, marks);
           if (vKind > 0.5) {
@@ -270,13 +275,15 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
         ${growGlsl}
         void main() {
           mat4 place = modelMatrix;
+          float thin = 1.0;
           #ifdef USE_INSTANCING
             place = modelMatrix * instanceMatrix;
+            thin = 0.45 + 0.55 * clamp(aGrow.x, 0.0, 1.0);
           #endif
           vec4 world = place * vec4(grown(position), 1.0);
           if (aLight.y < 1.5) world.xyz = tipped(world.xyz, world.xyz, aMark.y);
           float away = distance(cameraPosition, world.xyz);
-          world.xyz += normalize(mat3(place) * aHull) * (0.016 + away * 0.0012);
+          world.xyz += normalize(mat3(place) * aHull) * (0.016 + away * 0.0012) * thin;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
@@ -330,7 +337,8 @@ export const createCrystals = (kit: Kit, own: MountainUniforms, layout: Mountain
         height: height * size * between(random, 0.88, 1.12),
         width: width * size * between(random, 0.9, 1.15),
         tip: Math.sign(lean) * flip * between(random, 0.35, 0.95),
-        light
+        light,
+        blunt: kind === 'small'
       });
     }
     const stones = kind === 'small' ? 1 : 3;
@@ -354,7 +362,7 @@ export const createCrystals = (kit: Kit, own: MountainUniforms, layout: Mountain
   const budBuilder = new GeometryBuilder();
   const up = new Vector3(0, 1, 0);
   for (const [height, width, x, z, lean] of [[0.8, 0.26, 0, 0, 0.3], [0.56, 0.2, -0.17, 0.05, -0.46], [0.4, 0.16, 0.18, 0.08, 0.8]] as const) {
-    addShard(budBuilder, random, { foot: new Vector3(x, -0.08, z), up, face: new Vector3(0, 0, 1), lean, height, width, tip: Math.sign(lean) * 0.6, light: -1 });
+    addShard(budBuilder, random, { foot: new Vector3(x, -0.08, z), up, face: new Vector3(0, 0, 1), lean, height, width, tip: Math.sign(lean) * 0.6, light: -1, blunt: true });
   }
   const budGeometry = disposer.add(budBuilder.build());
   const state = new InstancedBufferAttribute(new Float32Array(buds.length * 2), 2).setUsage(DynamicDrawUsage);

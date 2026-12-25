@@ -49,7 +49,7 @@ const addNeedle = (builder: GeometryBuilder, random: Random, base: Vector3, tip:
     })
   );
   const shares = [0, 0.36, 0.7, 1];
-  const tones = [foot, foot.clone().lerp(middle, 0.7), middle.clone().lerp(point, 0.8), point];
+  const tones = [foot, foot.clone().lerp(middle, 0.34), middle.clone().lerp(point, 0.72), point];
   const triangle = (corners: ReadonlyArray<readonly [Vector3, number]>) => {
     const normal = corners[1][0].clone().sub(corners[0][0]).cross(corners[2][0].clone().sub(corners[0][0])).normalize();
     const ids = corners.map(([p, row]) =>

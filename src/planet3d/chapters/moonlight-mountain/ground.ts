@@ -198,8 +198,10 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
           varying float vLight; flat varying float vKind; varying float vAlong;
           void main() {
             vec3 n = normalize(vNormalW);
+            // How far this world has turned into the plate Mateo coloured: violet and blue.
+            float plate = smoothstep(0.42, 0.95, uProgress);
             // Light in ice: mint and a cold blue, never yellow.
-            vec3 seam = mix(uCore, vec3(0.78, 0.90, 1.0), 0.5);
+            vec3 seam = mix(mix(uCore, vec3(0.78, 0.90, 1.0), 0.5), vec3(0.92, 0.92, 1.0), plate * 0.75);
             vec3 view = normalize(cameraPosition - vWorld);
             vec3 r = reflect(-view, n);
             float wave = lightWaves(normalize(vLocal));
@@ -212,11 +214,13 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
               float blot = texture2D(uPatina, vMark * 0.075).r;
               vec3 albedo = vColour * (1.0 + blot * 0.55) * (1.0 - marks.x * 0.30 - fine.y * 0.14);
               albedo *= 1.18 + 0.55 * light + 0.35 * uProgress;
+              albedo *= mix(vec3(1.0), mix(vec3(1.42, 1.02, 1.72), vec3(0.94, 1.10, 1.80), smoothstep(0.35, 0.65, blot)), plate * (0.35 + 0.65 * light));
               colour = pencilLight(albedo, n, view, marks);
               // Polished by the wind: it hints at the moon and at whoever runs on it.
               float moon = acos(clamp(dot(r, uMoonDir), -1.0, 1.0));
               colour += uMoonlight * exp(-moon * moon * 9.0) * (0.05 + 0.03 * uMoonBeat) * (1.0 - marks.x * 0.6);
-              colour = mix(colour, uHeroTint * 0.55, heroIn(vWorld, reflect(-view, normalize(vWorld))) * 0.16);
+              vec4 him = heroSeen(vWorld, reflect(-view, normalize(vWorld)));
+              colour = mix(colour, him.rgb * 0.62, him.a * 0.34 * (1.0 - marks.x * 0.5));
               colour += uCore * (wave * 0.26 + run.x * 0.22 + light * 0.014 + gloryRing(vWorld) * 0.25) + albedo * gloryPassed(vWorld) * 0.55;
             } else if (vKind < 1.5) {
               vec3 marks = texture2D(uDetail, vMark * 0.42).rgb;

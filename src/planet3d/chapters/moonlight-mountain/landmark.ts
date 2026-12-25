@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Group, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import type { Kit } from '../../contracts';
 import { between, createRandom, type Random } from '../../core/random';
 import { GeometryBuilder } from '../../render/GeometryBuilder';
@@ -32,7 +32,7 @@ interface PeakPlan {
 
 /** A peak cut in facets. Some of its edges carry a drawn line. */
 const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, depth, rings, sides }: PeakPlan) => {
-  const rows = rings.map((t) => {
+  const rows = rings.map((t, row) => {
     const y = tip.y * t;
     const from = left + (tip.x - left) * t;
     const to = right + (tip.x - right) * t;
@@ -40,12 +40,13 @@ const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, d
     const half = (to - from) / 2;
     if (t === 1) return Array.from({ length: sides }, () => tip.clone());
     return Array.from({ length: sides }, (_, i) => {
-      const theta = (i / sides) * Math.PI * 2 + 0.2 + (t === 0 ? 0 : between(random, -0.16, 0.16));
-      // Broken stone: ledges stick out and gullies cut in, never on a circle.
-      const reach = 1 + (t === 0 ? 0 : between(random, -0.2, 0.22));
+      // Every ring stands half a step round from the one below: the faces are
+      // long points up and down, as rock breaks, and never a wall of tiles.
+      const theta = ((i + row / 2) / sides) * Math.PI * 2 + 0.2 + (t === 0 ? 0 : between(random, -0.13, 0.13));
+      const reach = 1 + (t === 0 ? 0 : between(random, -0.15, 0.17));
       return new Vector3(
         middle + Math.cos(theta) * half * reach,
-        y + (t === 0 ? 0 : between(random, -0.085, 0.085) * (1 - t * 0.5)),
+        y + (t === 0 ? 0 : between(random, -0.09, 0.09) * (1 - t * 0.5)),
         tip.z + Math.sin(theta) * depth * (1 - t) * reach
       );
     });
@@ -68,14 +69,13 @@ const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, d
     for (let i = 0; i < sides; i += 1) {
       const j = (i + 1) % sides;
       const [a, b, c, d] = [rows[row][i], rows[row][j], rows[row + 1][i], rows[row + 1][j]];
-      const colour = rockTones[Math.floor(random() * rockTones.length)].clone().multiplyScalar(between(random, 0.92, 1.1));
-      const other = colour.clone().multiplyScalar(between(random, 0.82, 1.14));
-      const chance = random();
-      const up = random() < 0.72 ? 1 : 0;
-      const flat = random() < 0.3 ? 1 : 0;
+      const tone = () => rockTones[Math.floor(random() * rockTones.length)].clone().lerp(rockTones[0], 0.3).multiplyScalar(between(random, 0.94, 1.08));
+      const up = random() < 0.7 ? 1 : 0;
+      const other = random() < 0.7 ? 1 : 0;
+      const flat = random() < 0.22 ? 1 : 0;
       // Lines on what runs down the mountain, few on what runs across it.
-      triangle(a, c, b, [0, flat, up], colour, chance);
-      triangle(b, c, d, [flat, 0, 0], other, chance);
+      triangle(a, c, b, [other, 0, up], tone(), random());
+      triangle(b, c, d, [flat, 0, 0], tone(), random());
     }
   }
 };
@@ -83,8 +83,8 @@ const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, d
 const createPeaks = () => {
   const random = createRandom(63);
   const builder = new GeometryBuilder();
-  addPeak(builder, random, { tip: new Vector3(0, 1, 0), left: -0.66, right: 0.44, depth: 0.42, rings: [0, 0.3, 0.52, 0.7, 0.86, 1], sides: 11 });
-  addPeak(builder, random, { tip: new Vector3(LEFT_TIP.x, LEFT_TIP.y, 0.1), left: -0.72, right: 0.12, depth: 0.36, rings: [0, 0.34, 0.62, 0.84, 1], sides: 9 });
+  addPeak(builder, random, { tip: new Vector3(0, 1, 0), left: -0.66, right: 0.44, depth: 0.42, rings: [0, 0.36, 0.66, 0.87, 1], sides: 9 });
+  addPeak(builder, random, { tip: new Vector3(LEFT_TIP.x, LEFT_TIP.y, 0.1), left: -0.72, right: 0.12, depth: 0.36, rings: [0, 0.4, 0.74, 1], sides: 8 });
   // The two horns on the right lean out, as he drew them.
   addPeak(builder, random, { tip: new Vector3(0.5, 0.53, 0.14), left: 0.0, right: 0.4, depth: 0.2, rings: [0, 0.45, 0.8, 1], sides: 6 });
   addPeak(builder, random, { tip: new Vector3(0.6, 0.45, 0.06), left: 0.3, right: 0.66, depth: 0.16, rings: [0, 0.5, 1], sides: 6 });
@@ -127,7 +127,7 @@ const createFoot = () => {
 const footGlsl = /* glsl */ `
   uniform float uAfar;
   float solid(float height, float kind) {
-    float rock = smoothstep(mix(0.02, 0.10, uAfar), mix(0.20, 0.52, uAfar), height);
+    float rock = smoothstep(mix(0.02, -0.02, uAfar), mix(0.20, 0.26, uAfar), height);
     return kind < 0.5 ? rock : smoothstep(-0.02, 0.15, height) * (1.0 - smoothstep(0.0, 0.5, uAfar));
   }
 `;
@@ -196,7 +196,8 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             float crest = exp(-pow((vAt.y - uClimb) * 9.0, 2.0)) * step(0.001, uClimb) * step(uClimb, 1.19);
             colour += uMoonlight * (crest * 0.55 + reached * albedo * 0.9);
             float gap = length((vAt.xy - vec2(${NOTCH.x.toFixed(2)}, ${NOTCH.y.toFixed(2)} + 0.06)) * vec2(1.0, 0.9));
-            colour += uMoonlight * uNotch * exp(-gap * 7.0) * (0.42 + 0.22 * uMoonBeat);
+            // Moonlight in the notch falls on the rock around it.
+            colour += uMoonlight * uNotch * (exp(-gap * 12.0) * 0.62 + exp(-gap * 5.0) * 0.20) * (0.85 + 0.35 * uMoonBeat);
           } else {
             float woken = clamp(smoothstep(vFace.x * 0.7, vFace.x * 0.7 + 0.25, uProgress) + reached, 0.0, 1.0);
             vec3 albedo = vColour * mix(vec3(0.40, 0.50, 0.53), vec3(0.98), woken) * (1.0 - marks.x * 0.28);
@@ -206,8 +207,8 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             colour += uCore * woken * (0.05 + 0.07 * uMoonBeat);
           }
           // It stands far away: the air between lifts its foot into the sky.
-          float mist = smoothstep(0.50, -0.02, vAt.y);
-          colour = mix(colour, mix(uSkyLow, uSkyMid, 0.35), mist * mist * (vKind < 0.5 ? 0.72 : 0.30) + 0.05);
+          float mist = smoothstep(mix(0.50, 0.66, uAfar), mix(-0.02, 0.12, uAfar), vAt.y);
+          colour = mix(colour, mix(uSkyLow, uSkyMid, 0.35), mist * mist * (vKind < 0.5 ? mix(0.72, 0.94, uAfar) : 0.30) + 0.05);
           gl_FragColor = vec4(colour, solid(vAt.y, vKind));
         }`
     })
@@ -248,17 +249,24 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
         name: 'mountain-notch',
         transparent: true,
         depthWrite: false,
-        blending: AdditiveBlending,
-        uniforms: { uNotch, uMoonBeat: own.uMoonBeat, uMoonlight: own.uMoonlight },
+        // Covers a little and adds a little: the moon behind it is almost as pale.
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+        uniforms: { uNotch, uMoonBeat: own.uMoonBeat },
         vertexShader: `varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */ `
-          uniform float uNotch; uniform float uMoonBeat; uniform vec3 uMoonlight; varying vec2 vAt;
+          uniform float uNotch; uniform float uMoonBeat; varying vec2 vAt;
           void main() {
             // Level of the light: from the bottom of the notch to the left tip.
-            float level = mix(-0.02, 0.105, uNotch);
-            float fill = smoothstep(level + 0.012, level - 0.012, vAt.y) * smoothstep(0.17, 0.10, abs(vAt.x)) * smoothstep(-0.10, -0.03, vAt.y);
+            float level = mix(-0.02, 0.095, uNotch);
+            // Never past the left tip.
+            float held = smoothstep(-0.105, -0.075, vAt.x) * smoothstep(0.17, 0.12, vAt.x);
+            float fill = smoothstep(level + 0.012, level - 0.012, vAt.y) * held * smoothstep(-0.10, -0.03, vAt.y);
             float glow = exp(-length(vAt - vec2(0.0, 0.05)) * 11.0) * smoothstep(0.31, 0.2, length(vAt));
-            gl_FragColor = vec4(uMoonlight * uNotch * (fill * 0.85 + glow * (0.75 + 0.5 * uMoonBeat)), 1.0);
+            float brim = smoothstep(0.014, 0.004, abs(vAt.y - level)) * held;
+            float white = clamp(fill * 0.9 + glow * (0.45 + 0.35 * uMoonBeat), 0.0, 1.0) * uNotch;
+            gl_FragColor = vec4(vec3(1.0, 0.985, 0.94) * white * 1.18 + vec3(0.6, 0.7, 0.9) * brim * uNotch * 0.5, white);
           }`
       })
     )

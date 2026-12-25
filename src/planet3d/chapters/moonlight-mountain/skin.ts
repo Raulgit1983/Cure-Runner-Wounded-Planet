@@ -48,8 +48,10 @@ export const palette = {
 
 /** What the mirrors show of whoever runs past: his body colour. */
 export const heroTint: Record<PlayableCharacterId, string> = {
-  hero: '#e8dcc0',
+  hero: '#e8604f',
   devi: '#f34533',
   lovu: '#fa9f0b',
   divu: '#df3467'
 };
+/** And how long his horns are: Devi's are the great ones, Divu's two small points. */
+export const heroHorn: Record<PlayableCharacterId, number> = { hero: 0.62, devi: 1, lovu: 0.72, divu: 0.42 };
