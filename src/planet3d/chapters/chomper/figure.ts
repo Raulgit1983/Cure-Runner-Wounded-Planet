@@ -53,22 +53,22 @@ interface Act {
 }
 const head = (open: number, aim: number, pitch = 0, roll = 0, glow = 0, shade = 1): HeadAct => ({ open, aim, pitch, roll, glow, shade });
 /** The other head while one acts: lower, half shut, a little in the dark. */
-const goldWaits = head(0.55, 0.95, 0.25, 0, 0, 0.72);
-const redWaits = head(0.3, 0.35, 0.3, 0.1, 0, 0.72);
+const goldWaits = head(0.6, 1.1, 0.2, 0, 0, 0.82);
+const redWaits = head(0.35, 0.35, 0.3, 0.1, 0, 0.78);
 
 const acts = {
-  rest: { pose: poses.rest, rate: 4.5, red: head(0.86, 0.3, 0.02), gold: head(0.9, 0.62) },
-  curious: { pose: poses.curious, rate: 4, red: head(0.72, 0.5, 0.05), gold: head(0.8, 0.6) },
-  lowWarn: { pose: poses.goldDrawn, rate: 7, red: redWaits, gold: head(0.12, 0.8, 0.12, 0, 0.35) },
-  lowStrike: { pose: poses.goldSwept, rate: 15, red: redWaits, gold: head(1.12, 0.85, 0.05, 0, 0.35) },
-  lowSpent: { pose: poses.goldSpent, rate: 5, red: head(0.75, 0.3, 0.05), gold: head(0.8, 0.5, 0.45, 0.2) },
+  rest: { pose: poses.rest, rate: 4.5, red: head(0.86, 0.3, 0.02), gold: head(1, 1.12, -0.1) },
+  curious: { pose: poses.curious, rate: 4, red: head(0.72, 0.5, 0.05), gold: head(0.9, 1, -0.1) },
+  lowWarn: { pose: poses.goldDrawn, rate: 7, red: redWaits, gold: head(0.12, 1.1, 0.1, 0, 0.35) },
+  lowStrike: { pose: poses.goldSwept, rate: 15, red: redWaits, gold: head(1.15, 1.1, 0.02, 0, 0.35) },
+  lowSpent: { pose: poses.goldSpent, rate: 5, red: head(0.75, 0.3, 0.05), gold: head(0.85, 1, 0.42, 0.15) },
   highWarn: { pose: poses.redReared, rate: 7, red: head(0.05, 0.62, -0.18, 0, 0.35), gold: goldWaits },
   highStrike: { pose: poses.redPouring, rate: 14, red: head(1.06, 0.72, 0.02, 0, 0.35), gold: goldWaits },
-  highSpent: { pose: poses.redSpent, rate: 5, red: head(0.62, 0.35, 0.4, 0.12), gold: head(0.7, 0.55, 0.1) },
+  highSpent: { pose: poses.redSpent, rate: 5, red: head(0.62, 0.35, 0.4, 0.12), gold: head(0.85, 1.05, 0.05) },
   biteWarn: { pose: poses.redFlower, rate: 7.5, red: head(1.1, 0.12, 0.02, 0, 0.35), gold: goldWaits },
   biteStage: { pose: poses.redStage, rate: 14, red: head(0.95, 0.75, 0, 0, 0.35), gold: goldWaits },
   biteReach: { pose: poses.redBitten, rate: 15, red: head(0.7, 0.92, 0, 0, 0.35), gold: goldWaits },
-  biteSpent: { pose: poses.redSpent, rate: 5.5, red: head(0.55, 0.35, 0.45, -0.2), gold: head(0.7, 0.55, 0.1) },
+  biteSpent: { pose: poses.redSpent, rate: 5.5, red: head(0.55, 0.35, 0.45, -0.2), gold: head(0.85, 1.05, 0.05) },
   /** Won. First both turn to us; then they lie down. */
   still: { pose: poses.rest, rate: 3, red: head(0.6, 0.02, 0.1), gold: head(0.6, 0.12, 0.05) },
   asleep: { pose: poses.asleep, rate: 1.7, red: head(0.06, 0.3, 0.2, 0.14, 0, 0.9), gold: head(0.12, 0.42, 0.28, -0.1, 0, 0.9) }

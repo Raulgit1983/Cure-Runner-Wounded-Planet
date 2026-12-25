@@ -82,6 +82,18 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             }
             return sum;
           }
+          // Level dashes, each row on its own: how a pencil says "still water".
+          float dashes(vec2 at, float rows, float seed) {
+            float bent = at.y * rows + 0.16 * sin(at.x * 0.9 + at.y * 1.7) + 0.05 * sin(uTime * 0.6 + at.x * 1.4);
+            float row = floor(bent);
+            float chance = fract(sin(row * 12.9898 + seed) * 43758.5453);
+            float along_ = fract(at.x * (0.16 + 0.10 * chance) + chance * 7.0 + uTime * 0.006 * (chance - 0.5));
+            float reach = 0.22 + 0.4 * fract(chance * 17.0);
+            float taper = smoothstep(0.0, reach * 0.5, along_) * smoothstep(reach, reach * 0.5, along_);
+            float away = abs(fract(bent) - 0.5);
+            float pen = fwidth(bent) * 0.8 + 0.035 * taper;
+            return smoothstep(pen, pen * 0.3, away) * taper * smoothstep(0.9, 0.35, fwidth(bent));
+          }
           void main() {
             vec3 n = normalize(vNormalW);
             vec3 view = normalize(cameraPosition - vWorld);
@@ -96,11 +108,12 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             float glance = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.2);
             vec3 water = mix(vec3(0.010, 0.030, 0.050), vec3(0.030, 0.085, 0.115), cloud * 0.8);
             vec3 sky = mix(uSkyMid, uSkyLow, clamp(glance * 1.6, 0.0, 1.0));
-            water += sky * (0.07 + 0.72 * glance) * (0.75 + 0.5 * cloud);
-            water += (sky * 0.45 + 0.012) * smoothstep(0.30, 0.75, swell) * (0.35 + 0.65 * fine.x);
+            water += sky * (0.04 + 0.72 * glance) * (0.7 + 0.6 * cloud);
+            water += (sky * 0.16 + 0.004) * smoothstep(0.30, 0.75, swell) * (0.35 + 0.65 * fine.x);
+            water += (sky * 0.75 + 0.02) * max(dashes(at, 1.5, 3.0), 0.7 * dashes(at, 2.7, 8.0));
             float coil = length(vec2(at.x - uCoil.x, at.y - uCoil.z));
             water *= mix(0.42, 1.0, smoothstep(0.35, 1.5, coil));
-            water += (sky * 0.7 + 0.03) * rings(coil, 0.0);
+            water += (sky * 0.9 + 0.05) * rings(coil, 0.0);
 
             // Earth: the path band of the forest, always lighter than the rest.
             vec3 earth = mix(vec3(0.030, 0.075, 0.095), vec3(0.055, 0.125, 0.140), smoothstep(0.3, 0.7, cloud));

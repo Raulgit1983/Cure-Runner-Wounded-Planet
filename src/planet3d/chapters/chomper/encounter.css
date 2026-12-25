@@ -23,6 +23,18 @@
   opacity: 1;
 }
 
+/* The staff under the line, on the hero's side: the other one is Chomper's. */
+.planet3d__encounter-staff .planet3d__staff {
+  top: calc(max(12px, env(safe-area-inset-top)) + 112px);
+  left: max(12px, env(safe-area-inset-left));
+  transform: translateY(-8px) scale(0.8);
+  transform-origin: 0 0;
+}
+
+.planet3d__encounter-staff .planet3d__staff[data-shown="on"] {
+  transform: scale(0.8);
+}
+
 .planet3d__energy {
   display: grid;
   align-items: center;
