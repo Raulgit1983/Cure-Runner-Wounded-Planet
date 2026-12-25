@@ -57,6 +57,8 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           // Lit from inside: this is what the bloom picks up.
           float own = 0.76 + 0.10 * dawn + 0.12 * uPulse + 0.16 * vTone.x;
           vec3 colour = lit + (gold * own + vec3(0.46, 0.30, 0.10) * pow(front, 6.0)) * (1.0 - (vTone.y > 1.5 ? 0.35 : 0.62) * grey);
+          // What sounds glows, but never so much that its ink drowns.
+          colour = mix(colour, min(colour, vec3(1.14, 1.0, 0.70)), vTone.x);
           // At dawn the sky is bright: only what sounds may bloom, and little, or the ink pales.
           colour = mix(colour, min(colour, mix(vec3(0.98, 0.80, 0.40), vec3(1.10, 1.02, 0.72), vTone.x)), dawn);
           gl_FragColor = vec4(colour, 1.0);

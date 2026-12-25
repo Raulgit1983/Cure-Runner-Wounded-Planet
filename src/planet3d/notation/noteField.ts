@@ -42,6 +42,8 @@ const LEAVES = 2.6;
 const SINKS = 0.3;
 /** Shorter than in print: touching the head that follows it would read as a beam. */
 const FLAG_SIZE = { wide: 0.7, high: 0.62 };
+/** Around the planet no head follows it: there it is as in print. */
+const FULL_FLAG = { wide: 1, high: 1 };
 /** Single symbols lean this far towards the camera. Groups lie in the track. */
 const YAW = 0.42;
 /**
@@ -253,13 +255,13 @@ export const createNoteField: CreateNoteField = (kit) => {
     put('bar', x * size, from * size, STEM.width * size, (to - from - (beams.length ? 0.12 : 0)) * size, lit, grey, 0, 0.5 * size);
   };
   /** Beams of a group, or a lone flag. */
-  const putJoints = (symbol: SymbolId, { stems, beams }: Engraving, size: number, lit: number, grey: number) => {
+  const putJoints = (symbol: SymbolId, { stems, beams }: Engraving, size: number, lit: number, grey: number, flag = FLAG_SIZE) => {
     for (let i = 0; i < beams.length; i += 1) {
       const { x0, x1, y0, y1 } = beams[i];
       put('bar', (x0 - BEAM_OVER) * size, (y0 - BEAM.thick) * size, (x1 - x0 + BEAM_OVER * 2) * size, BEAM.thick * size, lit, grey, (y1 - y0) * size, size);
     }
     if (symbols[symbol].flags) {
-      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, FLAG_SIZE.wide * size, FLAG_SIZE.high * size, lit, grey, 0, 0.6 * size);
+      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, flag.wide * size, flag.high * size, lit, grey, 0, 0.6 * size);
     }
   };
   const halo = (at: Vector3, size: number, power: number, sounding: number, full = true) => {
@@ -427,7 +429,7 @@ export const createNoteField: CreateNoteField = (kit) => {
         put('headFull', xs[k] * size, ys[k] * size, size, size, 0, 0, 0, size);
         putStem(engraving, k, size, 0, 0);
       }
-      putJoints(symbol, engraving, size, 0, 0);
+      putJoints(symbol, engraving, size, 0, 0, FULL_FLAG);
     }
   };
 
