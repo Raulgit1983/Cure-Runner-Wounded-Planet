@@ -20,6 +20,8 @@ describe('auxiliary art contracts', () => {
     expect(add).toHaveBeenCalledTimes(1);
     // Every flag/beam stays connected to the stem region, not a floating mote.
     for (const [points] of g.fillPoints.mock.calls) {
+      // Ten points is a round ink cap (strokeInk); flags have 7 and beams 4.
+      if (points.length === 10) continue;
       expect(points.some((p: { x: number }) => Math.abs(p.x) <= 4)).toBe(true);
     }
     expect(g.fillEllipse).toHaveBeenCalledTimes(variant === 'spark' ? 4 : 2);
