@@ -105,10 +105,10 @@ export const createChapterMusic = (
     answer = null;
     padChord = bassChord = -1;
   };
-  const silencePad = (start: number) => {
+  const closePad = (start: number, ringing: boolean) => {
     if (!padOpen) return;
     padOpen = false;
-    voices.pad.open(start, false);
+    voices.pad.close(start, ringing);
   };
 
   /** Phrases kept whole; in the encounter, heads that have come back. */
@@ -136,7 +136,8 @@ export const createChapterMusic = (
       const origin = ending ? endingStart : Number.isFinite(songStart) ? songStart : 0;
       const inBar = (((beat - origin) % score.meter) + score.meter) % score.meter;
       if (whole) voices.heart(start, heartLevel(inBar, score.meter));
-      silencePad(start);
+      // The last chord of a song dies away; only a written silence cuts.
+      closePad(start, true);
       return;
     }
 
@@ -145,7 +146,7 @@ export const createChapterMusic = (
     const silent = isRest(phrase, inside);
     if (whole && (HEART_IN_RESTS || !silent)) voices.heart(start, heartLevel(inBar, written.meter));
     if (silent) {
-      silencePad(start);
+      closePad(start, false);
       return;
     }
 
@@ -155,7 +156,7 @@ export const createChapterMusic = (
     if (layers.pad) {
       if (padChord !== chordStart) voices.pad.chord(start, triad(written, chord.degree));
       padChord = chordStart;
-      if (!padOpen) voices.pad.open(start, true);
+      if (!padOpen) voices.pad.open(start);
       padOpen = true;
     }
     const lasts = Math.min(chord.to - inside, untilRest(written, phrase, inside));

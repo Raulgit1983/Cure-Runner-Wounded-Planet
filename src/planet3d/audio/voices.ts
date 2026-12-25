@@ -25,8 +25,9 @@ export interface Voices {
   slide(at: number, from: number, to: number, seconds: number, level: number, dark?: boolean): void;
   readonly pad: {
     chord(at: number, midis: readonly number[]): void;
-    /** Opens or closes it, for silences and for its first entry. */
-    open(at: number, open: boolean): void;
+    open(at: number): void;
+    /** At once for a written silence; `ringing` for the end of a song. */
+    close(at: number, ringing: boolean): void;
     /** Brighter and a little louder as the world lights up, 0..1. */
     light(now: number, light: number): void;
   };
@@ -265,9 +266,11 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
           for (const { frequency } of pair) frequency.setTargetAtTime(midiToHz(midis[index]), soon(at), 0.05);
         });
       },
-      open(at, open) {
-        // It closes on the beat, so that a silence is one, and comes back softly.
-        padGate.gain.setTargetAtTime(open ? 1 : 0, soon(at), open ? 0.09 : 0.02);
+      open(at) {
+        padGate.gain.setTargetAtTime(1, soon(at), 0.09);
+      },
+      close(at, ringing) {
+        padGate.gain.setTargetAtTime(0, soon(at), ringing ? 0.55 : 0.02);
       },
       light(now, light) {
         padTone.frequency.setTargetAtTime(700 + 2100 * light ** 1.3, now, 0.5);
