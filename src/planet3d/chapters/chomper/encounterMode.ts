@@ -23,6 +23,7 @@ import './encounter.css';
  * ground stands still and the song follows the encounter's own clock.
  * Placeholder drawing by the integrator; the rules and the seams are final.
  */
+/** Chomper rises to his full height before the first warning. */
 const SET_OFF_SECONDS = 1.3;
 const HIT_SECONDS = 0.55;
 /** After the sixth note the song plays whole, at least this long; then the poster. */
@@ -76,6 +77,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let seen: ChomperSnapshot = encounter.snapshot();
   let bot: ReturnType<typeof createCueBot> | null = null;
   let memory = createSongMemory(written);
+  let begun = false;
   let settingOff = 0;
   let hitLock = 0;
   let hits = 0;
@@ -110,13 +112,14 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     const energy = chomperStatus(seen.lives, R.lives, seen.notes, R.notesToWin);
     if (status.textContent !== energy) status.textContent = energy;
   };
-  const start = () => {
-    encounter.start();
-    seen = encounter.snapshot();
+  /** Before the first warning the song is already counting: he arrives on time. */
+  const comeIn = () => {
     over = 'no';
     lost.hidden = true;
+    begun = true;
+    settingOff = SET_OFF_SECONDS;
     layer.dataset.bar = 'on';
-    clock.sync(FIRST_BEAT + songBeat(seen));
+    clock.sync(FIRST_BEAT + songBeat({ phase: 'warning', phaseElapsed: -SET_OFF_SECONDS, cycle: 0 }));
     host.music()?.begin(FIRST_BEAT, memory);
     write();
   };
@@ -128,7 +131,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     for (let index = 0; index < world.lights.length; index += 1) world.setLight(index, 0);
     stage.hero.motion.finished = false;
     rig.pullBack = 0;
-    start();
+    seen = encounter.snapshot();
+    comeIn();
     host.refocus();
   };
 
@@ -177,7 +181,12 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     const { motion } = hero;
     if (settingOff > 0) {
       settingOff = Math.max(0, settingOff - seconds);
-      rig.entry = settingOff / SET_OFF_SECONDS;
+      rig.entry = Math.min(rig.entry, settingOff / SET_OFF_SECONDS);
+      if (settingOff === 0) {
+        encounter.start();
+        seen = encounter.snapshot();
+        write();
+      }
     }
     if (over === 'no' && seen.phase !== 'ready') {
       if (bot?.(seen)) encounter.jump();
@@ -217,7 +226,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
         host.reached('card');
       }
     }
-    if (seen.phase === 'ready') {
+    if (!begun) {
       const { opening } = rig;
       world.spin = 0.9 * opening;
       world.setLight(world.heart, 0.6 * opening);
@@ -226,14 +235,16 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
     const far = 1 + 1.25 * rig.opening;
     hero.scale = far;
-    shark.scale = far;
+    shark.scale = far * (rig.opening > 0 ? 1 : 0.8);
+    // He stays by the hero: the air ahead belongs to Chomper.
+    shark.closeness = 0.62 * (1 - rig.opening);
   };
 
   const attack = (phase: string, kind: string) => () => seen.phase === phase && seen.attack === kind && seen.phaseProgress > 0.45;
 
   return {
     get canPause() {
-      return over === 'no' && seen.phase !== 'ready';
+      return over === 'no' && begun;
     },
     moments: {
       ready: () => seen.phase === 'ready',
@@ -250,10 +261,9 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       card: () => quietTime >= restSeconds
     },
     begin() {
-      if (seen.phase !== 'ready') return;
+      if (begun) return;
       rig.entry = 1;
-      settingOff = SET_OFF_SECONDS;
-      start();
+      comeIn();
     },
     press() {
       if (over === 'won') hurried ||= quietTime > HURRY_AFTER;
@@ -268,8 +278,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     step,
     place(seconds) {
       const { value: time } = kit.uniforms.uTime;
-      figure.update(seen, time, calm());
-      figure.node.visible = rig.away < 0.6;
+      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, resting: over === 'won' ? quietTime : -1 });
       const show = seen.phase === 'recovery' && seen.noteAvailable && over === 'no';
       if (show) offer(seen.notes);
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
