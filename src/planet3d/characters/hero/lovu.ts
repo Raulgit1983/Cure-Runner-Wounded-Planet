@@ -2,7 +2,7 @@ import { mixInk, ToyBuilder, type Block, type Point } from '../../render/toy';
 import { at, BONE, canLight, GEM, hangFrom, horn, knob, shaded, swell, taper, washed, type HeroModel } from './rig';
 
 /** The stubborn one: a squared head, one calm eye, and a mouth that never bends. */
-const body: Block = { a: 0.53, b: 0.5, c: 0.45, n: 3.3, crown: 2.1 };
+const body: Block = { a: 0.53, b: 0.5, c: 0.45, n: 3.3, crown: 1.8 };
 
 const joints: HeroModel['joints'] = {
   hornL: [-0.39, 0.32, -0.17],
@@ -24,7 +24,7 @@ export const createLovu = (): HeroModel => {
 
   // Red from the lower left, sun from the upper right: his signature.
   hangFrom(toy, parts, 'body');
-  toy.block(body, 8, washed('#e8481c', '#fb9d10', '#ffbd35', (p) => 0.6 + p.x * 0.72 + p.y * 0.62));
+  toy.block(body, 8, washed('#ea4f20', '#ffa51a', '#ffc645', (p) => 0.6 + p.x * 0.72 + p.y * 0.62));
 
   const hornPaint = (t: number, theta: number) => mixInk('#93a00c', '#e6ec14', t * 0.9 + 0.35 + Math.cos(theta) * 0.35);
   toy.glow = 1;

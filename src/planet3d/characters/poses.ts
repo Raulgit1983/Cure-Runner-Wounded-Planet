@@ -32,6 +32,8 @@ export interface HeroPose {
   /** Radians each hand swings to the front. */
   reachL: number;
   reachR: number;
+  /** 0..1: the left hand at his cheek, where he was hit. */
+  cheek: number;
   /** Open eye: 1 = as drawn, 0.08 = shut. */
   eye: number;
   /** Mouth and cheeks: 1 = as drawn. */
@@ -68,7 +70,7 @@ export interface HeroStyle {
   trick: 'toss' | 'flap' | 'roll';
   trickSeconds: number;
   /** Radians he is thrown back by a hit; how he is thrown. */
-  hit: { lean: number; roll: number; handL: number; reachL: number };
+  hit: { lean: number; roll: number; handL: number; cheek: number };
   /** Breaths per second while he waits. */
   breath: number;
   /** Lowest the open eye goes in a blink: Divu's is already laughing. */
@@ -85,7 +87,7 @@ export const HERO_STYLES: Readonly<Record<'devi' | 'lovu' | 'divu', HeroStyle>> 
     landing: { low: 0.72, hold: 0.06, recover: 0.2, overshoots: 1 },
     handsUp: -0.8, handsDown: 0.75, hornsTop: 0.25, gemTop: 0,
     trick: 'toss', trickSeconds: 0.42,
-    hit: { lean: -0.24, roll: 0, handL: 0.5, reachL: 0 },
+    hit: { lean: -0.24, roll: 0, handL: 0.5, cheek: 0 },
     breath: 0.3, blink: 0.08, finishSway: 0
   },
   /** A crate with opinions. */
@@ -95,7 +97,7 @@ export const HERO_STYLES: Readonly<Record<'devi' | 'lovu' | 'divu', HeroStyle>> 
     landing: { low: 0.86, hold: 0.08, recover: 0.13, overshoots: 0 },
     handsUp: -0.34, handsDown: 1.25, hornsTop: 0, gemTop: 0.1,
     trick: 'flap', trickSeconds: 0.5,
-    hit: { lean: -0.14, roll: 0, handL: 0.35, reachL: 1.15 },
+    hit: { lean: -0.14, roll: 0, handL: 0.3, cheek: 1 },
     breath: 0.22, blink: 0.08, finishSway: 0
   },
   /** A rubber ball. */
@@ -105,7 +107,7 @@ export const HERO_STYLES: Readonly<Record<'devi' | 'lovu' | 'divu', HeroStyle>> 
     landing: { low: 0.62, hold: 0.04, recover: 0.3, overshoots: 2 },
     handsUp: 0, handsDown: 0, hornsTop: 0.12, gemTop: 0,
     trick: 'roll', trickSeconds: 0.46,
-    hit: { lean: -0.08, roll: 0.5, handL: 0, reachL: 0 },
+    hit: { lean: -0.08, roll: 0.5, handL: 0, cheek: 0 },
     breath: 0.42, blink: 0.7, finishSway: 0.2
   }
 };
@@ -165,7 +167,7 @@ export interface HeroMover {
 export const createHeroMover = (style: HeroStyle, seed: number): HeroMover => {
   const pose: HeroPose = {
     hop: 0, stretch: 1, lean: 0, roll: 0, turn: 0, hornsOpen: 0, hornsBack: 0, hornsLag: 0,
-    handL: 0, handR: 0, reachL: 0, reachR: 0, eye: 1, mouth: 1, gem: 0, glow: 0, tired: 0
+    handL: 0, handR: 0, reachL: 0, reachR: 0, cheek: 0, eye: 1, mouth: 1, gem: 0, glow: 0, tired: 0
   };
   const random = createRandom(seed);
   const bounce: Bounce = { hop: 0, stretch: 1, side: 0 };
@@ -347,8 +349,9 @@ export const createHeroMover = (style: HeroStyle, seed: number): HeroMover => {
       const swingFront = Math.cos(TAU * motion.beats) * style.swing * feet * small;
       pose.handL = handL.value;
       pose.handR = handR.value;
-      pose.reachL = swingFront + hit * style.hit.reachL;
+      pose.reachL = swingFront;
       pose.reachR = -swingFront;
+      pose.cheek = hit * style.hit.cheek;
       pose.gem = gem.value;
 
       // --- the face

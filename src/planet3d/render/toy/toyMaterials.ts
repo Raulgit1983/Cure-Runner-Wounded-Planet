@@ -1,4 +1,4 @@
-import { BackSide, Color, FrontSide, Group, Matrix4, Mesh, ShaderMaterial, Vector4, type Object3D } from 'three';
+import { BackSide, Color, FrontSide, Group, Matrix4, Mesh, ShaderMaterial, Vector2, Vector4, type Object3D } from 'three';
 import type { Kit } from '../../contracts';
 import { lightingGlsl } from '../inkMaterials';
 import { TOY_INK, type ToyBuilder } from './ToyBuilder';
@@ -73,7 +73,7 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
         name: 'planet3d-toy',
         side: FrontSide,
         vertexColors: true,
-        uniforms: { ...uniforms, ...own, uMarkScale: { value: marks }, uPress: { value: press } },
+        uniforms: { ...uniforms, ...own, uMarkScale: { value: marks }, uPress: { value: new Vector2(press, 1.06 + (press - 0.34) * 0.3) } },
         vertexShader: /* glsl */ `
           ${placeGlsl}
           attribute vec2 aMark;
@@ -96,12 +96,13 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           ${ditherGlsl}
-          uniform sampler2D uDetail; uniform float uMarkScale; uniform float uPress; uniform float uGlow; uniform float uShade;
+          uniform sampler2D uDetail; uniform float uMarkScale; uniform vec2 uPress; uniform float uGlow; uniform float uShade;
           varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vPart;
           void main() {
             dither();
+            // Pressed harder, the paper between the strokes is lighter: same colour from afar.
             vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
-            vec3 albedo = vColour * (1.06 - marks.x * uPress);
+            vec3 albedo = vColour * (uPress.y - marks.x * uPress.x);
             albedo = max(vec3(0.0), mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 1.10));
             vec3 lit = pencilLight(albedo, normalize(vNormalW), normalize(cameraPosition - vWorld), marks);
             // Half of it lights itself: no mood may turn Mateo's red into brown.

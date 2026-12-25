@@ -127,6 +127,9 @@ export interface HeroRig {
   apply(pose: Readonly<HeroPose>, height: number, scale: number, lens: number, tilt: number): void;
 }
 
+/** From the shoulder to the cheek, body heights. */
+const CHEEK = { x: 0.13, y: 0.05, z: 0.62 };
+
 /** `ground` is the height of the track inside the actor's node. */
 export const createHeroRig = ({ joints, size, body: { b: feet } }: HeroModel, ground: number): HeroRig => {
   const pivot = (parent: Object3D | null) => {
@@ -151,6 +154,7 @@ export const createHeroRig = ({ joints, size, body: { b: feet } }: HeroModel, gr
   const eye = joint('eye');
   const mouth = joint('mouth');
   const gem = joint('gem');
+  const [handX, handY, handZ] = joints.handL;
   for (const bone of [hornL, hornR, handL, handR]) bone.rotation.order = 'ZXY';
   // Turn first, tilt towards the lens after.
   body.rotation.order = 'XYZ';
@@ -188,6 +192,12 @@ export const createHeroRig = ({ joints, size, body: { b: feet } }: HeroModel, gr
       handR.rotation.z = pose.handR;
       handL.rotation.y = pose.reachL;
       handR.rotation.y = -pose.reachR;
+      // To his cheek: round the edge of the body and onto the front of it.
+      handL.position.set(
+        handX + CHEEK.x * pose.cheek - Math.sin(pose.cheek * Math.PI) * 0.08,
+        handY + feet + CHEEK.y * pose.cheek,
+        handZ + CHEEK.z * pose.cheek
+      );
       eye.scale.y = pose.eye;
       mouth.scale.y = pose.mouth;
       gem.rotation.z = -pose.gem;

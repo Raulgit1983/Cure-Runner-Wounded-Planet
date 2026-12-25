@@ -43,7 +43,7 @@ export const createHero: CreateHero = (id, kit) => {
   const { model: build, style, seed } = CAST[id === 'hero' ? 'devi' : id];
   const model = build();
   const rig = createHeroRig(model, PLANET_RADIUS + INK_LINE);
-  const toy = createToy(kit, model.builder, { bones: rig.bones, press: 0.5 });
+  const toy = createToy(kit, model.builder, { bones: rig.bones, press: 0.7 });
   const mover = createHeroMover(style, seed);
 
   rig.apply(mover.pose, 0, 1, 0, 0);

@@ -3,7 +3,7 @@ import { mixInk, ToyBuilder, type Block, type Point } from '../../render/toy';
 import { at, BONE, canLight, GEM, hangFrom, horn, knob, shaded, swell, taper, washed, type HeroModel } from './rig';
 
 /** The loud one: long swept horns, an enormous mouth, two fangs that do not match. */
-const body: Block = { a: 0.54, b: 0.5, c: 0.47, n: 3.2, crown: 1.8 };
+const body: Block = { a: 0.54, b: 0.5, c: 0.47, n: 3.2, crown: 1.65 };
 
 const joints: HeroModel['joints'] = {
   hornL: [-0.36, 0.3, -0.18],
@@ -37,7 +37,7 @@ export const createDevi = (): HeroModel => {
   const parts = { body, joints };
 
   hangFrom(toy, parts, 'body');
-  toy.block(body, 7, washed('#bf3226', '#f34533', '#ff6d4c', (p) => 0.55 + p.y * 0.95 + p.x * 0.3));
+  toy.block(body, 7, washed('#c93a2b', '#f9543c', '#ff8a68', (p) => 0.55 + p.y * 0.95 + p.x * 0.3));
 
   // Yellow along the outer edge, a dark band beside it, light on the inside.
   const hornPaint = (outer: 1 | -1) => (t: number, theta: number) => {
