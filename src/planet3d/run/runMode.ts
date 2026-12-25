@@ -48,7 +48,7 @@ const FOUND = {
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
 /** And this far to the side, as the lens sees it, so that no note and no treasure covers him. */
-const ASIDE = { right: -0.55, up: 0.7 };
+const ASIDE = { tall: { right: -0.55, up: 0.7 }, wide: { right: -1.7, up: 0.1 } };
 /**
  * The ground curves away ahead, and it takes some of the climb out of a rising
  * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
@@ -482,8 +482,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
     if (aside > 0) {
       if (aside < 0.02 && wantsAside === 0) aside = 0;
+      // A phone held sideways has room for him; a tall one would cut him off.
+      const place = rig.camera.aspect > 1.2 ? ASIDE.wide : ASIDE.tall;
       lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
-      shark.node.position.set(0, ASIDE.up * aside, 0).addScaledVector(lensRight, ASIDE.right * aside);
+      shark.node.position.set(0, place.up * aside, 0).addScaledVector(lensRight, place.right * aside);
     }
     effects.shield = guarding ? 1 : 0;
     const solid = model.invulnerable > 0.15 ? 0.86 : 1;
