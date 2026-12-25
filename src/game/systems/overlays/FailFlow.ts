@@ -64,7 +64,8 @@ export class FailFlow {
 
     this.overlay = scene.add
       .rectangle(width * 0.5, journeyConfig.logicalSize.height * 0.5, width, journeyConfig.logicalSize.height, 0x000000, 0.001)
-      .setDepth(6.76)
+      // Under the panel (6.62): on top it swallowed every tap meant for Inicio.
+      .setDepth(6.61)
       .setAlpha(0)
       .setVisible(false);
     this.stage = this.createStage(width * 0.5, 316);
