@@ -50,12 +50,16 @@ plantas siguen los helechos de la portada. Ningún archivo de arte cambió.
 - Es un `<dialog>` con su propio lienzo y bucle, no una escena Phaser. Desde el
   cartel, Phaser se pausa y deja de escuchar mientras la escena está abierta.
 - three.js (0.188) va en su propio trozo `three-core` (≈ 141 kB gzip) y solo se
-  descarga al pulsar el botón.
+  descarga al pulsar el botón. La cáscara ligera (`index.ts` y su CSS, unos
+  5 kB gzip) viaja con la página a propósito: así el aviso de descarga fallida
+  nunca depende de una descarga.
 - La escalera de calidad baja resolución, desenfoque, multimuestreo, sombra y
   bloom por ese orden, y devuelve la calidad si bajar no ayuda (móviles
   limitados a 30 imágenes por segundo).
 - Sin WebGL2 muestra «Este dispositivo no puede abrir el planeta en 3D.»; si
-  falla la descarga, «No se pudo descargar el planeta.» con «Reintentar».
+  falla la descarga (código o dibujos), «No se pudo descargar el planeta.» con
+  «Reintentar». Los dibujos se piden antes de crear el contexto WebGL para que
+  ese reintento sea posible. Sin conexión, reintentar no recarga la página.
 - Solo en DEV: `window.__planet3d` (`step`, `until`, `autoplay`, `setIntro`,
   `setProgress`, `setQuality`, `getState`) y `?scene=planet3d`.
 
@@ -113,8 +117,8 @@ arrancaba. Ahora todo acceso está protegido y el progreso dura solo la visita.
 
 ## 3. Comprobaciones
 
-- `npm run check`, `npm test`, `npm run build`, `git diff --check`: en verde en
-  la rama integrada.
+- `npm run check`, `npm test` (296 pruebas), `npm run build`, `git diff --check`:
+  en verde en la rama integrada.
 - Recorrido táctil con reloj real de la portada a Chomper (390×844 y 360×640
   con movimiento reducido), más ayuda, galería, carrusel, pausa, confirmación de
   salida, fallo y reintento, cierres, editor de mensajes (sin enviar), Chomper
@@ -130,6 +134,39 @@ arrancaba. Ahora todo acceso está protegido y el progreso dura solo la visita.
 
 Todo ello en Chromium emulado con WebGL por software. Las imágenes son
 correctas; las cifras de fluidez de ese entorno no significan nada.
+
+### Revisión final
+
+Cuatro revisores independientes examinaron el conjunto integrado (juego 2D,
+escena 3D, plataforma y privacidad, y un recorrido conjunto en navegador) y un
+verificador intentó refutar cada hallazgo. Se confirmaron once, que eran siete
+problemas distintos. Todos están corregidos y vueltos a probar en navegador:
+
+1. **Coste de las notas.** Cada unión redonda de tinta era un círculo de unos
+   cien puntos que Phaser triangulaba de nuevo en cada imagen: unos 5 ms por
+   imagen con una docena de notas, unos 20 ms con la CPU frenada a un cuarto
+   (más que una imagen entera en un móvil medio). Ahora son remates de diez
+   lados y el coste vuelve al de antes del acabado visual. Era el hallazgo más
+   importante para la fluidez real.
+2. **Sin conexión, «Planeta 3D» no hacía nada**, y un segundo toque abría la
+   escena sin estilos. El aviso ahora siempre aparece.
+3. **«Reintentar» sin conexión sustituía el juego por la página de error del
+   navegador.** Ya no se recarga sin red.
+4. **Un dibujo que no llegaba se anunciaba como «este dispositivo no puede».**
+   Ahora es una descarga fallida, con reintento.
+5. **«Otra vuelta» hacía saltar el planeta entero a otro ángulo.** La vuelta
+   nueva empieza donde se paró el suelo.
+6. **Con movimiento reducido el foco no llegaba a «Otra vuelta» ni a
+   «Reintentar»**, y Escape tras perder el contexto WebGL reanudaba la carrera
+   sobre un lienzo muerto.
+7. **Si Chomper no se podía descargar, «Seguir» parecía muerto**: el aviso se
+   escribía en un HUD transparente.
+
+La revisión dio por buenos, entre otros: la política CSP (cero infracciones en
+el build de producción), ninguna petición a otros dominios, las claves de
+almacenamiento (solo progreso y personaje), los ganchos de depuración ausentes
+en producción, el arte de Mateo sin cambios, las reglas de texto en todas las
+frases nuevas, y el ciclo de vida de escenas, telón, pausa automática y audio.
 
 ## 4. Lo que no está comprobado
 

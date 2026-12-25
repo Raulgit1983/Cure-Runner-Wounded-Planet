@@ -63,7 +63,14 @@ Encargos originales: [december-2026/](december-2026/).
 - `src/planet3d/` es un `<dialog>` con su propio lienzo y bucle, **no** una
   escena Phaser. three.js va en su propio trozo (`three-core`) y solo se
   descarga al pulsar el botón: el trozo de entrada no debe importarlo, y los
-  trozos del planeta no deben importar `phaser-core`.
+  trozos del planeta no deben importar `phaser-core`. La cáscara ligera
+  (`src/planet3d/index.ts` y su CSS) sí viaja con la página, a propósito: es la
+  que explica una descarga fallida y ofrece «Reintentar».
+- `importWithRecovery` no recarga la página si el dispositivo dice estar sin
+  conexión. No recargar nunca por una descarga fallida sin esa comprobación.
+- Trazos de tinta nuevos → `strokeInk` (remates de diez lados). No usar
+  `fillCircle` en objetos `Graphics` que estén vivos durante la carrera:
+  Phaser vuelve a triangular cada círculo en cada imagen.
 - El sonido de la escena 3D sale por `getSharedAudioOutput()`
   (`sharedAudioOutput.ts`); no cambiar ese contrato.
 - Todo acceso a `localStorage` / `sessionStorage` va protegido con `try/catch`.
@@ -73,7 +80,10 @@ Encargos originales: [december-2026/](december-2026/).
   quitado). La nota antigua «esperar 152 paquetes» ya no vale: son 160.
 
 **Comprobado** (solo en Chromium emulado, con WebGL por software): `npm run
-check`, `npm test`, `npm run build` y `git diff --check` en verde; recorrido
+check`, `npm test` (296), `npm run build` y `git diff --check` en verde; una
+revisión final independiente (cuatro revisores, cada hallazgo contrastado por
+un verificador) encontró once fallos, todos corregidos y vueltos a probar;
+recorrido
 táctil de la portada a Chomper; la escena 3D de principio a fin con los tres
 personajes; abrir y cerrar cinco veces sin fugas; movimiento reducido; 320, 360
 y 390 px de ancho; almacenamiento bloqueado; build de producción sin errores de
