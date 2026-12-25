@@ -46,8 +46,11 @@ export const createEyeGeometry = () => {
 // - A blink now and then; each eye in its own time.
 // - The lid is thicker than the ball and has a rounded edge.
 // - Where the hero is, seen from this eye; a drawn eye turns more than a real one.
+// - A bulb shuts its eye higher up: low on the face, a shut eye would be a mouth.
+// - Half asleep it still looks at him: the iris stays between the lids.
 // - The lid throws its shade on the ball.
 // - The brown and black lines his pencils draw along the lashes.
+// - Shut, a bulb is one soft line with a few lashes under it.
 export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniforms) =>
   new ShaderMaterial({
     name: 'forest-eye',
@@ -64,7 +67,6 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
         float open = aTrait.x * (1.0 - 0.96 * blink);
         float part = position.z;
         float across = position.x * 3.14159265;
-        // A bulb shuts its eye higher up: low on the face, a shut eye would be a mouth.
         float shut = aTrait.y > 1.5 ? 0.10 : -0.14;
         float upper = mix(shut - 0.03, aTrait.y < 0.5 ? 0.54 : 0.66, open);
         float lower = mix(shut + 0.01, aTrait.y < 0.5 ? -0.46 : -0.52, open);
@@ -82,7 +84,6 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
         look.x = clamp(look.x, -0.55 * look.z, 0.55 * look.z);
         look.y = clamp(look.y, -0.38 * look.z, 0.42 * look.z);
         look = normalize(look);
-        // Half asleep it still looks at him: the iris stays between the lids.
         float room = 0.5 * (upper - lower) * 0.45;
         float middle = 0.5 * (upper + lower);
         float tall = clamp(atan(look.y, look.z), middle - room, middle + room);
@@ -123,7 +124,6 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           vec3 lidColour = mix(pencilLight(lid, n, view, marks), lid, 0.2);
           colour = lidColour;
           colour = mix(vec3(0.090, 0.038, 0.026), colour, smoothstep(kind > 0.5 && kind < 1.5 ? 0.08 : 0.17, kind > 0.5 && kind < 1.5 ? 0.12 : 0.23, vEdge));
-          // Shut: one soft line and a few lashes under it.
           float asleep = smoothstep(0.35, 0.05, vTrait.x) * step(1.5, kind);
           colour = mix(colour, lidColour, asleep * smoothstep(0.05, 0.07, vEdge));
           float lash = abs(fract(vLocal.x * 3.2 + 0.5) - 0.5) + 0.22 * smoothstep(0.62, 0.72, abs(vLocal.x));

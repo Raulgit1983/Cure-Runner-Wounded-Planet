@@ -28,8 +28,10 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
     disposer.add(new SphereGeometry(DOME, 32, 24)),
     // In the shader, from top to bottom:
     // - The night is scribbled in, thick, in every direction, as he did it.
+    // - The warm light of the embers lies low, and under it the night is deep again.
     // - Two rows of the forest that goes on. They pass by slowly.
-    // - A pair of eyes in some of them, opening slowly with the light.
+    // - A pair of eyes in some of them, opening slowly with the light:
+    //   two arcs that meet in a point, with a pupil.
     // - One place on the horizon where the light goes out, drawn round and round.
     disposer.add(
       new ShaderMaterial({
@@ -67,7 +69,6 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             float h = height + (wash - 0.5) * 0.18;
             vec3 colour = mix(uSkyLow, uSkyMid, smoothstep(-0.34, -0.04, h));
             colour = mix(colour, uSkyTop, smoothstep(-0.06, 0.30, h));
-            // The warm light of the embers lies low, and under it the night is deep again.
             colour = mix(colour, uSkyTop, 0.85 * smoothstep(-0.24, -0.50, h));
             float dawn = (h + 0.31) / 0.10;
             colour = mix(colour, uSkyGlow, 0.42 * exp(-dawn * dawn));
@@ -91,7 +92,6 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               float awake = smoothstep(who, who + 0.25, uProgress * 1.35 + 0.18);
               float beat = fract(uTime * 0.11 * uTwinkle + who * 7.0);
               float lids = awake * (1.0 - smoothstep(0.0, 0.01, beat) * smoothstep(0.035, 0.018, beat));
-              // Two arcs that meet in a point, with a pupil: eyes, not lozenges.
               float wide = seat.x / 0.0100;
               float almond = abs(seat.y) / max(0.0010, 0.0062 * lids * max(0.0, 1.0 - wide * wide));
               float pupil = smoothstep(0.0022, 0.0030, length(seat));
