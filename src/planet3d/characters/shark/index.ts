@@ -1,0 +1,1 @@
+export { createShark } from './shark';
