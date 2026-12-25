@@ -1,52 +1,102 @@
-import type { DrawSymbol } from '../contracts';
+import type { DrawSymbol, SymbolId } from '../contracts';
 import { symbols } from '../game/notation';
+import { BEAM, DOT, engrave, FLAG, headRing, headsAt, REST, REST_REACH, STEM, type Engraving, type HeadShape, type Point } from './engrave';
 
 /**
- * One written symbol on a flat canvas, for the page that shows them. No
- * three.js here: that page opens without the 3D code. First version by the
- * integrator; the notation builder owns it from here.
+ * Written music on a flat canvas: the staff and the symbols page. No three.js
+ * here, because that page opens without the 3D code. The pen must already be
+ * scaled to head widths with y upwards.
  */
-/** Head widths per beat inside a beamed group: spacing is time here too. */
-const BEAT = 4.8;
+type Pen = CanvasRenderingContext2D;
+
+const shape = (pen: Pen, points: readonly Point[], x = 0, y = 0, flip = 1) => {
+  points.forEach(([px, py], i) => (i ? pen.lineTo(x + px, y + py * flip) : pen.moveTo(x + px, y + py * flip)));
+  pen.closePath();
+};
+
+const RINGS = Object.fromEntries(
+  (['full', 'open', 'whole'] as const).map((id) => [id, [headRing(id, 'edge', 40), headRing(id, 'hole', 40)]])
+) as Record<HeadShape, Point[][]>;
+
+/** One head, with its hole if it has one, centred at x, y. */
+export const inkHead = (pen: Pen, head: HeadShape, x: number, y: number) => {
+  pen.beginPath();
+  for (const ring of RINGS[head]) if (ring.length) shape(pen, ring, x, y);
+  pen.fill('evenodd');
+};
+export const inkDot = (pen: Pen, x: number, y: number) => {
+  pen.beginPath();
+  pen.arc(x + DOT.x, y, DOT.radius, 0, Math.PI * 2);
+  pen.fill();
+};
+export const inkRest = (pen: Pen, x: number, y: number) => {
+  pen.beginPath();
+  shape(pen, REST, x, y);
+  pen.fill();
+};
+export const inkStem = (pen: Pen, { stems, beams, down }: Engraving, index: number) => {
+  const { x, from, to } = stems[index];
+  // It ends inside its beam: two soft edges on one line would show as a notch.
+  const end = beams.length ? to + (down ? BEAM.thick : -BEAM.thick) / 2 : to;
+  pen.fillRect(x, Math.min(from, end), STEM.width, Math.abs(end - from));
+};
+/** Everything that joins the heads: the beams of a group, or a lone flag. */
+export const inkJoints = (pen: Pen, symbol: SymbolId, { stems, beams, down }: Engraving) => {
+  const deep = down ? BEAM.thick : -BEAM.thick;
+  for (const { x0, x1, y0, y1 } of beams) {
+    pen.beginPath();
+    shape(pen, [[x0, y0], [x1, y1], [x1, y1 + deep], [x0, y0 + deep]]);
+    pen.fill();
+  }
+  if (symbols[symbol].flags) {
+    pen.beginPath();
+    shape(pen, FLAG, stems[0].x + STEM.width, stems[0].to, down ? -1 : 1);
+    pen.fill();
+  }
+};
+
+/** Head widths per beat inside a group: spacing is time here too. */
+const BEAT = 5.4;
+
+/** Room a symbol takes around its first head, in head widths: to centre it on a card. */
+export const symbolBox = (symbol: SymbolId) => {
+  if (symbol === 'r') return { left: -0.42, right: 0.5, top: REST_REACH, bottom: -REST_REACH };
+  const { head, dotted, flags } = symbols[symbol];
+  const at = headsAt(symbol, BEAT);
+  const { stems } = engrave(symbol, at, at.map(() => 0));
+  const side = head === 'whole' ? 0.62 : 0.5;
+  return {
+    left: -side,
+    right: at[at.length - 1] + (dotted ? DOT.x + DOT.radius : flags ? STEM.outer + 0.68 : side),
+    top: stems.length ? Math.max(...stems.map(({ to }) => to)) : 0.37,
+    bottom: -0.37
+  };
+};
 
 export const drawSymbol: DrawSymbol = (pen, symbol, x, y, { size, colour, litColour, lit }) => {
-  const spec = symbols[symbol];
+  const { head, dotted } = symbols[symbol];
   pen.save();
   pen.translate(x, y);
   pen.scale(size, -size);
-  pen.fillStyle = pen.strokeStyle = colour;
-  pen.lineWidth = 0.17;
-  if (symbol === 'r') {
-    pen.lineWidth = 0.26;
-    pen.beginPath();
-    pen.moveTo(-0.22, 1.1);
-    pen.lineTo(0.28, 0.45);
-    pen.lineTo(-0.18, 0.05);
-    pen.lineTo(0.4, -0.55);
-    pen.quadraticCurveTo(-0.5, -0.4, 0.08, -1.1);
-    pen.stroke();
-  }
-  const at = spec.heads.map((head) => head.at * BEAT);
-  spec.heads.forEach((_, i) => {
-    pen.fillStyle = pen.strokeStyle = i === lit ? litColour : colour;
-    pen.beginPath();
-    pen.ellipse(at[i], 0, spec.head === 'whole' ? 0.62 : 0.5, 0.36, spec.head === 'whole' ? 0 : 0.36, 0, Math.PI * 2);
-    if (spec.head !== 'full') pen.ellipse(at[i], 0, spec.head === 'whole' ? 0.3 : 0.39, 0.19, spec.head === 'whole' ? 2.15 : 0.6, 0, Math.PI * 2);
-    pen.fill('evenodd');
-    if (spec.dotted) {
-      pen.beginPath();
-      pen.arc(at[i] + 0.9, 0.17, 0.14, 0, Math.PI * 2);
-      pen.fill();
-    }
-    if (spec.head !== 'whole') pen.fillRect(at[i] + 0.32, 0.1, 0.17, 2.3);
-  });
-  pen.fillStyle = pen.strokeStyle = colour;
-  spec.beams.forEach(([from, to], row) => pen.fillRect(at[from] + 0.32, 2.14 - row * 0.42, at[to] - at[from] + 0.17, 0.26));
-  if (spec.flags) {
-    pen.beginPath();
-    pen.moveTo(0.42, 2.35);
-    pen.bezierCurveTo(0.6, 1.9, 1.3, 1.7, 0.9, 1.1);
-    pen.stroke();
+  pen.fillStyle = colour;
+  if (head === 'none') inkRest(pen, 0, 0);
+  else {
+    const at = headsAt(symbol, BEAT);
+    const engraving = engrave(symbol, at, at.map(() => 0));
+    inkJoints(pen, symbol, engraving);
+    at.forEach((headX, i) => {
+      pen.fillStyle = colour;
+      if (engraving.stems.length) inkStem(pen, engraving, i);
+      // The head that sounds is lit and a little larger: not told by colour alone.
+      const sounding = i === lit;
+      pen.save();
+      pen.translate(headX, 0);
+      if (sounding) pen.scale(1.18, 1.18);
+      pen.fillStyle = sounding ? litColour : colour;
+      inkHead(pen, head, 0, 0);
+      pen.restore();
+      if (dotted) inkDot(pen, headX, DOT.raise);
+    });
   }
   pen.restore();
 };
