@@ -110,11 +110,11 @@ export const createShark: CreateShark = (kit) => {
     tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.5, wave(2.4) * 0.1);
     dorsal.rotation.set(0, 0, wave(1.2) * 0.12);
     const flap = Math.sin(swim * 0.5) * beat;
-    flippers.forEach((flipper, i) => {
+    for (let i = 0; i < 2; i += 1) {
       const side = i ? 1 : -1;
       // Open like arms on guard, folded back when he is glad and fast.
-      flipper.rotation.set(0, side * spread.value * 0.55, side * (flap * 0.24 - 0.05 + guarding * 0.3));
-    });
+      flippers[i].rotation.set(0, side * spread.value * 0.55, side * (flap * 0.24 - 0.05 + guarding * 0.3));
+    }
     heels.rotation.set(0.12 * flap, 0, wave(1.5) * 0.12);
   };
 
