@@ -1,7 +1,7 @@
 import { getCharacter, type PlayableCharacterId } from '@/game/content/playableCharacters';
 import type { ChapterId } from '../contracts';
 import { planetText } from '../content/planetText';
-import { button, make } from './dom';
+import { button, focusQuietly, make } from './dom';
 
 /**
  * Before a world: its name, one line, who runs, and one button. The three stand
@@ -82,10 +82,8 @@ export const createEntryCard = (
     }
   };
   const begin = button('', () => actions.begin());
-  begin.classList.add('planet3d__begin');
   // Left and right change him from anywhere on the card, also from its button.
   node.addEventListener('keydown', (event) => {
-    begin.classList.remove('planet3d__begin--quiet');
     const inGroup = group.contains(document.activeElement);
     const sideways = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     const step = sideways ?? (inGroup ? { ArrowDown: 1, ArrowUp: -1 }[event.key] : undefined);
@@ -123,9 +121,7 @@ export const createEntryCard = (
       node.hidden = false;
       const here = worlds.querySelector<HTMLElement>('[aria-current]');
       if (here) worlds.scrollLeft = here.offsetLeft + here.offsetWidth / 2 - worlds.offsetLeft - worlds.clientWidth / 2;
-      // The keyboard and the screen reader start here. A finger needs no ring around it.
-      begin.classList.toggle('planet3d__begin--quiet', window.matchMedia('(pointer: coarse)').matches);
-      begin.focus({ preventScroll: true });
+      focusQuietly(begin);
     },
     choose,
     hide() {

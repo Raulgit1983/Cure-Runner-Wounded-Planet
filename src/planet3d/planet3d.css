@@ -115,7 +115,7 @@ body.planet3d-open .app-shell * {
 }
 
 .planet3d__label {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.2;
   letter-spacing: 0.02em;
   color: #d6e6dd;
@@ -191,6 +191,16 @@ body.planet3d-open .app-shell * {
 .planet3d .editorial-button:focus-visible {
   outline: 3px solid #fff5ea;
   outline-offset: 3px;
+}
+
+/* On a touch screen, until somebody uses a key. */
+.planet3d .planet3d__quiet:focus-visible,
+.symbols-page .planet3d__quiet:focus-visible {
+  outline: none;
+}
+
+.planet3d__quiet:focus-visible:not([aria-pressed="true"]) {
+  box-shadow: none;
 }
 
 .planet3d__hint {
@@ -527,11 +537,6 @@ body.planet3d-open .app-shell * {
 .planet3d__idea:focus-visible {
   outline: 3px solid #fff5ea;
   outline-offset: 2px;
-}
-
-.planet3d .planet3d__begin--quiet:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 /* Inside its row, that would be cut. */

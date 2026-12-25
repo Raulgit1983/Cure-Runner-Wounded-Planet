@@ -34,11 +34,22 @@ export const inkRest = (pen: Pen, x: number, y: number) => {
   shape(pen, REST, x, y);
   pen.fill();
 };
-export const inkStem = (pen: Pen, { stems, beams, down }: Engraving, index: number) => {
+export const inkStem = (pen: Pen, { stems, beams, down }: Engraving, index: number, head: HeadShape) => {
   const { x, from, to } = stems[index];
   // It ends inside its beam: two soft edges on one line would show as a notch.
   const end = beams.length ? to + (down ? BEAM.thick : -BEAM.thick) / 2 : to;
-  pen.fillRect(x, Math.min(from, end), STEM.width, Math.abs(end - from));
+  if (head !== 'open') {
+    pen.fillRect(x, Math.min(from, end), STEM.width, Math.abs(end - from));
+    return;
+  }
+  // The head is the same upside down, and so is the foot of the stem on it.
+  const way = down ? -1 : 1;
+  const middle = x + (down ? STEM.outer : STEM.width - STEM.outer);
+  const centre = from - way * STEM.foot;
+  const foot = STEM.openFoot.map(([px, py]): Point => [middle + way * px, centre + way * py]);
+  pen.beginPath();
+  shape(pen, [...foot, [middle + way * STEM.outer, end], [middle + way * (STEM.outer - STEM.width), end]]);
+  pen.fill();
 };
 /** Everything that joins the heads: the beams of a group, or a lone flag. */
 export const inkJoints = (pen: Pen, symbol: SymbolId, { stems, beams, down }: Engraving) => {
@@ -73,7 +84,11 @@ export const symbolBox = (symbol: SymbolId) => {
   };
 };
 
-export const drawSymbol: DrawSymbol = (pen, symbol, x, y, { size, colour, litColour, lit }) => {
+/** How much larger a head is while it sounds, and how much more as it is struck. */
+const LIT = 1.18;
+const STRUCK = 0.22;
+
+export const drawSymbol: DrawSymbol = (pen, symbol, x, y, { size, colour, litColour, lit, struck = 0 }) => {
   const { head, dotted } = symbols[symbol];
   pen.save();
   pen.translate(x, y);
@@ -86,12 +101,12 @@ export const drawSymbol: DrawSymbol = (pen, symbol, x, y, { size, colour, litCol
     inkJoints(pen, symbol, engraving);
     at.forEach((headX, i) => {
       pen.fillStyle = colour;
-      if (engraving.stems.length) inkStem(pen, engraving, i);
+      if (engraving.stems.length) inkStem(pen, engraving, i, head);
       // The head that sounds is lit and a little larger: not told by colour alone.
       const sounding = i === lit;
       pen.save();
       pen.translate(headX, 0);
-      if (sounding) pen.scale(1.18, 1.18);
+      if (sounding) pen.scale(LIT + STRUCK * struck, LIT + STRUCK * struck);
       pen.fillStyle = sounding ? litColour : colour;
       inkHead(pen, head, 0, 0);
       pen.restore();

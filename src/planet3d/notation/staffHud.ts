@@ -120,7 +120,7 @@ export const createStaffHud: CreateStaffHud = () => {
       const engraving = engrave(symbol, xs, ys, stemsDown(lines));
       xs.forEach((x, i) => {
         sheet.fillStyle = got[i] ? CAUGHT : WAITING;
-        if (engraving.stems.length) inkStem(sheet, engraving, i);
+        if (engraving.stems.length) inkStem(sheet, engraving, i, spec.head === 'none' ? 'full' : spec.head);
         inkHead(sheet, spec.head === 'none' ? 'full' : spec.head, x, ys[i]);
         if (spec.dotted) inkDot(sheet, x, ys[i] + (dotRaise(lines[i]) / HEAD_SPACE) * (SPACE / HEAD));
       });

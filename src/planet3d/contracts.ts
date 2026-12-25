@@ -306,6 +306,8 @@ export interface SymbolLook {
   /** Colour of the head that is sounding, and which one; -1 for none. */
   litColour: string;
   lit: number;
+  /** 1 as that head is struck, down to 0 a moment later: it swells with it. */
+  struck?: number;
 }
 /** Draws one symbol with its first head's centre at x, y. */
 export type DrawSymbol = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, look: SymbolLook) => void;
