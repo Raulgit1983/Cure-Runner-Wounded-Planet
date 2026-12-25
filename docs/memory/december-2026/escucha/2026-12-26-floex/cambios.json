@@ -1,0 +1,192 @@
+[
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "held.attack",
+    "valor_actual_estimado": 20,
+    "valor_propuesto": 58,
+    "unidad": "ms",
+    "motivo": "Que el golpe de la figura quede delante del tono. Conservar el tiempo de inicio y fin."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "pipe.partials",
+    "valor_actual_estimado": [
+      1,
+      0.4,
+      0.14,
+      0.05
+    ],
+    "valor_propuesto": [
+      1,
+      0.115,
+      0.32,
+      0.045,
+      0.15,
+      0.025,
+      0.062,
+      0.015,
+      0.025
+    ],
+    "unidad": "coeficientes H1–H9 antes del filtro",
+    "motivo": "Distinguir la respuesta del jugador con más peso de los impares."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "held.bright",
+    "valor_actual_estimado": [
+      6,
+      4
+    ],
+    "valor_propuesto": [
+      9,
+      5.2
+    ],
+    "unidad": "múltiplos de f0 al atacar y al estabilizarse",
+    "motivo": "Exponer el borde de la lengüeta al entrar."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "held.rest",
+    "valor_actual_estimado": 0.6,
+    "valor_propuesto": 0.53,
+    "unidad": "fracción del pico",
+    "motivo": "Mantener la respuesta larga sin tapar la figura. Conservar la constante de 100 ms."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "aire.filtro",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      2700,
+      0.86
+    ],
+    "unidad": "Hz y Q de paso de banda",
+    "motivo": "Filtrar ruido blanco de síntesis solo en las cinco notas de respuesta."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "aire.pico_relativo",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": 0.14,
+    "unidad": "ganancia respecto a 0.075 × share antes del filtro",
+    "motivo": "Separar el soplo del cuerpo sin subir toda la banda alta."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "N1 · primera respuesta · lengüeta solista",
+    "parámetro": "aire.envolvente",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      12,
+      125,
+      0.18,
+      45
+    ],
+    "unidad": "ms hasta el pico, ms desde el inicio al sostén, fracción del pico en sostén, ms de salida",
+    "motivo": "Ataque lineal y caída exponencial. Terminar con la nota. Ensayado con duraciones de 536 ms o más, redondeadas."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · primera respuesta · lámina sintética",
+    "parámetro": "cuerpo.tipo",
+    "valor_actual_estimado": "triangle",
+    "valor_propuesto": "sine",
+    "unidad": "forma de onda",
+    "motivo": "Dejar el brillo en el transitorio y redondear el centro de la figura."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · primera respuesta · lámina sintética",
+    "parámetro": "cuerpo.ganancia",
+    "valor_actual_estimado": 0.1,
+    "valor_propuesto": 0.115,
+    "unidad": "ganancia lineal",
+    "motivo": "Dar presencia a la respuesta breve conservando las dieciséis entradas."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · primera respuesta · lámina sintética",
+    "parámetro": "cuerpo.tiempos",
+    "valor_actual_estimado": [
+      5,
+      260
+    ],
+    "valor_propuesto": [
+      6,
+      235
+    ],
+    "unidad": "ms hasta el pico y hasta el fin desde el inicio",
+    "motivo": "Separar la percusión de la voz sostenida."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · primera respuesta · lámina sintética",
+    "parámetro": "parcial.inarmonico",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      4.07,
+      0.017,
+      2,
+      90
+    ],
+    "unidad": "razón de f0, ganancia, ataque ms, fin ms",
+    "motivo": "Añadir un punto metálico que desaparece antes que el cuerpo."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · primera respuesta · lámina sintética",
+    "parámetro": "golpe.ruido",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      2650,
+      1.15,
+      0.023,
+      2,
+      40
+    ],
+    "unidad": "Hz de banda, Q, ganancia, ataque ms, fin ms",
+    "motivo": "Ruido blanco sintético con entrada lineal y caída exponencial para dar contacto al golpe."
+  },
+  {
+    "papel": "bajo",
+    "instrumento": "N1 · primera respuesta · cuerda",
+    "parámetro": "ganancia_respuesta.bass",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": -12,
+    "unidad": "dB relativos al bus antes del compresor",
+    "motivo": "Liberar la base durante la respuesta. El valor corresponde al bus, no al cambio de energía entre 60 y 250 Hz. Rampa lineal de amplitud de 90 ms hasta la entrada y vuelta en los últimos 55 ms."
+  },
+  {
+    "papel": "corazón",
+    "instrumento": "N1 · primera respuesta · barrido 137 a 47 Hz",
+    "parámetro": "ganancia_respuesta.lowHeart",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": -9,
+    "unidad": "dB relativos al bus antes del compresor",
+    "motivo": "Conservar el barrido superior que hace legible el pulso en el teléfono. Rampa lineal de amplitud de 90 ms hasta la entrada y vuelta en los últimos 55 ms."
+  },
+  {
+    "papel": "percusión",
+    "instrumento": "N1 · primera respuesta · toque corto",
+    "parámetro": "ganancia_respuesta.tap",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": -5,
+    "unidad": "dB relativos al bus antes del compresor",
+    "motivo": "Dar sitio al contacto de la lámina. Rampa lineal de amplitud de 90 ms hasta la entrada y vuelta en los últimos 55 ms."
+  },
+  {
+    "papel": "colchón",
+    "instrumento": "N1 · primera respuesta · acorde sostenido",
+    "parámetro": "ganancia_respuesta.pad",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": -3,
+    "unidad": "dB relativos al bus antes del compresor",
+    "motivo": "Facilitar la entrada de la memoria sin cortar el acorde. Rampa lineal de amplitud de 90 ms hasta la entrada y vuelta en los últimos 55 ms."
+  }
+]
