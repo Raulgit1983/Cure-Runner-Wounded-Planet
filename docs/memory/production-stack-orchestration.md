@@ -1,8 +1,24 @@
 # Production stack orchestration
 
-Current authority updated: 2026-09-06
+Current authority updated: 2026-12-25
 
-## Active stack — supersedes the historical routing below
+## Active stack — 2026-12-25 (supersedes everything below on who implements)
+
+Raúl opened a Claude Code cloud session himself and assigned Claude the December
+pass: best visual and gameplay state for Mateo, plus a playable 3D scene.
+**Claude is active again when Raúl invokes it directly.** He confirmed he pays
+for **Claude Max**; the Fable ban below was a Pro-plan cost rule and is retired.
+Still forbidden without a new explicit request: API keys, Console billing,
+purchased credits, upgrades.
+
+Unchanged: one writer per checkout; Raúl's creative/product authority; Mateo's
+art as source; ingredient/ending/boss-meaning/story choices; merge to `main`,
+deploy and publication as Raúl's gates. A cloud session works on its assigned
+`claude/*` branch only. The lockfile rules in
+[next-agent-brief.md](next-agent-brief.md) still apply (the December pass added
+`three` with npm 10 from a pristine directory and verified both platforms).
+
+## Active stack — 2026-09-06 (historical; superseded on 2026-12-25)
 
 Raúl's instruction: “Encárgate de la implementación tú que ya no tenemos a
 Claude sino Astra”. **Codex/Astra owns implementation, art, integration and QA.**
@@ -78,7 +94,7 @@ Operational rules:
 
 - difficult implementation: `claude-opus-5` through the bundled 2.1.226 binary;
 - mechanical or tightly specified checking: `claude-sonnet-5`;
-- forbidden without new paid authorization: `claude-fable-5`;
+- `claude-fable-5`: was forbidden on the Pro plan; allowed since 2026-12-25 (Claude Max);
 - forbidden: API keys, Console billing, usage-credit activation, paid upgrades,
   or silent fallback to a paid model;
 - every Claude report records model ID, effort, date, and whether it edited.

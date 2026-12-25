@@ -11,11 +11,14 @@ Read these files before changing the repository:
 
 ## Default team and authority
 
-- **Current instruction, 2026-09-05:** Raúl has retired Claude from this
-  production loop. Codex/Astra now implements as well as directing art and QA.
-  Do not invoke Claude, check its subscription, or create another Claude
-  worktree unless Raúl explicitly re-enables delegation. The Claude routing
-  instructions below are retained only for that future, conditional case.
+- **Current instruction, 2026-12-25:** Raúl re-enabled Claude by opening a
+  Claude Code session himself and assigning it the December pass (best visual
+  and gameplay state for Mateo, plus a playable 3D scene). He confirmed he pays
+  for **Claude Max**, so the Fable cost block below is retired. Either agent
+  implements when Raúl invokes it directly; never two writers in one checkout.
+- **Historical, 2026-09-05:** Raúl had retired Claude from the production loop
+  and Codex/Astra implemented alone. The routing notes below describe that
+  period and the Codex-delegates-to-Claude case.
 - Raúl is the final creative and product authority.
 - Codex is the default supervisor, art director, image specialist, integrator,
   implementation worker, and final QA owner.
@@ -44,11 +47,11 @@ Use `claude-opus-5` for difficult implementation and long-horizon reasoning,
 with high, xhigh, or max effort only when the slice benefits from it. Use
 `claude-sonnet-5` for defined verification and mechanical corrections.
 
-**Never select or invoke `claude-fable-5`.** On Raúl's Claude Pro plan it
-requires usage credits and therefore additional payment. Fable remains blocked
-unless Raúl gives a new, explicit, current authorization to incur that cost.
-Never infer that authorization from task difficulty, a model picker, a trial,
-or a promotional credit.
+**Fable — rule retired on 2026-12-25.** The former ban existed because Fable
+needed pay-as-you-go credits on Raúl's Claude Pro plan. Raúl is now on Claude
+Max and uses Fable himself, so the ban no longer applies. What still holds:
+never add `ANTHROPIC_API_KEY`, Console billing, purchased credits or upgrades
+without a new explicit request from Raúl.
 
 The standalone `/Users/raulcapote/.local/bin/claude` was version 2.1.204 on
 2026-08-09 and did not expose `claude-opus-5`; its `opus` alias resolved to the

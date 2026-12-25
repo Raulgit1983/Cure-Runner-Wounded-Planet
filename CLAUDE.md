@@ -1,6 +1,27 @@
 # Project Instructions — Wounded Hearth / Cure Runner
 
-## Current production authority — 2026-09-05
+## Current production authority — 2026-12-25
+
+Raúl opened a Claude Code session himself and asked Claude directly to bring the
+game to its best visual and gameplay state as a surprise for Mateo, including a
+playable 3D scene. This supersedes the Claude/Fable part of the 2026-09-05 note
+below: **Claude is active again whenever Raúl invokes it directly.**
+
+Raúl confirmed the same day that he pays for the **Claude Max** subscription.
+The old cost block on Fable was written for the Pro plan, where Fable needed
+pay-as-you-go credits; it no longer applies. Still forbidden without a new
+explicit request from Raúl: API keys, Console billing, buying credits or
+upgrades.
+
+What did not change: Raúl is the creative and product authority; Mateo's art is
+the source (see Creative DNA); ingredient, ending, boss-meaning and story
+choices still require Raúl; merging to `main`, deploying and publishing remain
+his gates. A Claude Code cloud session works only on its assigned `claude/*`
+branch and never touches `main`.
+
+State of the December pass: `docs/memory/CONTINUE_HERE.md`.
+
+## Historical authority — 2026-09-05 (Claude/Fable part superseded on 2026-12-25)
 
 Raúl now assigns implementation directly to **Codex/Astra**, alongside art and
 QA. Claude is no longer in the active stack. Do not invoke Claude or activate
@@ -468,10 +489,10 @@ These three rules sit above ordinary implementation decisions. When a task seems
 
 ## Operating protocol (aligned with La Manigua)
 
-- **Model routing** — declare the tier before each task: **Light** (`claude-sonnet-5` — mechanical, already-specified changes) and **High** (`claude-opus-5` — genuinely difficult implementation, ambiguity, undiagnosed problems, new architecture, or long-horizon work). Use high/xhigh/max effort only when the slice benefits from it. **Fable 5 is forbidden:** on Raúl's Claude Pro plan it requires paid usage credits, and no agent may enable or spend them without a new explicit authorization from Raúl. For Opus 5 use the Claude Code 2.1.226 binary bundled in the active Antigravity extension, not the older standalone 2.1.204 executable. Record the resolved model ID. The canonical stack contract is `docs/memory/production-stack-orchestration.md`.
+- **Model routing** — record the resolved model ID and effort in each slice report. Since 2026-12-25 Raúl is on **Claude Max**, so Fable is allowed when he opens the session with it; the earlier "Fable is forbidden" rule belonged to the Pro plan and is retired. Never add API keys, Console billing or paid credits on your own. The canonical stack contract is `docs/memory/production-stack-orchestration.md`.
 - **What persists vs. what doesn't** — decisions, corrections, and principles a future session needs (like the Creative DNA section above) live here or in docs/memory/, not repeated in chat. One-off task instructions are given directly and aren't archived separately.
 - **Report signature** — close each slice summary with model + effort + date, so it's possible to see later which model handled what.
-- **Two-agent topology** — Raúl is the human authority; Codex is the default supervisor, art/image lead, integrator, and QA owner; Claude Opus 5 is the implementation worker for difficult code. Claude edits only in its isolated task worktree when invoked by Codex. Never call Codex from inside a Codex-led Claude task; request image work through the shared task manifest. Never push or deploy, and never touch the main checkout. Read root `AGENTS.md` and `docs/memory/production-stack-orchestration.md` for the complete handoff and review contract.
+- **Who writes** — Raúl is the human authority. One writer per checkout. When Raúl invokes Claude directly (as on 2026-12-25), Claude implements, verifies and reports on its own assigned branch; it never merges to `main` or deploys. The older Codex-supervises-Claude loop is described in root `AGENTS.md` and `docs/memory/production-stack-orchestration.md` and applies only when Codex is the one delegating.
 
 ---
 
