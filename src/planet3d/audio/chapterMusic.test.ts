@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChapterId, ChapterMusic, SongMemory } from '../contracts';
 import { FIXED_STEP } from '../content/worldConfig';
 import { createAutopilot } from '../game/autopilot';
@@ -6,9 +6,19 @@ import { midiOf, soundingOf } from '../game/notation';
 import { createRunModel } from '../game/runModel';
 import { createSongMemory } from '../scores/songMemory';
 import { songs } from '../scores/songs';
-import { midiToHz } from './arrangement';
+import { fourSongs } from '../scores/fourSongs';
 import { createChapterMusic, ENGINE_DELAY } from './chapterMusic';
-import { envelopeOf, FakeContext, type FakeNode } from './fakeContext';
+import { FakeContext, loudness, type Asked } from './fakeContext';
+
+// The real band plays; what it is asked for is written down beside it.
+vi.mock('./voices', async (original) => {
+  const { createVoices } = await original<typeof import('./voices')>();
+  const { recordVoices } = await import('./fakeContext');
+  return {
+    createVoices: (context: BaseAudioContext, ...rest: [AudioNode]) =>
+      recordVoices(createVoices(context, ...rest), context as unknown as FakeContext)
+  };
+});
 
 const lights = Array.from({ length: 73 }, (_, i) => [Math.sin(i), Math.cos(i), 0] as const);
 
@@ -72,40 +82,37 @@ const perform = (id: ChapterId, fps = 60, jitter = 0, takes = true): Performance
   return { context, memory, secondsOf: (beat) => (beat * 60) / score.bpm - ENGINE_DELAY, start, taken };
 };
 
-/** Each instrument is told by its second partial (voices.ts). */
-const isLead = (node: FakeNode) => node.wave !== null && Math.abs(node.wave[2] - 0.52) < 1e-6;
-const isMemory = (node: FakeNode) => node.wave !== null && Math.abs(node.wave[2] - 0.4) < 1e-6;
-const isBass = (node: FakeNode) => node.wave !== null && Math.abs(node.wave[2] - 0.8) < 1e-6;
-const isHeart = (node: FakeNode) => node.frequency.moves[0]?.value === 137;
-/** NaN for what is not a note: the slow wave of a vibrato, the bodies of the pad. */
-const pitchOf = (node: FakeNode) => (node.frequency.moves[0]?.kind === 'set' ? node.frequency.moves[0].value : Number.NaN);
+const all = (context: FakeContext, ...roles: Array<Asked['role']>) => context.asked.filter(({ role }) => roles.includes(role));
+const inOrder = (asked: Asked[]) => [...asked].sort((a, b) => a.at - b.at);
+/** How loud a sound is at that time: its loudest source. */
+const heard = ({ sources }: Asked, time: number) => Math.max(...sources.map((source) => loudness(source, time)));
 
 const runs = ['wounded-planet', 'moonlight-mountain', 'black-forest'] as const;
 
 describe.each(runs)('the sound of %s', (id) => {
   const { context, taken, secondsOf, start } = perform(id);
-  const lead = context.oscillators.filter(isLead);
 
   it('gives every head its own sound on its beat, for exactly its value', () => {
+    const lead = inOrder(all(context, 'lead'));
     expect(lead).toHaveLength(taken.length);
-    lead
-      .sort((a, b) => a.startsAt - b.startsAt)
-      .forEach((node, index) => {
-        const { beat, beats, midi } = taken[index];
-        const from = secondsOf(beat);
-        const to = secondsOf(beat + beats);
-        expect(Math.abs(node.startsAt - from)).toBeLessThan(0.001);
-        expect(pitchOf(node)).toBeCloseTo(midiToHz(midi), 6);
-        const level = envelopeOf(node);
-        const peak = level.read(from + 0.0061);
-        // It sings until just before the end, and is gone when the next one starts.
-        expect(level.read(to - Math.min(0.037, (to - from) * 0.13))).toBeGreaterThan(peak * 0.55);
-        expect(level.read(to)).toBeLessThan(peak * 0.04);
-      });
+    lead.forEach((sound, index) => {
+      const { beat, beats, midi } = taken[index];
+      const from = secondsOf(beat);
+      const to = secondsOf(beat + beats);
+      expect(Math.abs(sound.at - from)).toBeLessThan(0.001);
+      expect(sound.seconds).toBeCloseTo(to - from, 6);
+      expect(sound.midi).toBe(midi);
+      // And that is what the instrument does with it: it is there at once, sings
+      // until just before the end, and is gone when the next one starts.
+      expect(Math.abs(Math.min(...sound.sources.map(({ startsAt }) => startsAt)) - from)).toBeLessThan(0.001);
+      const peak = Math.max(...[0.01, 0.02, 0.04, 0.06].map((after) => heard(sound, from + after)));
+      expect(heard(sound, to - Math.min(0.037, (to - from) * 0.13))).toBeGreaterThan(peak * 0.5);
+      expect(heard(sound, to)).toBeLessThan(peak * 0.05);
+    });
   });
 
   it('keeps tune and heart on one line', () => {
-    const beats = context.oscillators.filter(isHeart).map((node) => node.startsAt);
+    const beats = all(context, 'heart').map(({ at }) => at);
     for (const { beat } of taken) {
       if (beat % 1) continue;
       const closest = Math.min(...beats.map((time) => Math.abs(time - secondsOf(beat))));
@@ -120,22 +127,51 @@ describe.each(runs)('the sound of %s', (id) => {
       for (const rest of score.phrases[name]?.rests ?? []) {
         const from = secondsOf(start + entry * bar + rest);
         const to = secondsOf(start + entry * bar + rest + 1);
-        for (const node of context.oscillators) {
-          if (isHeart(node) || Number.isNaN(pitchOf(node))) continue;
-          const begins = node.startsAt > from - 0.001 && node.startsAt < to - 0.001;
-          // The heart has two halves; the other one is made for phones.
-          if (begins) expect(pitchOf(node)).toBe(460);
-          if ((isLead(node) || isMemory(node) || isBass(node)) && node.startsAt < from) {
-            expect(envelopeOf(node).read(from + 0.005)).toBeLessThan(0.02);
-          }
+        const begin = context.asked.filter(({ at }) => at > from - 0.001 && at < to - 0.001);
+        expect(new Set(begin.map(({ role, kind }) => kind ?? role))).toEqual(new Set(['cut', 'heart']));
+        for (const sound of all(context, 'lead', 'memory', 'bass')) {
+          if (sound.at < from && sound.at > from - 4) expect(heard(sound, from + 0.005)).toBeLessThan(0.02);
         }
       }
     });
   });
 
+  it('never strikes the band between the quick notes of the tune', () => {
+    const quick = taken.filter(({ beats }) => beats === 0.25);
+    for (const { beat } of quick) {
+      if (beat % 1 === 0) continue;
+      const near = context.asked.filter(({ role, at }) => role !== 'lead' && role !== 'memory' && Math.abs(at - secondsOf(beat)) < 0.001);
+      expect(near).toEqual([]);
+    }
+    expect(quick.length > 0).toBe(id === 'black-forest');
+  });
+
+  it('grows one player at a time and has everybody before the end', () => {
+    const first = new Map<string, number>();
+    for (const { role, kind, at } of context.asked) {
+      const name = role === 'pad' || role === 'brush' ? `${role} ${kind}` : role;
+      if (at < secondsOf(start) - 0.001 || first.has(name)) continue;
+      first.set(name, Math.floor((at - secondsOf(start)) / (secondsOf(songs[id].meter * 2) - secondsOf(0)) + 0.01));
+    }
+    const members = ['bass', 'figure', 'brush shake', 'brush knock', 'bell'];
+    const entries = members.map((name) => first.get(name));
+    expect(first.get('pad open')).toBe(0);
+    expect(new Set(entries).size).toBe(members.length);
+    for (const entry of entries) expect(entry).toBeLessThan(songs[id].form.length * 0.75);
+  });
+
+  it('breathes in before every part, and nowhere else', () => {
+    const { form, meter } = songs[id];
+    const swells = all(context, 'brush').filter(({ kind }) => kind === 'swell');
+    const parts = form.flatMap((name, entry) => (form[entry - 1] === 'R' || (entry === 0 && name) ? [secondsOf(start + entry * meter * 2)] : []));
+    // The last one belongs to the ending.
+    expect(swells).toHaveLength(parts.length + 1);
+    parts.forEach((at, index) => expect(swells[index].at).toBeCloseTo(at, 3));
+  });
+
   it('lets go of every sound it made', () => {
     context.goTo(1e6);
-    expect(context.oscillators.filter((node) => node.connected)).toHaveLength(0);
+    expect(context.sources.filter((node) => node.connected)).toHaveLength(0);
   });
 });
 
@@ -143,9 +179,9 @@ describe('the clock of the song', () => {
   it('keeps the grid at 30 and 20 pictures a second, with a clock that trembles', () => {
     for (const [fps, jitter] of [[30, 0], [30, 0.008], [20, 0.008]] as const) {
       const { context, taken, secondsOf } = perform('black-forest', fps, jitter);
-      const lead = context.oscillators.filter(isLead).sort((a, b) => a.startsAt - b.startsAt);
+      const lead = inOrder(all(context, 'lead'));
       expect(lead).toHaveLength(taken.length);
-      const late = lead.map((node, index) => node.startsAt - secondsOf(taken[index].beat));
+      const late = lead.map((sound, index) => sound.at - secondsOf(taken[index].beat));
       // What an ear can tell is the distance between two sounds, not a constant delay.
       const middle = [...late].sort((a, b) => a - b)[late.length >> 1];
       for (const value of late) expect(Math.abs(value - middle)).toBeLessThan(0.006);
@@ -161,8 +197,8 @@ describe('the clock of the song', () => {
     music.frame({ time: 1, beats: 3.8, tempo: score.bpm, light: 0 });
     music.note({ beat: 4, beats: 1, midi: 60 }, 1);
     const due = 1 + (0.2 * 60) / score.bpm - 0.05 - ENGINE_DELAY;
-    expect(context.oscillators.find(isLead)?.startsAt).toBeCloseTo(due, 6);
-    expect(context.oscillators.find(isHeart)?.startsAt).toBeCloseTo(due, 6);
+    expect(all(context, 'lead')[0].at).toBeCloseTo(due, 6);
+    expect(all(context, 'heart')[0].at).toBeCloseTo(due, 6);
   });
 
   it('goes quiet in a pause and comes back on the same beat', () => {
@@ -172,17 +208,17 @@ describe('the clock of the song', () => {
     music.frame({ time: 0, beats: 7.9, tempo: score.bpm, light: 0 });
     music.note({ beat: 8, beats: 4, midi: 60 }, 1);
     music.quiet();
-    for (const node of context.oscillators) if (isLead(node)) expect(node.endsAt).toBeLessThan(0.2);
+    for (const { sources } of all(context, 'lead')) for (const node of sources) expect(node.endsAt).toBeLessThan(0.2);
     context.goTo(20);
     music.frame({ time: 0, beats: 8.9, tempo: score.bpm, light: 0 });
-    const beat = context.oscillators.filter(isHeart).map((node) => node.startsAt);
+    const beat = all(context, 'heart').map(({ at }) => at);
     expect(beat[beat.length - 1]).toBeCloseTo(20 + (0.1 * 60) / score.bpm - ENGINE_DELAY, 6);
     // What was left of the held note is sung to its written end.
-    const lead = context.oscillators.filter(isLead);
+    const lead = all(context, 'lead');
     expect(lead).toHaveLength(2);
     const end = 20 + (3.1 * 60) / score.bpm - ENGINE_DELAY;
-    expect(envelopeOf(lead[1]).read(end - 0.05)).toBeGreaterThan(0.1);
-    expect(envelopeOf(lead[1]).read(end)).toBeLessThan(0.02);
+    expect(lead[1].at + (lead[1].seconds ?? 0)).toBeCloseTo(end, 2);
+    expect(heard(lead[1], end)).toBeLessThan(heard(lead[1], end - 0.05) * 0.1);
   });
 
   it('turns no knob while nothing changes', () => {
@@ -212,7 +248,7 @@ describe('another lap', () => {
     music.phrase(4, 40.5);
     return { context, music, memory, frame };
   };
-  const tunes = (context: FakeContext) => context.oscillators.filter((node) => isMemory(node) || isLead(node) || isBass(node));
+  const tunes = (context: FakeContext) => all(context, 'memory', 'lead');
 
   it('from the pause does not let the old song through', () => {
     const { context, music, memory, frame } = underWay();
@@ -225,7 +261,7 @@ describe('another lap', () => {
     music.begin(48, memory);
     frame(5.3, 47.95);
     music.note({ beat: 48, beats: 1, midi: 60 }, 1);
-    expect(context.oscillators.filter(isLead)).toHaveLength(1);
+    expect(all(context, 'lead')).toHaveLength(1);
   });
 
   it('from the end neither, and a new song survives the clock going back', () => {
@@ -262,7 +298,7 @@ describe('another lap', () => {
       music.phrase(0, 8);
       frame(0.03, 7.92);
       expect(tunes(context)).toHaveLength(1);
-      expect(tunes(context)[0].startsAt).toBeCloseTo(0.03 + (0.08 * 60) / score.bpm - ENGINE_DELAY, 6);
+      expect(tunes(context)[0].at).toBeCloseTo(0.03 + (0.08 * 60) / score.bpm - ENGINE_DELAY, 6);
     }
   });
 
@@ -280,14 +316,12 @@ describe('the song that assembles itself', () => {
   it('sings the last whole phrase in an answer, and kept ones under their return', () => {
     const score = songs['wounded-planet'];
     const { context, secondsOf, start } = perform('wounded-planet');
-    const memory = context.oscillators.filter(isMemory);
+    const memory = inOrder(all(context, 'memory'));
     const within = (entry: number) =>
       memory
-        .filter(({ startsAt }) => startsAt > secondsOf(start + entry * 8) - 0.01 && startsAt < secondsOf(start + entry * 8 + 8) - 0.01)
-        .sort((a, b) => a.startsAt - b.startsAt)
-        .map((node) => Math.round(pitchOf(node)));
-    const written = (id: string, shift: number) =>
-      score.phrases[id].notes.map((note) => Math.round(midiToHz(midiOf(score, note.step) + shift)));
+        .filter(({ at }) => at > secondsOf(start + entry * 8) - 0.01 && at < secondsOf(start + entry * 8 + 8) - 0.01)
+        .map(({ midi }) => midi);
+    const written = (id: string, shift: number) => score.phrases[id].notes.map((note) => midiOf(score, note.step) + shift);
     expect(within(0)).toEqual([]);
     expect(within(4)).toEqual(written('A4', 0));
     // The third A is a variation of the first: the memory sings along an octave below.
@@ -299,17 +333,17 @@ describe('the song that assembles itself', () => {
     const { context } = perform('wounded-planet', 60, 0, false);
     const score = songs['wounded-planet'];
     const total = score.theme.reduce((sum, id) => sum + score.phrases[id].notes.length, 0);
-    expect(context.oscillators.filter(isLead)).toHaveLength(0);
-    expect(context.oscillators.filter(isMemory)).toHaveLength(total);
+    expect(all(context, 'lead')).toHaveLength(0);
+    expect(all(context, 'memory')).toHaveLength(total);
   });
 
   it('sings the ending with everything he gave to it, an octave below', () => {
     const { context, memory, secondsOf, taken } = perform('moonlight-mountain');
     const ending = memory.ending();
     const [first] = taken.slice(-ending.length);
-    const below = context.oscillators.filter((node) => isMemory(node) && node.startsAt > secondsOf(first.beat) - 0.01);
+    const below = inOrder(all(context, 'memory')).filter(({ at }) => at > secondsOf(first.beat) - 0.01);
     expect(ending.every((note) => note.lead)).toBe(true);
-    expect(below.map((node) => Math.round(pitchOf(node)))).toEqual(ending.map((note) => Math.round(midiToHz(note.midi - 12))));
+    expect(below.map(({ midi }) => midi)).toEqual(ending.map(({ midi }) => midi - 12));
   });
 
   it('lets him sing over Chomper\'s round', () => {
@@ -328,7 +362,7 @@ describe('the song that assembles itself', () => {
     music.note({ beat: 11.75, beats: 2, midi: 71 }, 6);
     for (let beat = 11.5; beat < 15.5; beat += 0.05) frame(beat);
     // The three heads of the first bar, and then only his own.
-    expect(context.oscillators.filter(isMemory)).toHaveLength(3);
+    expect(all(context, 'memory')).toHaveLength(3);
   });
 
   it('gives back what Chomper returned, at the start of each round', () => {
@@ -339,7 +373,7 @@ describe('the song that assembles itself', () => {
     const memory = createSongMemory(score);
     const seconds = (beat: number) => ((beat - 7.9) * 60) / score.bpm;
     let finale = 0;
-    for (let beat = 7.9; beat < 80; beat += 0.05) {
+    for (let beat = 7.9; beat < 102; beat += 0.05) {
       context.goTo(seconds(beat));
       music.frame({ time: seconds(beat), beats: beat, tempo: score.bpm, light: 0 });
       if (beat < 7.95) music.begin(8, memory);
@@ -349,9 +383,17 @@ describe('the song that assembles itself', () => {
       if (round === 5 && !finale) music.finale((finale = 60), memory.ending());
     }
     const heads = (from: number, to: number) =>
-      context.oscillators.filter((node) => isMemory(node) && node.startsAt > seconds(from) - 0.01 && node.startsAt < seconds(to) - 0.01);
+      all(context, 'memory').filter(({ at }) => at > seconds(from) - 0.01 && at < seconds(to) - 0.01);
     expect([0, 1, 2, 3, 4, 5].map((round) => heads(8 + round * 8, 16 + round * 8).length)).toEqual([0, 1, 2, 3, 4, 5]);
-    const ending = context.oscillators.filter((node) => isLead(node) && node.startsAt < seconds(79) - 0.01);
-    expect(ending).toHaveLength(memory.ending().filter((note) => 60 + note.beat < 79).length);
+    const ending = inOrder(all(context, 'lead')).map(({ midi }) => midi);
+    expect(ending).toEqual(memory.ending().map(({ midi }) => midi));
+    // Each world's own instruments, from its first note on.
+    const worlds = all(context, 'palette');
+    expect(worlds.map(({ kind }) => kind)).toEqual(fourSongs.map(({ score: { chapter } }) => chapter));
+    worlds.forEach(({ at }, index) => {
+      const from = seconds(60 + fourSongs[index].from);
+      expect(at).toBeLessThan(from);
+      expect(at).toBeGreaterThan(from - 0.2);
+    });
   });
 });

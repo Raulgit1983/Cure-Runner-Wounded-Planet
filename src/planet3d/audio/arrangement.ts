@@ -1,5 +1,6 @@
-import type { Meter, WrittenPhrase, WrittenScore } from '../contracts';
+import type { WrittenPhrase, WrittenScore } from '../contracts';
 import { midiOf, phraseBeats } from '../game/notation';
+import { arrivals, grooves, voicingOf, type Layer } from '../scores/band';
 import type { EndingPart } from '../scores/fourSongs';
 
 /** What the accompaniment plays, as numbers. No sound here. */
@@ -31,30 +32,6 @@ export const accentAt = (beatInBar: number, beats: number) => {
   return inBeat === 2 ? 0.84 : 0.76;
 };
 
-/** The pad stays inside this octave, D3 to C#4: below the tune, above the mud. */
-const PAD_FROM = 50;
-/**
- * The triad on that degree, in whatever order keeps it inside the octave. So
- * from one chord to the next every voice moves a step or stays, as in a choir.
- */
-export const triad = (score: WrittenScore, degree: number): [number, number, number] => {
-  const inside = (step: number) => PAD_FROM + ((((midiOf(score, step) - PAD_FROM) % 12) + 12) % 12);
-  return [inside(degree), inside(degree + 2), inside(degree + 4)].sort((a, b) => a - b) as [number, number, number];
-};
-
-export const bassOf = (score: WrittenScore, degree: number) => {
-  const midi = midiOf(score, degree) - 24;
-  return midi > 47 ? midi - 12 : midi;
-};
-
-/** The broken chord of answers and endings, one corchea at a time: up and back. */
-const FIGURE: Record<Meter, readonly number[]> = { 3: [0, 1, 2, 3, 2, 1], 4: [0, 2, 1, 2, 3, 2, 1, 2] };
-export const figureAt = (score: WrittenScore, degree: number, eighth: number) => {
-  const line = FIGURE[score.meter];
-  const [low, middle, high] = triad(score, degree);
-  return [low, middle, high, low + 12][line[eighth % line.length]] + 12;
-};
-
 export const isRest = (phrase: WrittenPhrase, at: number) => phrase.rests.some((rest) => at >= rest && at < rest + 1);
 /** Beats until the next silence of the phrase, or until its end. */
 export const untilRest = (score: Pick<WrittenScore, 'meter'>, phrase: WrittenPhrase, at: number) =>
@@ -69,6 +46,8 @@ export interface Place {
   entry: number;
   /** The world sings here and the path is silent. */
   answering: boolean;
+  /** Nobody has a tune here: an answer with nothing to repeat. */
+  open: boolean;
 }
 
 /**
@@ -85,7 +64,7 @@ export const placeInSong = (score: WrittenScore, beat: number, answer: WrittenPh
   const id = score.form[index];
   const answering = id === 'R';
   const phrase = answering ? answer ?? score.phrases[score.form[index - 1]] : score.phrases[id];
-  return { score, phrase, at: beat - entry * length, entry, answering };
+  return { score, phrase, at: beat - entry * length, entry, answering, open: answering && !answer };
 };
 
 export const placeInEnding = (parts: readonly EndingPart[], beat: number): Place | null => {
@@ -93,30 +72,113 @@ export const placeInEnding = (parts: readonly EndingPart[], beat: number): Place
     const { score, phrase, from } = parts[entry];
     if (beat < from) continue;
     const at = beat - from;
-    return at < phraseBeats(score) ? { score, phrase, at, entry, answering: false } : null;
+    return at < phraseBeats(score) ? { score, phrase, at, entry, answering: false, open: false } : null;
   }
   return null;
 };
 
-/** Which voices of the accompaniment are there. */
-export interface Layers {
-  pad: boolean;
-  bass: boolean;
-  /** A soft tap on the light beats. */
-  tap: boolean;
-  /** The bass also answers in the middle of a long bar. */
-  walk: boolean;
-}
-export const ALL_LAYERS: Layers = { pad: true, bass: true, tap: true, walk: true };
+/** The accompaniment is written in quarters of a beat, as the tune is. */
+export const STEPS_PER_BEAT = 4;
 
 /**
- * The band comes in as the song is put together: one voice for each phrase
- * caught whole. Everybody hears it grow, only a little later, so the song is
- * never bare for somebody who plays badly.
+ * How many players of the band should be there by now. Everybody hears it grow,
+ * only a little later, so the song is never bare for somebody who plays badly.
  */
-export const layersAt = (kept: number, entry: number): Layers => ({
-  pad: kept >= 1 || entry >= 2,
-  bass: kept >= 2 || entry >= 4,
-  tap: kept >= 3 || entry >= 8,
-  walk: kept >= 5 || entry >= 12
-});
+export const playersDue = (score: Pick<WrittenScore, 'chapter'>, kept: number, light: number, entry: number) => {
+  const order = arrivals[score.chapter];
+  let due = 0;
+  while (due < order.length && (kept >= order[due].kept || light >= order[due].light || entry >= order[due].entry)) due += 1;
+  return due;
+};
+export const plays = (score: Pick<WrittenScore, 'chapter'>, players: number, layer: Layer) => {
+  const seat = arrivals[score.chapter].findIndex((arrival) => arrival.layer === layer);
+  return seat >= 0 && seat < players;
+};
+
+/**
+ * The shortest head that begins inside this beat of the phrase. Infinity where
+ * none does: there the tune holds a long note, or is silent.
+ */
+export const shortestIn = (phrase: WrittenPhrase, beat: number) =>
+  Math.min(
+    Number.POSITIVE_INFINITY,
+    ...phrase.notes.filter(({ at }) => at >= beat && at < beat + 1).map(({ beats }) => beats)
+  );
+
+/** A bell answers the last long note of a phrase, half way through it. `left`: beats that note still has. */
+export const bellIn = (phrase: WrittenPhrase) => {
+  const held = phrase.notes.filter(({ beats }) => beats >= 2);
+  const last = held[held.length - 1];
+  if (!last) return null;
+  const after = Math.floor(last.beats / 2);
+  return { at: last.at + after, left: last.beats - after };
+};
+
+/** Something the band does on one step. */
+export type Stroke =
+  | { role: 'heart' | 'shake' | 'knock'; level: number }
+  | { role: 'bass'; midi: number; beats: number }
+  | { role: 'figure'; midi: number }
+  /** `far`: there is time for its long echo before the tune goes on. */
+  | { role: 'bell'; midi: number; far: boolean };
+
+/** How far a note of the bass is from the root of its chord. */
+const bassNote = (score: WrittenScore, degree: number, sign: number) => {
+  const { bass } = voicingOf(score, degree);
+  if (sign === 2) return bass + midiOf(score, degree + 1) - midiOf(score, degree);
+  return bass + (sign === 5 ? 7 : sign === 8 ? 12 : 0);
+};
+
+/**
+ * Everything but tune and pad on one step of a phrase. The written rhythm comes
+ * first: in a rest there is only the heart; where the tune runs in semicorcheas
+ * the band marks the beat and no more; where it runs in corcheas the figure is
+ * silent; and the small steps of the brushes need a long note above them.
+ */
+export const strokesAt = ({ score, phrase, at, answering, open }: Place, players: number, light: number): Stroke[] => {
+  const strokes: Stroke[] = [];
+  const inBar = at % score.meter;
+  const whole = at % 1 === 0;
+  if (whole) strokes.push({ role: 'heart', level: heartLevel(inBar, score.meter) });
+  if (isRest(phrase, at)) return strokes;
+
+  const has = (layer: Layer) => plays(score, players, layer);
+  const groove = grooves[score.chapter];
+  const chord = chordAt(score, phrase, at);
+  const shortest = open ? Number.POSITIVE_INFINITY : shortestIn(phrase, Math.floor(at));
+  const small = at % 0.5 !== 0;
+  const roomFor = whole || (small ? shortest >= 2 : shortest >= 0.5);
+
+  if (has('bass')) {
+    const length = chord.to - chord.from;
+    const line = has('walk') ? (length === score.meter ? groove.bass : groove.half) : [1];
+    const from = (at - chord.from) * STEPS_PER_BEAT;
+    const sign = line[from] ?? 0;
+    if (sign && roomFor) {
+      const next = line.findIndex((other, step) => step > from && other > 0);
+      const until = next < 0 ? length : next / STEPS_PER_BEAT;
+      const beats = Math.min(until - from / STEPS_PER_BEAT, untilRest(score, phrase, at));
+      strokes.push({ role: 'bass', midi: bassNote(score, chord.degree, sign), beats: beats * 0.94 });
+    }
+  }
+
+  const step = inBar * STEPS_PER_BEAT;
+  // An answer is where the world sings: it always has its broken chord.
+  const note = groove.figure[step];
+  if (note && shortest >= 1 && (has('figure') || answering)) {
+    strokes.push({ role: 'figure', midi: voicingOf(score, chord.degree).figure[note - 1] });
+  }
+  if (roomFor) {
+    // The brushes grow with the light, so nobody hears the moment they come in.
+    const share = 0.55 + 0.45 * light;
+    const shake = has(small ? 'ghost' : 'shake') ? groove.shake[step] : 0;
+    const knock = has('knock') ? groove.knock[step] : 0;
+    if (shake) strokes.push({ role: 'shake', level: (shake / 10) * share });
+    if (knock) strokes.push({ role: 'knock', level: (knock / 10) * share });
+  }
+  const bell = has('bell') ? bellIn(phrase) : null;
+  if (bell?.at === at) {
+    strokes.push({ role: 'bell', midi: voicingOf(score, chord.degree).figure[3] + 12, far: open || bell.left >= 2 });
+  }
+  return strokes;
+};

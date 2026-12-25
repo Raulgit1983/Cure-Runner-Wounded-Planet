@@ -1,14 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateSymbolPlayer, SymbolId } from '../contracts';
 import { symbols } from '../game/notation';
-import { FakeContext, type FakeNode } from './fakeContext';
+import { FakeContext } from './fakeContext';
 import { createSymbolPlayer, headsInBar, soundsInBar } from './symbolPlayer';
+
+vi.mock('./voices', async (original) => {
+  const { createVoices } = await original<typeof import('./voices')>();
+  const { recordVoices } = await import('./fakeContext');
+  return {
+    createVoices: (context: BaseAudioContext, ...rest: [AudioNode]) =>
+      recordVoices(createVoices(context, ...rest), context as unknown as FakeContext)
+  };
+});
 
 const starts = (symbol: SymbolId) => {
   const steps = headsInBar(symbol);
   return steps.filter((head, i) => head >= 0 && (i === 0 || steps[i - 1] !== head)).length;
 };
-const isLead = (node: FakeNode) => node.wave !== null && Math.abs(node.wave[2] - 0.52) < 1e-6;
+const leadOf = (context: FakeContext) => context.asked.filter(({ role }) => role === 'lead').sort((a, b) => a.at - b.at);
 const STEP = 60 / 88 / 4;
 
 describe('the bar of the symbols page', () => {
@@ -53,15 +62,15 @@ describe('playing a symbol', () => {
       from = -performance.now() / 1000;
       const { seen } = play(symbol);
       run(3.2);
-      const lead = context.oscillators.filter(isLead).sort((a, b) => a.startsAt - b.startsAt);
+      const lead = leadOf(context);
       expect(seen.map(({ step }) => step)).toEqual(Array.from({ length: 17 }, (_, step) => step));
       expect(seen[16].head).toBe(-1);
       const written = headsInBar(symbol);
       expect(seen.slice(0, 16).map(({ head }) => head)).toEqual(written);
-      const zero = lead[0].startsAt;
+      const zero = lead[0].at;
       for (const { step, at } of seen) expect(Math.abs(at - (zero + step * STEP))).toBeLessThan(0.006);
       expect(lead).toHaveLength(soundsInBar(symbol).length);
-      soundsInBar(symbol).forEach(({ at }, index) => expect(lead[index].startsAt).toBeCloseTo(zero + at * 4 * STEP, 6));
+      soundsInBar(symbol).forEach(({ at }, index) => expect(lead[index].at).toBeCloseTo(zero + at * 4 * STEP, 6));
     }
   });
 
@@ -75,7 +84,8 @@ describe('playing a symbol', () => {
     expect(seen).toHaveLength(before);
     expect(other).toHaveLength(17);
     run(1);
-    expect(context.nodes.filter((node) => isLead(node) && node.connected)).toHaveLength(0);
+    expect(leadOf(context).length).toBeGreaterThan(1);
+    for (const { sources } of leadOf(context)) for (const node of sources) expect(node.connected).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
 

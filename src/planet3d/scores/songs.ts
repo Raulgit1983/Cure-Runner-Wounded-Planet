@@ -37,22 +37,27 @@ const write = ({ lines, form, theme, ...rest }: Draft): WrittenScore => {
   return { ...rest, phrases, form: form.split(' '), theme: theme.split(' ') };
 };
 
-/** C major, 4/4. One breath in, one out. */
+/**
+ * C major with five notes only (C D E G A), 4/4: E G A, G E D, one breath in and
+ * one out. No F and no B anywhere, so whatever sounds together fits. Each part
+ * opens the tune a little higher: up to C, then D, then E. The bass goes round
+ * C, A, D, G and comes home at the end of each part.
+ */
 const woundedPlanet = write({
   chapter: 'wounded-planet', mode: 0, root: 60, bpm: 112, meter: 4, beatsPerLap: 30,
   lines: {
-    A1: ['q0 q1 h4 | q3 q1 h2', 'I | V I', []],
-    A2: ['q4 q4 h7 | w4', 'I | V', [[2]]],
-    A3: ['q0 q1 h4 | q3 q4 h7', 'I | IV', [[6, 'thorns']]],
-    A4: ['q4 q4 q3 q1 | w0', 'I V | I', []],
-    B1: ['ee(0,1) q2 ee(1,2) q3 | h4 h2', 'I V | I', []],
-    B2: ['ee(4,3) q2 ee(3,2) q1 | h0 h4', 'I V | I V', [[7, 'thorns']]],
-    B3: ['q4 ee(5,6) h7 | ee(5,4) q3 h2', 'I | IV I', [[2, 'thorns']]],
-    B4: ['q4 ee(5,6) h7 | ee(4,3) q1 h0', 'I | V I', [[2, 'snag']], { crowns: [6] }],
-    a1: ['q0 ee(0,1) h4 | q3 ee(2,1) h2', 'I | V I', [[3, 'thorns']]],
-    a2: ['ee(4,5) q4 h7 | w4', 'I | V', [[2, 'thorns']]],
-    a3: ['q0 ee(0,1) h4 | ee(3,3) q4 h7', 'I | IV', [[6, 'snag']]],
-    a4: ['q4 ee(4,5) q3 q1 | w0', 'I V | I', []]
+    A1: ['q2 q4 h5 | q4 q2 h1', 'I | vi', []],
+    A2: ['q2 q4 h7 | w4', 'ii | V', [[2]]],
+    A3: ['q1 q2 h4 | q4 q5 h7', 'I | vi', [[6, 'thorns']]],
+    A4: ['q5 q4 q2 q1 | w0', 'ii V | I', []],
+    B1: ['ee(0,1) q2 ee(1,2) q4 | h5 h4', 'I | vi', []],
+    B2: ['ee(5,4) q2 ee(4,2) q0 | h1 h4', 'ii | V', [[7, 'thorns']]],
+    B3: ['q4 ee(4,5) h7 | ee(5,4) q2 h4', 'I | vi', [[2, 'thorns']]],
+    B4: ['q4 ee(4,5) h8 | ee(4,2) q1 h0', 'ii | V I', [[2, 'snag']], { crowns: [6] }],
+    a1: ['q2 ee(2,4) h5 | q4 ee(4,2) h1', 'I | vi', [[3, 'thorns']]],
+    a2: ['ee(2,4) q5 h7 | w4', 'ii | V', [[2, 'thorns']]],
+    a3: ['q1 ee(1,2) h4 | ee(4,4) q5 h9', 'I | vi', [[6, 'snag']]],
+    a4: ['q5 ee(5,4) q2 q1 | w0', 'ii V | I', []]
   },
   form: 'A1 A2 A3 A4 R B1 B2 B3 B4 R a1 a2 a3 a4 R B1 B2 B3 B4 a3 a4',
   theme: 'A1 A2 A3 A4'
