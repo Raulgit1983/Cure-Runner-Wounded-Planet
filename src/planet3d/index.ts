@@ -94,8 +94,6 @@ export async function openJourney3D(options: OpenJourney3DOptions = {}): Promise
     let code: JourneyCode;
     try {
       code = await load();
-      // Still a download: a drawing that does not arrive can be asked for again.
-      await code[0].preloadDrawings(Object.values(character.poses).map(({ url }) => url));
     } catch (error) {
       report(error);
       retry();

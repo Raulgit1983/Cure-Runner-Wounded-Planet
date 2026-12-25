@@ -557,7 +557,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       half: (state) => under(state, ['h']),
       whole: (state) => under(state, ['w', 'H']),
       rest: () => model.course.rests.some((rest) => Math.abs(rest.beat - model.beats - 1) < 0.02),
-      'jump-apex': () => model.jumper.height > 1.5 && Math.abs(model.jumper.velocityY) < 60,
+      'jump-apex': () => !model.jumper.grounded && model.jumper.height > 0.9 && Math.abs(model.jumper.velocityY) < 60,
       low: () => facing('low'),
       high: () => facing('high'),
       ledge: () => model.course.ledges.some((ledge) => ledge.state === 'mounted' && model.beats > ledge.from + 1),
