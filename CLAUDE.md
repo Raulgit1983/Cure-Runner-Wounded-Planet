@@ -39,6 +39,11 @@ After playing the December pass on his own device, Raúl asked for more
   higher in pitch. The song assembles itself from what the player collects, in
   time with the beat. This is the educational layer Raúl asked for; it is
   learned by playing, never by a lesson on screen.
+- **The gathering at the end** (approved by Raúl the same day, in his words
+  "la escena final con los amigos reunidos"): after Chomper rests, the three
+  Devilz and Tiburoncín gather and look at the three lit worlds before the
+  existing poster opens. It adds an image, not words: no cure is shown and
+  nothing claims that all is healed.
 - **"Súbela directa."** Raúl answered the question about a pull request by
   asking for the complete version to be uploaded directly once it is ready, so
   he can share it with Mateo. That one upload of that version is authorized;

@@ -37,7 +37,7 @@ sentence there still says otherwise, this list wins.
 | 7 | Chomper's space | One linear scale, `S = 1.6/88`, for distance and height (`arenaSpace.ts`). What the eye judges is what the rule tests. The art design's larger numbers are not used |
 | 8 | High hazards | The rules count from 1.85. The lowest thing drawn is at 2.2 or higher |
 | 9 | Choosing the character | On the entry card of each world, standing on the track. No separate stage |
-| 10 | Last scene | Only existing words and objects. The gathering at the shore (B7.4) waits for Raúl |
+| 10 | Last scene | Only existing words and objects. **The gathering at the shore (B7.4) is approved by Raúl (2026-12-25: "sí, construye la escena final con los amigos reunidos")** and is built after the first integration, when the 3D heroes, Tiburoncín, Chomper and the beads exist |
 | 11 | Reach of a note | 0.62 units before its beat, 0.22 beats after. Early touches sound on the written beat |
 | 12 | Camera and radius | The chase shot and radius 10 stay. The music design asked for a more lateral camera and radius 16; open tuning, not now |
 | 13 | Staff | Repainted on events only, one bar at a time, no playhead |
@@ -289,7 +289,7 @@ None of these stops the work.
 1. The main door: "Jugar" opens 3D. One word in `src/app/primaryDoor.ts` changes it.
 2. The four songs, by ear. World 2 is in 3/4 with a blanca con puntillo.
 3. The ingredient and message of the forest: still pending; the neutral ring stays.
-4. The gathering at the shore after Chomper (B7.4).
+4. ~~The gathering at the shore after Chomper (B7.4).~~ Answered 2026-12-25: yes, build it.
 5. New strings: "Jugar en 2D", "El viaje en 3D", "Mundos", "Tu personaje", "Abriendo el
    siguiente mundo…", "No se pudo descargar este mundo."
 6. The words of the symbols page (A6).
@@ -1379,7 +1379,7 @@ No loading page: from the pulled-back view the ball shrinks to a lit bead, Tibur
 
 #### B7.4 The end of the journey
 
-**Ruling 10: needs Raúl's yes before it is built.** It stages a meaning (friends gathering, looking at healed worlds). Until then: Chomper rests, the camera draws back, the poster opens (built).
+**Ruling 10: approved by Raúl on 2026-12-25** ("sí, construye la escena final con los amigos reunidos"). It stages a meaning (friends gathering, looking at the worlds they lit), so it is built exactly as written here and no further: no new words, no cure shown, no claim that all is healed, and the existing poster still closes the journey. It is built after the first integration, because it needs the 3D heroes, Tiburoncín, Chomper and the beads.
 
 After the sixth note, no fight ends: a place becomes quiet.
 0–2 s Chomper coils and rests. 2–6 s the three lit beads rise behind it, each playing its phrase; the third time they sound together. 6–10 s camera back: the hero, Tiburoncín and the two other Devilz standing with him on the shore (they walk in from the left, each with his own run), small, backs three-quarters to us for the only time in the game, looking at three small lit worlds in one sky. 10–14 s they turn to face us, finish poses on the downbeat, last chord. Then the **existing poster** opens (`JourneyPoster`, with Mateo's drawings as its cast): the 3D figures give way to the drawings they came from. No new words, no cure shown, no claim that all is healed.

@@ -122,6 +122,11 @@ that act as hazards.
   the journey must pay off — the song the player assembled plays whole while
   the world lights up. No new ending is invented: the journey still closes on
   the existing poster.
+- **Approved by Raúl the same day** ("sí, construye la escena final con los
+  amigos reunidos"): after Chomper comes to rest, the three Devilz and
+  Tiburoncín gather and look at the three worlds they lit, then turn to us,
+  and the existing poster opens. No new words, no cure shown, no claim that
+  everything is healed. The build sheet is B7.4 of `journey3d-design.md`.
 - Fair and forgiving as today: readable hazards, no harsh failure, the shark
   helps, instant retry.
 
