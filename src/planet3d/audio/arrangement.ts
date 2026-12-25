@@ -182,3 +182,32 @@ export const strokesAt = ({ score, phrase, at, answering, open }: Place, players
   }
   return strokes;
 };
+
+/**
+ * Every pitch a world can ask of each instrument, from low to high, so that
+ * tables can be computed before the run and never in the middle of it.
+ */
+export const pitchesOf = (score: WrittenScore) => {
+  const phrases = Object.values(score.phrases);
+  const tune = phrases.flatMap(({ notes }) => notes.map(({ step }) => midiOf(score, step)));
+  const band = { bass: [] as number[], figure: [] as number[], bell: [0, 2, 4, 7].map((step) => midiOf(score, step) + 12) };
+  for (const phrase of phrases) {
+    for (let at = 0; at < phraseBeats(score); at += 1 / STEPS_PER_BEAT) {
+      const place = { score, phrase, at, entry: 0, answering: false, open: false };
+      for (const stroke of strokesAt(place, Number.POSITIVE_INFINITY, 1)) if ('midi' in stroke) band[stroke.role].push(stroke.midi);
+    }
+    // The lone root comes before the bass walks, and an open answer lets the whole figure through.
+    for (const degree of phrase.chords.flat()) {
+      band.bass.push(voicingOf(score, degree).bass);
+      band.figure.push(...voicingOf(score, degree).figure);
+    }
+  }
+  const each = (midis: readonly number[]) => [...new Set(midis)].sort((a, b) => a - b);
+  return {
+    lead: each(tune),
+    memory: each(tune.flatMap((midi) => [midi - 12, midi])),
+    bass: each(band.bass),
+    figure: each(band.figure),
+    bell: each(band.bell)
+  };
+};

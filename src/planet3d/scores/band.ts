@@ -149,8 +149,8 @@ export const arrivals: Readonly<Record<ChapterId, readonly Arrival[]>> = {
   'wounded-planet': order(
     ['pad', 0, 0, 0],
     ['bass', 1, 0.08, 2],
-    ['shake', 2, 0.16, 4],
-    ['figure', 3, 0.27, 5],
+    ['shake', 2, 0.16, 3],
+    ['figure', 3, 0.27, 4],
     ['walk', 5, 0.4, 8],
     ['knock', 8, 0.57, 11],
     ['bell', NEVER, 0.66, 14]

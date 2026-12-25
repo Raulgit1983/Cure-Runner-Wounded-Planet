@@ -8,6 +8,7 @@ import {
   accentAt,
   chordAt,
   isRest,
+  pitchesOf,
   placeInEnding,
   placeInSong,
   plays,
@@ -32,7 +33,7 @@ const stepsOf = (score: WrittenScore, phrase: WrittenPhrase, players = EVERYBODY
     const at = step / STEPS_PER_BEAT;
     return { at, strokes: strokesAt(placeIn(score, phrase, at), players, 1) };
   });
-const pitchesOf = (strokes: readonly Stroke[]) => strokes.flatMap((stroke) => ('midi' in stroke ? [stroke.midi] : []));
+const pitchesIn = (strokes: readonly Stroke[]) => strokes.flatMap((stroke) => ('midi' in stroke ? [stroke.midi] : []));
 
 const worlds = Object.values(songs).map((score) => [score.chapter, score] as const);
 
@@ -45,7 +46,7 @@ describe.each(worlds)('the band of %s', (_n, score) => {
       for (const note of phrase.notes) expect(scale.has(midiOf(score, note.step) % 12)).toBe(true);
       for (const { at, strokes } of stepsOf(score, phrase)) {
         const { pad, bass, figure } = voicingOf(score, chordAt(score, phrase, at).degree);
-        for (const midi of [...pad, bass, ...figure, ...pitchesOf(strokes)]) expect(scale.has(midi % 12), `${midi}`).toBe(true);
+        for (const midi of [...pad, bass, ...figure, ...pitchesIn(strokes)]) expect(scale.has(midi % 12), `${midi}`).toBe(true);
       }
     }
   });
@@ -200,6 +201,13 @@ describe('what plays on which step', () => {
     const { phrases, theme } = songs['wounded-planet'];
     const roots = theme.flatMap((id) => phrases[id].chords.flat()).map((degree) => 'CDEFGAB'[degree]);
     expect(roots.join(' ')).toBe('C A D G C A D G C');
+  });
+
+  it('knows every note of the first world beforehand, and all are among its five', () => {
+    const notes = pitchesOf(songs['wounded-planet']);
+    expect(notes.lead).toEqual([60, 62, 64, 67, 69, 72, 74, 76]);
+    expect(notes.memory).toEqual([48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76]);
+    for (const midi of Object.values(notes).flat()) expect(FIVE.has(midi % 12)).toBe(true);
   });
 
   it('gives an answer its broken chord, also when there is nothing to repeat', () => {

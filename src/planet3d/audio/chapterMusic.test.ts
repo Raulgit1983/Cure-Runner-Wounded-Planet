@@ -7,6 +7,7 @@ import { createRunModel } from '../game/runModel';
 import { createSongMemory } from '../scores/songMemory';
 import { songs } from '../scores/songs';
 import { fourSongs } from '../scores/fourSongs';
+import { pitchesOf } from './arrangement';
 import { createChapterMusic, ENGINE_DELAY } from './chapterMusic';
 import { FakeContext, loudness, type Asked } from './fakeContext';
 
@@ -146,18 +147,22 @@ describe.each(runs)('the sound of %s', (id) => {
     expect(quick.length > 0).toBe(id === 'black-forest');
   });
 
-  it('grows one player at a time and has everybody before the end', () => {
-    const first = new Map<string, number>();
-    for (const { role, kind, at } of context.asked) {
-      const name = role === 'pad' || role === 'brush' ? `${role} ${kind}` : role;
-      if (at < secondsOf(start) - 0.001 || first.has(name)) continue;
-      first.set(name, Math.floor((at - secondsOf(start)) / (secondsOf(songs[id].meter * 2) - secondsOf(0)) + 0.01));
+  it('grows one player at a time and has everybody before the end, whoever plays', () => {
+    const { form, meter } = songs[id];
+    const members = ['pad open', 'bass', 'figure', 'brush shake', 'brush knock', 'bell'];
+    for (const heardBand of [context, perform(id, 30, 0, false).context]) {
+      const first = new Map<string, number>();
+      for (const { role, kind, at } of heardBand.asked) {
+        const name = kind ? `${role} ${kind}` : role;
+        if (!first.has(name)) first.set(name, Math.floor((at - secondsOf(start)) / (secondsOf(meter * 2) - secondsOf(0)) + 0.01));
+      }
+      const entries = members.map((name) => first.get(name));
+      expect(entries[0]).toBe(0);
+      expect(new Set(entries).size).toBe(members.length);
+      for (const entry of entries) expect(entry).toBeLessThan(form.length * 0.75);
+      // With nothing caught at all the song still has its ground after two phrases.
+      expect(first.get('bass')).toBeLessThanOrEqual(2);
     }
-    const members = ['bass', 'figure', 'brush shake', 'brush knock', 'bell'];
-    const entries = members.map((name) => first.get(name));
-    expect(first.get('pad open')).toBe(0);
-    expect(new Set(entries).size).toBe(members.length);
-    for (const entry of entries) expect(entry).toBeLessThan(songs[id].form.length * 0.75);
   });
 
   it('breathes in before every part, and nowhere else', () => {
@@ -167,6 +172,13 @@ describe.each(runs)('the sound of %s', (id) => {
     // The last one belongs to the ending.
     expect(swells).toHaveLength(parts.length + 1);
     parts.forEach((at, index) => expect(swells[index].at).toBeCloseTo(at, 3));
+  });
+
+  it('asks for no note its tables could not have known', () => {
+    const known = pitchesOf(songs[id]);
+    for (const { role, midi } of all(context, 'lead', 'memory', 'bass', 'figure', 'bell')) {
+      expect(known[role as keyof typeof known]).toContain(midi);
+    }
   });
 
   it('lets go of every sound it made', () => {
