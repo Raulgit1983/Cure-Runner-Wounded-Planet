@@ -12,6 +12,7 @@ import { createDissolve, createPushIn } from './play/dissolve';
 import { UNITS_PER_PIXEL } from './game/jumpPhysics';
 import { ENDING } from './run/ending';
 import { createDisposer, type Disposer } from './render/disposer';
+import { letGo } from './render/letGo';
 import { createPencilTextures } from './render/pencilTextures';
 import { createPipeline } from './render/pipeline';
 import { createWorldUniforms, resetWorldUniforms, type WorldUniforms } from './render/worldUniforms';
@@ -194,6 +195,13 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
 
     const pipeline = createPipeline(renderer, scene, rig.camera, uniforms);
     disposer.onDispose(() => pipeline.dispose());
+    const onLost = () => {
+      farSide.clear();
+      letGo(scene);
+      pipeline.dispose();
+    };
+    options.canvas.addEventListener('webglcontextlost', onLost);
+    disposer.onDispose(() => options.canvas.removeEventListener('webglcontextlost', onLost));
     const clock = createBeatClock();
     const ladder = createQualityLadder(guessLevel());
     let player: Player | null = null;
