@@ -139,8 +139,24 @@ export const moodStops: ReadonlyArray<readonly [number, MoodId]> = [
   [1, 'dawn']
 ];
 
+export interface PlanetPalette {
+  panel: string;
+  panelDeep: string;
+  panelAwake: string;
+  strut: string;
+  hub: string;
+  core: string;
+  root: string;
+  rootLight: string;
+  moss: string;
+  mossDeep: string;
+  rust: string;
+  bandage: string;
+  ink: string;
+}
+
 /** Sampled from `planet-home.webp`, Mateo's planet in colour. */
-export const planetPalette = {
+export const planetPalette: PlanetPalette = {
   panel: '#a3c7a6',
   panelDeep: '#5a8a70',
   panelAwake: '#96cda3',
@@ -154,4 +170,4 @@ export const planetPalette = {
   rust: '#bd6f55',
   bandage: '#e0bfa4',
   ink: '#2b2630'
-} as const;
+};

@@ -13,12 +13,13 @@ import {
   Vector3,
   type Object3D
 } from 'three';
-import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
+import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { clamp01 } from '../core/random';
 import { trackPose } from '../core/trackSpace';
 import type { Disposer } from '../render/disposer';
+import { windowed, type ArcWindow } from '../render/arcWindow';
 import { createInkHullMaterial, createToonMaterial, lightingGlsl } from '../render/inkMaterials';
-import { WAVE_SLOTS, type WorldUniforms } from '../render/worldUniforms';
+import { LIGHT_SLOTS, WAVE_SLOTS, type WorldUniforms } from '../render/worldUniforms';
 import { createLensGeometry, createMetalworkGeometry } from './metalwork';
 import { createPanelGeometry, createPanelMaterial } from './panels';
 import { lightForProgress, type PlanetLayout } from './planetLayout';
@@ -59,6 +60,10 @@ export interface Planet {
    * +Y points away from the ground and +X in the running direction.
    */
   placeOnTrack(object: Object3D, angle: number, height?: number, lateral?: number): void;
+  /** Draws only the arc the running camera can see, or everything. */
+  showArc(whole: boolean): void;
+  /** Fewer things on small phones. 1: no ink on the garden. 2: no garden, no cracks. */
+  setDetail(level: 0 | 1 | 2): void;
   update(seconds: number): void;
 }
 
@@ -67,7 +72,8 @@ const WAVE_SPEED = 1.5;
 export const createPlanet = (
   layout: PlanetLayout,
   uniforms: WorldUniforms,
-  disposer: Disposer
+  disposer: Disposer,
+  palette: PlanetPalette
 ): Planet => {
   const node = new Group();
   const count = layout.lightCount;
@@ -84,7 +90,7 @@ export const createPlanet = (
         uniforms: {
           uPulse: uniforms.uPulse,
           uProgress: uniforms.uProgress,
-          uCore: { value: new Color(planetPalette.core) }
+          uCore: { value: new Color(palette.core) }
         },
         vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
@@ -98,12 +104,12 @@ export const createPlanet = (
   );
   const panels = new Mesh(
     disposer.add(createPanelGeometry(layout)),
-    disposer.add(createPanelMaterial(uniforms, count))
+    disposer.add(createPanelMaterial(uniforms, palette))
   );
 
-  const metalGeometry = disposer.add(createMetalworkGeometry(layout));
-  const metalMaterial = disposer.add(createToonMaterial(uniforms, count, { glow: 'metal' }));
-  const hull = disposer.add(createInkHullMaterial(uniforms));
+  const metalGeometry = disposer.add(createMetalworkGeometry(layout, palette));
+  const metalMaterial = disposer.add(createToonMaterial(uniforms, { core: palette.core, glow: 'metal' }));
+  const hull = disposer.add(createInkHullMaterial(uniforms, { colour: palette.ink }));
   const metal = new Mesh(metalGeometry, metalMaterial);
   const metalInk = new Mesh(metalGeometry, hull);
 
@@ -112,9 +118,9 @@ export const createPlanet = (
     disposer.add(
       new ShaderMaterial({
         name: 'planet3d-lens',
-        uniforms: { ...uniforms, uCore: { value: new Color(planetPalette.core) } },
+        uniforms: { ...uniforms, uCore: { value: new Color(palette.core) } },
         vertexShader: /* glsl */ `
-          uniform float uLight[${count}];
+          uniform float uLight[${LIGHT_SLOTS}];
           attribute vec2 aLight;
           attribute vec2 aMark;
           varying float vLight;
@@ -166,7 +172,7 @@ export const createPlanet = (
   );
 
   const flatInk = new Mesh(
-    disposer.add(createInkGeometry(layout)),
+    disposer.add(createInkGeometry(layout, palette)),
     disposer.add(
       new ShaderMaterial({
         name: 'planet3d-crack-ink',
@@ -178,7 +184,7 @@ export const createPlanet = (
   );
 
   const veins = new Mesh(
-    disposer.add(createVeinGeometry(layout)),
+    disposer.add(createVeinGeometry(layout, palette)),
     disposer.add(
       new ShaderMaterial({
         name: 'planet3d-veins',
@@ -189,10 +195,10 @@ export const createPlanet = (
           uLight: uniforms.uLight,
           uTime: uniforms.uTime,
           uPulse: uniforms.uPulse,
-          uCore: { value: new Color(planetPalette.core) }
+          uCore: { value: new Color(palette.core) }
         },
         vertexShader: /* glsl */ `
-          uniform float uLight[${count}];
+          uniform float uLight[${LIGHT_SLOTS}];
           attribute vec2 aLight;
           attribute float aAlong;
           varying float vLight;
@@ -219,11 +225,11 @@ export const createPlanet = (
   veins.renderOrder = 2;
 
   const moss = new Mesh(
-    disposer.add(createMossGeometry()),
-    disposer.add(createToonMaterial(uniforms, count, { glow: 'root', markScale: 0.9 }))
+    disposer.add(createMossGeometry(palette)),
+    disposer.add(createToonMaterial(uniforms, { core: palette.core, glow: 'root', markScale: 0.9 }))
   );
 
-  const bandageTexture = disposer.add(createBandageTexture());
+  const bandageTexture = disposer.add(createBandageTexture(palette));
   const bandage = new Mesh(
     disposer.add(createBandageGeometry()),
     disposer.add(
@@ -258,16 +264,16 @@ export const createPlanet = (
     )
   );
 
-  const rootSet = createRoots(layout);
+  const rootSet = createRoots(layout, palette);
   const rootGeometry = disposer.add(rootSet.roots);
   const cuffGeometry = disposer.add(rootSet.cuffs);
   const rootMaterial = disposer.add(
-    createToonMaterial(uniforms, count, { glow: 'root', sway, markScale: 0.55 })
+    createToonMaterial(uniforms, { core: palette.core, glow: 'root', sway, markScale: 0.55 })
   );
   const roots = new Mesh(rootGeometry, rootMaterial);
   const rootsInk = new Mesh(
     rootGeometry,
-    disposer.add(createInkHullMaterial(uniforms, { sway, thickness: 0.026 }))
+    disposer.add(createInkHullMaterial(uniforms, { colour: palette.ink, sway, thickness: 0.026 }))
   );
   const cuffs = new Mesh(cuffGeometry, metalMaterial);
   const cuffsInk = new Mesh(cuffGeometry, hull);
@@ -298,7 +304,7 @@ export const createPlanet = (
         },
         vertexShader: /* glsl */ `
           uniform float uTime; uniform float uSway; uniform float uPulse; uniform float uPointScale;
-          uniform float uLight[${count}];
+          uniform float uLight[${LIGHT_SLOTS}];
           attribute float aSway; attribute float aAlong; attribute float aSize; attribute float aLightIndex;
           varying float vPower;
           void main() {
@@ -383,9 +389,10 @@ export const createPlanet = (
     core, panels, metal, metalInk, lenses, flatInk, veins, moss, bandage,
     roots, rootsInk, cuffs, cuffsInk, buds, atmosphere
   );
-  const garden = createGarden(layout, uniforms, disposer);
+  const garden = createGarden(layout, uniforms, disposer, palette);
   node.add(garden.node);
   for (const child of node.children) child.frustumCulled = false;
+  const arcs: ArcWindow[] = [panels, metal, flatInk, veins, moss, roots, cuffs].map(({ geometry }) => windowed(geometry));
 
   const waveAges = new Float32Array(WAVE_SLOTS).fill(-1);
   const wavePowers = new Float32Array(WAVE_SLOTS);
@@ -456,6 +463,13 @@ export const createPlanet = (
       object.matrix.makeBasis(basis.x, basis.y, basis.z);
       object.quaternion.setFromRotationMatrix(object.matrix);
       if (object.parent !== node) node.add(object);
+    },
+    showArc(whole) {
+      for (const arc of arcs) arc.show(travel + spin, whole);
+    },
+    setDetail(level) {
+      garden.setDetail(level);
+      flatInk.visible = level < 2;
     },
     update(seconds) {
       garden.update(seconds);

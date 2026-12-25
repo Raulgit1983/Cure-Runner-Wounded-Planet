@@ -1,30 +1,33 @@
-import { ImageLoader, Scene, TextureLoader, WebGLRenderer } from 'three';
-import moonUrl from '@/assets/worlds/moonlight-mountain/runtime/moonlight-portrait-v2.webp';
-import type { PlayableCharacter } from '@/game/content/playableCharacters';
-import { createHeroBillboard, type HeroBillboard } from './actors/HeroBillboard';
-import { createSharkBillboard, sharkDrawingUrl, type SharkBillboard } from './actors/SharkBillboard';
-import { createCameraRig, INTRO_SECONDS, INTRO_TITLE_SECONDS, type CameraRig } from './camera/cameraRig';
-import { BEAT_ANGLE, FIXED_STEP } from './content/worldConfig';
-import { UNITS_PER_PIXEL } from './game/jumpPhysics';
-import { createBeatClock, type BeatClock } from './core/beatClock';
+import { Group, ImageLoader, Scene, TextureLoader, WebGLRenderer, type Texture } from 'three';
+import type { PlayableCharacterId } from '@/game/content/playableCharacters';
+import { createCameraRig, INTRO_SECONDS, INTRO_TITLE_SECONDS } from './camera/cameraRig';
+import { createHero, createShark } from './characters';
+import { FIXED_STEP } from './content/worldConfig';
+import type { ChapterId, ChapterModule, GroundDrive, HeroActor, Kit, Stage, World } from './contracts';
+import { createBeatClock } from './core/beatClock';
 import { createQualityLadder, type QualityTier } from './core/qualityLadder';
+import { UNITS_PER_PIXEL } from './game/jumpPhysics';
 import { createDisposer, type Disposer } from './render/disposer';
 import { createPencilTextures } from './render/pencilTextures';
 import { createPipeline } from './render/pipeline';
-import { createMoodBlender, createWorldUniforms, type WorldUniforms } from './render/worldUniforms';
-import { createDrift } from './world/drift';
-import { createMoonTexture } from './world/moonTexture';
-import { createPlanet, type Planet } from './world/planet';
-import { createPlanetLayout } from './world/planetLayout';
-import { createSky } from './world/sky';
+import { createWorldUniforms, resetWorldUniforms, type WorldUniforms } from './render/worldUniforms';
 
-export interface PlanetState {
+/**
+ * The stage: renderer, camera, clock and the two who are always there. It knows
+ * how to put one world up and take it down again, and nothing about any of them.
+ */
+export interface Ledger {
+  geometries: number;
+  textures: number;
+  programs: number;
+}
+
+export interface RuntimeState {
   time: number;
   beats: number;
   travel: number;
   awake: number;
   intro: number;
-  introTitle: boolean;
   introDone: boolean;
   pose: string;
   quality: { level: number; pixelRatio: number };
@@ -33,43 +36,27 @@ export interface PlanetState {
   render: { calls: number; triangles: number; geometries: number; textures: number };
 }
 
-/**
- * Called once per fixed step, before the drawings are placed. The gameplay
- * plugs in here: read `clock`, write `ground`, `hero.motion` and lights.
- */
-export type StepListener = (seconds: number) => void;
-
-/**
- * How far the ground has turned, in beats. By default it follows the musical
- * clock; the run model takes over because the ground can slow down on its own.
- */
-export interface GroundDrive {
-  beats: number;
-  perSecond: number;
+/** What plays on the stage: fixed steps, placements and live pictures. */
+export interface Player {
+  step(seconds: number): void;
+  place(seconds: number): void;
+  frame(): void;
 }
 
-export interface PlanetRuntime {
-  readonly scene: Scene;
-  readonly planet: Planet;
-  readonly hero: HeroBillboard;
-  readonly shark: SharkBillboard;
-  readonly rig: CameraRig;
-  readonly clock: BeatClock;
+export interface JourneyRuntime extends Stage {
   readonly uniforms: WorldUniforms;
-  readonly disposer: Disposer;
-  /** Set by the gameplay; null while nothing drives the ground. */
-  ground: GroundDrive | null;
-  readonly time: number;
-  readonly running: boolean;
-  /** The title belongs on the picture right now. */
-  readonly introTitle: boolean;
-  onStep(listener: StepListener): () => void;
-  /** After every placement, with the seconds that passed (0 between steps). */
-  onPlace(listener: StepListener): () => void;
-  /** Once per picture of the live loop. */
-  onFrame(listener: () => void): () => void;
-  /** Share of particles the quality ladder and reduced motion allow. */
-  readonly particles: number;
+  /** For things of the mounted chapter. It dies with it. */
+  readonly kit: Kit;
+  /** Whoever plays; only the flow sets it. */
+  player: Player | null;
+  /** Downloads what a chapter shows, before anything is built. */
+  prepare(chapter: ChapterModule): Promise<void>;
+  /** Takes the old world down, then builds the new one. */
+  mount(id: ChapterId, chapter: ChapterModule): Promise<void>;
+  /** Compiles the shaders and draws once behind the veil. */
+  warm(): Promise<void>;
+  unmount(): void;
+  setHero(id: PlayableCharacterId): Promise<void>;
   /** Starts or resumes the animation loop. */
   start(): void;
   /** Stops the loop; the last picture stays on screen. */
@@ -82,40 +69,41 @@ export interface PlanetRuntime {
   /** Lets the camera finish its swoop quickly instead of cutting. */
   hurryIntro(): void;
   playIntro(): void;
+  /** The title belongs on the picture right now. */
+  readonly introTitle: boolean;
+  readonly introDone: boolean;
   setProgress(progress: number, immediate?: boolean): void;
   setQuality(tier: QualityTier | null): void;
   resize(width: number, height: number): void;
-  getState(): PlanetState;
+  ledger(): Ledger;
+  getState(): RuntimeState;
   dispose(): void;
 }
 
 export interface RuntimeOptions {
   canvas: HTMLCanvasElement;
-  character: PlayableCharacter;
+  character: PlayableCharacterId;
   reducedMotion: () => boolean;
 }
 
-const loadImage = (url: string) => new TextureLoader().loadAsync(url);
-
-/**
- * Downloads every drawing the scene shows, before any WebGL context exists.
- * A download that fails here can simply be tried again; once the renderer has
- * been made and thrown away, its canvas cannot make another.
- */
-export const preloadDrawings = async (character: PlayableCharacter): Promise<void> => {
-  const urls = [moonUrl, sharkDrawingUrl, ...Object.values(character.poses).map((pose) => pose?.url)];
-  await Promise.all(urls.filter((url): url is string => Boolean(url)).map((url) => new ImageLoader().loadAsync(url)));
+/** Pictures first, so that a download that fails is told apart from a device that cannot. */
+export const preloadDrawings = async (urls: readonly string[]) => {
+  await Promise.all(urls.map((url) => new ImageLoader().loadAsync(url)));
 };
+
+const deviceMemory = () => (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
 
 /** Phones that say they are small start one or two steps down the ladder. */
 const guessLevel = () => {
-  const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
-  if (deviceMemory !== undefined && deviceMemory <= 2) return 3;
-  if (deviceMemory !== undefined && deviceMemory <= 4) return 1;
+  const memory = deviceMemory();
+  if (memory !== undefined && memory <= 2) return 3;
+  if (memory !== undefined && memory <= 4) return 1;
+  // Phones that never say how much they have (all iPhones) skip the top step.
+  if (memory === undefined && window.matchMedia('(pointer: coarse)').matches) return 1;
   return 0;
 };
 
-export const createPlanetRuntime = async (options: RuntimeOptions): Promise<PlanetRuntime> => {
+export const createJourneyRuntime = async (options: RuntimeOptions): Promise<JourneyRuntime> => {
   const disposer = createDisposer();
   const renderer = new WebGLRenderer({
     canvas: options.canvas,
@@ -131,35 +119,49 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
 
   try {
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const layout = createPlanetLayout();
     const pencil = createPencilTextures(anisotropy);
     disposer.add(pencil.detail);
     disposer.add(pencil.patina);
-    const uniforms = createWorldUniforms(pencil, layout.lightCount);
-    const applyMood = createMoodBlender(uniforms);
+    const uniforms = createWorldUniforms(pencil);
+    const createKit = (owner: Disposer): Kit => ({
+      uniforms,
+      disposer: owner,
+      anisotropy,
+      detail: (deviceMemory() ?? 8) <= 2 ? 'light' : 'full',
+      async loadTexture(url): Promise<Texture> {
+        return owner.add(await new TextureLoader().loadAsync(url));
+      }
+    });
 
-    const [moonImage, hero, shark] = await Promise.all([
-      loadImage(moonUrl),
-      createHeroBillboard(options.character, anisotropy, disposer),
-      createSharkBillboard(anisotropy, disposer)
+    let heroDisposer = createDisposer();
+    disposer.onDispose(() => heroDisposer.dispose());
+    const [firstHero, shark] = await Promise.all([
+      createHero(options.character, createKit(heroDisposer)),
+      createShark(createKit(disposer))
     ]);
-    const moonTexture = disposer.add(createMoonTexture(moonImage.image as HTMLImageElement));
-    moonImage.dispose();
+    let hero: HeroActor = firstHero;
 
     const scene = new Scene();
     const rig = createCameraRig();
-    const sky = createSky(uniforms, moonTexture, disposer);
-    const planet = createPlanet(layout, uniforms, disposer);
-    const drift = createDrift(uniforms, layout.lightCount, disposer);
-    scene.add(sky.node, drift.node, planet.node, hero.node, shark.node);
+    scene.add(hero.node, shark.node);
+
+    let world: World | null = null;
+    let chapterDisposer = createDisposer();
+    disposer.onDispose(() => chapterDisposer.dispose());
+    let kit = createKit(chapterDisposer);
+    let beatAngle = (Math.PI * 2) / 30;
+    /** Stands in while no world is up, so nothing has to ask. */
+    const nowhere = new Group();
+    const currentWorld = () => {
+      if (!world) throw new Error('No world is mounted.');
+      return world;
+    };
 
     const pipeline = createPipeline(renderer, scene, rig.camera, uniforms);
     disposer.onDispose(() => pipeline.dispose());
     const clock = createBeatClock();
     const ladder = createQualityLadder(guessLevel());
-    const listeners = new Set<StepListener>();
-    const placeListeners = new Set<StepListener>();
-    const frameListeners = new Set<() => void>();
+    let player: Player | null = null;
     let ground: GroundDrive | null = null;
     let introRate = 1;
     let particles = 1;
@@ -172,12 +174,11 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
     let lastFrame = 0;
     let running = false;
     rig.introTime = 0;
-    planet.setProgress(0, true);
 
     const applyQuality = () => {
       hero.castShadow = ladder.settings.castShadow;
       particles = ladder.settings.particles * (options.reducedMotion() ? 0.5 : 1);
-      drift.setDensity(particles);
+      world?.setDetail(ladder.settings.detail);
       pipeline.setSize(width, height, ladder.settings);
     };
 
@@ -185,30 +186,25 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
       time += seconds;
       clock.advance(seconds);
       rig.introTime = Math.min(INTRO_SECONDS, rig.introTime + seconds * introRate);
-      for (const listener of listeners) listener(seconds);
-      planet.travel = (ground ?? clock).beats * BEAT_ANGLE;
-      planet.update(seconds);
+      if (!world) return;
+      player?.step(seconds);
+      world.travel = (ground?.beats ?? 0) * beatAngle;
+      world.update(seconds);
       place(seconds);
     };
 
     /** Everything derived from the current state: no time is consumed. */
     const place = (seconds: number) => {
+      if (!world) return;
       const calm = options.reducedMotion();
       const pulse = calm ? 0.3 : clock.pulse;
       uniforms.uTime.value = time;
       uniforms.uPulse.value = pulse;
-      applyMood(planet.awake);
       rig.update(seconds, time, pulse, hero.motion.height, calm);
-      // The first look at the planet has a little more light in its shadows.
-      uniforms.uFillSky.value.multiplyScalar(1 + rig.opening * 0.35);
-      uniforms.uFillGround.value.multiplyScalar(1 + rig.opening * 0.35);
-      sky.moonSize = rig.moonSize;
-      sky.moonRise = rig.away;
-      sky.update(time, rig.camera, calm, planet.travel);
-      drift.update(time, planet.travel, calm);
-      hero.update(time, rig.camera);
-      shark.update(time, seconds, hero.motion.height, rig.camera);
-      for (const listener of placeListeners) listener(seconds);
+      world.place({ time, seconds, pulse, calm, particles, heroHeight: hero.motion.height, rig });
+      hero.update(time, seconds, rig.camera, calm);
+      shark.update(time, seconds, hero.motion.height, rig.camera, calm);
+      player?.place(seconds);
     };
 
     /**
@@ -216,21 +212,22 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
      * is placed at the exact moment it is shown, so the ground never judders.
      */
     const placeBetweenSteps = () => {
-      if (owed <= 1e-4) return;
+      if (owed <= 1e-4 || !world) return;
       const { motion } = hero;
-      const settled = { time, height: motion.height, travel: planet.travel };
+      const settled = { time, height: motion.height, travel: world.travel };
       time += owed;
-      planet.travel += owed * (ground ? ground.perSecond : clock.bpm / 60) * BEAT_ANGLE;
-      if (!motion.grounded) {
+      world.travel += owed * (ground?.perSecond ?? 0) * beatAngle;
+      if (!motion.grounded && motion.velocityY !== 0) {
         motion.height = Math.max(0, motion.height - motion.velocityY * UNITS_PER_PIXEL * owed);
       }
       place(0);
       time = settled.time;
       motion.height = settled.height;
-      planet.travel = settled.travel;
+      world.travel = settled.travel;
     };
 
     const draw = () => {
+      if (!world) return;
       scene.updateMatrixWorld();
       pipeline.render(rig.away);
     };
@@ -253,7 +250,7 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
       advance(Math.min(elapsed / 1000, 0.1));
       placeBetweenSteps();
       draw();
-      for (const listener of frameListeners) listener();
+      player?.frame();
     };
 
     const stop = () => {
@@ -262,20 +259,54 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
     };
     disposer.onDispose(stop);
 
-    return {
-      scene,
-      planet,
-      hero,
-      shark,
+    const setGround = (value: GroundDrive | null) => {
+      ground = value;
+    };
+    const unmount = () => {
+      player = null;
+      if (world) scene.remove(world.node);
+      scene.add(nowhere);
+      world = null;
+      chapterDisposer.dispose();
+      chapterDisposer = createDisposer();
+      kit = createKit(chapterDisposer);
+      resetWorldUniforms(uniforms);
+      ground = null;
+      clock.sync(0);
+      rig.pullBack = rig.speed = rig.nudge = rig.entry = 0;
+      rig.setShot(null);
+      shark.loop = shark.cheer = shark.closeness = 0;
+      shark.scale = hero.scale = hero.opacity = 1;
+      Object.assign(hero.motion, {
+        height: 0, velocityY: 0, grounded: true, hitLockSeconds: 0, landingLockSeconds: 0, finished: false, beats: 0, pace: 0
+      });
+    };
+
+    const runtime: JourneyRuntime = {
+      uniforms,
       rig,
       clock,
-      uniforms,
-      disposer,
+      shark,
+      get kit() {
+        return kit;
+      },
+      get world() {
+        return currentWorld();
+      },
+      get hero() {
+        return hero;
+      },
+      get player() {
+        return player;
+      },
+      set player(value) {
+        player = value;
+      },
       get ground() {
         return ground;
       },
       set ground(value) {
-        ground = value;
+        setGround(value);
       },
       get time() {
         return time;
@@ -286,20 +317,47 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
       get introTitle() {
         return rig.introTime < INTRO_TITLE_SECONDS;
       },
+      get introDone() {
+        return rig.introTime >= INTRO_SECONDS;
+      },
       get particles() {
         return particles;
       },
-      onStep(listener) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
+      prepare: (chapter) => preloadDrawings(chapter.drawings),
+      async mount(_id, chapter) {
+        unmount();
+        const owner = chapterDisposer;
+        const made = await chapter.createWorld(kit);
+        // Closed, or sent elsewhere, while this one was being built.
+        if (owner !== chapterDisposer) throw new Error('This world is no longer wanted.');
+        world = made;
+        beatAngle = (Math.PI * 2) / chapter.music.written.beatsPerLap;
+        scene.remove(nowhere);
+        scene.add(made.node);
+        if (chapter.shot) rig.setShot(chapter.shot);
+        clock.setBpm(chapter.music.written.bpm);
+        applyQuality();
       },
-      onPlace(listener) {
-        placeListeners.add(listener);
-        return () => placeListeners.delete(listener);
+      async warm() {
+        place(0);
+        await renderer.compileAsync(scene, rig.camera);
+        draw();
+        ladder.rest();
       },
-      onFrame(listener) {
-        frameListeners.add(listener);
-        return () => frameListeners.delete(listener);
+      unmount,
+      async setHero(id) {
+        if (hero.id === id) return;
+        const owner = createDisposer();
+        const next = await createHero(id, createKit(owner));
+        const wanted = heroDisposer;
+        Object.assign(next.motion, hero.motion);
+        next.scale = hero.scale;
+        next.castShadow = hero.castShadow;
+        scene.remove(hero.node);
+        scene.add(next.node);
+        hero = next;
+        heroDisposer = owner;
+        wanted.dispose();
       },
       start() {
         if (running) return;
@@ -329,7 +387,7 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
         place(0);
       },
       setProgress(progress, immediate = true) {
-        planet.setProgress(progress, immediate);
+        world?.setProgress(progress, immediate);
         place(0);
       },
       setQuality(tier) {
@@ -344,14 +402,18 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
         place(0);
         if (!running) draw();
       },
+      ledger: () => ({
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        programs: renderer.info.programs?.length ?? 0
+      }),
       getState() {
         return {
           time,
           beats: clock.beats,
-          travel: planet.travel,
-          awake: planet.awake,
+          travel: world?.travel ?? 0,
+          awake: world?.awake ?? 0,
           intro: rig.introTime,
-          introTitle: rig.introTime < INTRO_TITLE_SECONDS,
           introDone: rig.introTime >= INTRO_SECONDS,
           pose: hero.pose,
           quality: { level: ladder.level, pixelRatio: renderer.getPixelRatio() },
@@ -366,13 +428,12 @@ export const createPlanetRuntime = async (options: RuntimeOptions): Promise<Plan
         };
       },
       dispose() {
-        listeners.clear();
-        placeListeners.clear();
-        frameListeners.clear();
+        player = null;
         scene.clear();
         disposer.dispose();
       }
     };
+    return runtime;
   } catch (error) {
     disposer.dispose();
     throw error;

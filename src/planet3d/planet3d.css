@@ -90,7 +90,7 @@ body.planet3d-open .app-shell * {
   transition: opacity 400ms ease, transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 500ms;
 }
 
-.planet3d__hud[data-bar="on"] .planet3d__bar {
+.planet3d__mode[data-bar="on"] .planet3d__bar {
   opacity: 1;
   visibility: visible;
   transform: none;
@@ -211,7 +211,7 @@ body.planet3d-open .app-shell * {
   transition: opacity 350ms ease, transform 350ms ease;
 }
 
-.planet3d__hud[data-hint="on"] .planet3d__hint {
+.planet3d__mode[data-hint="on"] .planet3d__hint {
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -271,6 +271,8 @@ body.planet3d-open .app-shell * {
 }
 
 .planet3d__card {
+  display: grid;
+  gap: 11px;
   width: min(100%, 340px);
   padding: 14px 16px 16px;
   border: 1px solid #49625f;
@@ -282,13 +284,12 @@ body.planet3d-open .app-shell * {
   transition: opacity 500ms ease, transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 600ms;
 }
 
-.planet3d__hud[data-end="line"] .planet3d__line,
-.planet3d__hud[data-end="card"] .planet3d__line {
+.planet3d__end[data-end="line"] .planet3d__line {
   opacity: 1;
   transform: none;
 }
 
-.planet3d__hud[data-end="card"] .planet3d__card {
+.planet3d__end[data-end="card"] .planet3d__card {
   opacity: 1;
   visibility: visible;
   transform: none;
@@ -296,34 +297,212 @@ body.planet3d-open .app-shell * {
   pointer-events: auto;
 }
 
-.planet3d__stats {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  margin: 0 0 12px;
-}
-
-.planet3d__stat[hidden] {
-  display: none;
-}
-
-.planet3d__stat + .planet3d__stat {
-  border-left: 1px solid rgba(255, 245, 234, 0.16);
-}
-
-.planet3d__stat-value {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  color: #f2ffbe;
-}
-
 .planet3d__end-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.planet3d__mode {
+  position: absolute;
+  inset: 0;
+}
+
+/* The bar of music being run, under the light. */
+.planet3d__staff {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+  left: 50%;
+  width: 248px;
+  height: 66px;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 350ms ease, transform 350ms ease;
+}
+
+.planet3d__staff[data-shown="on"] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.planet3d__instruction {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
+  left: 50%;
+  width: max-content;
+  max-width: min(330px, calc(100vw - 32px));
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 16px;
+  background: rgba(20, 35, 45, 0.86);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 250ms ease;
+}
+
+.planet3d__mode[data-bar="on"] .planet3d__instruction {
+  opacity: 1;
+}
+
+.planet3d__energy {
+  display: grid;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.planet3d__panel-title,
+.planet3d__card-title,
+.planet3d__entry-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.planet3d__panel-body,
+.planet3d__card-body,
+.planet3d__entry-line {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #d6e6dd;
+}
+
+.planet3d__entry {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+  max-width: 380px;
+  margin-inline: auto;
+  padding: 18px;
+  border: 1px solid #49625f;
+  border-radius: 22px;
+  background: rgba(16, 28, 38, 0.92);
+  pointer-events: auto;
+}
+
+.planet3d__entry[hidden],
+.planet3d__worlds[hidden],
+.planet3d__end-actions[hidden],
+.planet3d__other[hidden] {
+  display: none;
+}
+
+.planet3d__cast {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.planet3d__cast-option,
+.planet3d__world,
+.planet3d__idea {
+  min-height: 48px;
+  padding: 8px;
+  border: 1px solid #49625f;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.planet3d__cast-option[aria-checked="true"] {
+  border-color: #e6ff81;
+  background: rgba(230, 255, 129, 0.14);
+  color: #f2ffbe;
+}
+
+.planet3d__worlds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.planet3d__world {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #d6e6dd;
+}
+
+.planet3d__world[aria-current] {
+  border-color: #8fb0a4;
+  background: rgba(255, 245, 234, 0.08);
+}
+
+.planet3d__idea {
+  min-height: 44px;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.planet3d__cast-option:focus-visible,
+.planet3d__world:focus-visible,
+.planet3d__idea:focus-visible {
+  outline: 3px solid #fff5ea;
+  outline-offset: 2px;
+}
+
+.planet3d__travel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: #11132b;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 240ms ease, visibility 0s 240ms;
+}
+
+.planet3d__travel[data-closed="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+  pointer-events: auto;
+}
+
+.planet3d__travel p {
+  margin: 0;
+}
+
+.planet3d__travel-title {
+  font-size: clamp(30px, 9.4vw, 46px);
+  font-weight: 800;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.planet3d__travel-status {
+  font-size: 17px;
+  color: #d6e6dd;
+}
+
+.planet3d__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 @media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
@@ -343,6 +522,15 @@ body.planet3d-open .app-shell * {
 
   .planet3d__line {
     font-size: 24px;
+  }
+
+  .planet3d__entry {
+    left: auto;
+    width: min(340px, 46vw);
+    bottom: 50%;
+    padding: 14px;
+    gap: 9px;
+    transform: translateY(50%);
   }
 }
 
@@ -497,7 +685,9 @@ body.planet3d-open .app-shell * {
   .planet3d__meter-fill,
   .planet3d__row,
   .planet3d__line,
-  .planet3d__card {
+  .planet3d__card,
+  .planet3d__staff,
+  .planet3d__travel {
     /* None at all: with even 1 ms, `visibility` is still hidden at the moment
        the script moves focus to "Otra vuelta" or "Reintentar". */
     transition: none;

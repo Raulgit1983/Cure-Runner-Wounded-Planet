@@ -1,22 +1,25 @@
 import { Color, Vector3, Vector4 } from 'three';
-import { moods, moodStops, type Mood, type MoodId } from '../content/worldConfig';
+import type { MoodTrack } from '../contracts';
+import type { Mood } from '../content/worldConfig';
 import { smoothstep } from '../core/random';
 import type { PencilTextures } from './pencilTextures';
 
 /** Ripples of light that can cross the panels at the same time. */
 export const WAVE_SLOTS = 3;
+/** Lights a world may have. Fixed, so every world shares one set of uniforms. */
+export const LIGHT_SLOTS = 96;
 
 /**
  * One set of uniform objects shared by reference by every material, so a mood
  * change or a beat is written once per frame.
  */
-export const createWorldUniforms = (textures: PencilTextures, lightCount: number) => ({
+export const createWorldUniforms = (textures: PencilTextures) => ({
   uTime: { value: 0 },
   uPulse: { value: 0 },
   uProgress: { value: 0 },
   uDetail: { value: textures.detail },
   uPatina: { value: textures.patina },
-  uLight: { value: new Float32Array(lightCount) },
+  uLight: { value: new Float32Array(LIGHT_SLOTS) },
   uWave: { value: Array.from({ length: WAVE_SLOTS }, () => new Vector4(0, 1, 0, -1)) },
   uWavePower: { value: new Float32Array(WAVE_SLOTS) },
   /**
@@ -44,6 +47,15 @@ export const createWorldUniforms = (textures: PencilTextures, lightCount: number
 
 export type WorldUniforms = ReturnType<typeof createWorldUniforms>;
 
+/** Nothing of one world may be seen in the next. */
+export const resetWorldUniforms = (uniforms: WorldUniforms) => {
+  uniforms.uLight.value.fill(0);
+  uniforms.uWavePower.value.fill(0);
+  for (const wave of uniforms.uWave.value) wave.set(0, 1, 0, -1);
+  uniforms.uGlory.value.set(0, 0, -1, 0);
+  uniforms.uProgress.value = 0;
+};
+
 interface LinearMood {
   colours: Record<string, Color>;
   mood: Mood;
@@ -68,17 +80,15 @@ const toLinear = (mood: Mood): LinearMood => ({
   }
 });
 
-/** Blends night, teal and dawn along the overall progress (0..1). */
-export const createMoodBlender = (uniforms: WorldUniforms) => {
-  const linear = Object.fromEntries(
-    Object.entries(moods).map(([id, mood]) => [id, toLinear(mood)])
-  ) as Record<MoodId, LinearMood>;
-  const names = Object.keys(linear.night.colours);
+/** Blends the moods of one world along its light (0..1). */
+export const createMoodBlender = (uniforms: WorldUniforms, { moods, stops }: MoodTrack) => {
+  const linear = Object.fromEntries(Object.entries(moods).map(([id, mood]) => [id, toLinear(mood)]));
+  const names = Object.keys(linear[stops[0][1]].colours);
   return (progress: number) => {
     let index = 0;
-    while (index < moodStops.length - 2 && progress > moodStops[index + 1][0]) index += 1;
-    const [start, fromId] = moodStops[index];
-    const [end, toId] = moodStops[index + 1];
+    while (index < stops.length - 2 && progress > stops[index + 1][0]) index += 1;
+    const [start, fromId] = stops[index];
+    const [end, toId] = stops[index + 1];
     const t = smoothstep(start, end, progress);
     const from = linear[fromId];
     const to = linear[toId];

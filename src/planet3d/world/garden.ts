@@ -10,7 +10,7 @@ import {
   ShaderMaterial,
   Vector3
 } from 'three';
-import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
+import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { between, createRandom } from '../core/random';
 import type { Disposer } from '../render/disposer';
 import { GeometryBuilder } from '../render/GeometryBuilder';
@@ -33,6 +33,7 @@ export interface Garden {
   wakeAll(): void;
   sleep(): void;
   update(seconds: number): void;
+  setDetail(level: 0 | 1 | 2): void;
 }
 
 interface TubeOptions {
@@ -158,14 +159,19 @@ const growGlsl = /* glsl */ `
   }
 `;
 
-export const createGarden = (layout: PlanetLayout, uniforms: WorldUniforms, disposer: Disposer): Garden => {
+export const createGarden = (
+  layout: PlanetLayout,
+  uniforms: WorldUniforms,
+  disposer: Disposer,
+  palette: PlanetPalette
+): Garden => {
   const sites = createGardenPlan(layout);
   const node = new Group();
   const body = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-garden',
       vertexColors: true,
-      uniforms: { ...uniforms, uCore: { value: new Color(planetPalette.core) } },
+      uniforms: { ...uniforms, uCore: { value: new Color(palette.core) } },
       vertexShader: /* glsl */ `
         uniform float uTime;
         ${growGlsl}
@@ -202,7 +208,7 @@ export const createGarden = (layout: PlanetLayout, uniforms: WorldUniforms, disp
     new ShaderMaterial({
       name: 'planet3d-garden-ink',
       side: BackSide,
-      uniforms: { uTime: uniforms.uTime, uInk: { value: new Color(planetPalette.ink) } },
+      uniforms: { uTime: uniforms.uTime, uInk: { value: new Color(palette.ink) } },
       vertexShader: /* glsl */ `
         uniform float uTime;
         ${growGlsl}
@@ -226,6 +232,7 @@ export const createGarden = (layout: PlanetLayout, uniforms: WorldUniforms, disp
   const claimed = new Uint8Array(sites.length);
   /** [set, slot] of every site. */
   const slots: Array<[number, number]> = [];
+  const lines: InstancedMesh[] = [];
   const sets = [createFern, createBloom].map((create, kind) => {
     const members = sites.map((site, index) => ({ site, index })).filter(({ site }) => site.kind === kind);
     const geometry = disposer.add(create());
@@ -233,6 +240,7 @@ export const createGarden = (layout: PlanetLayout, uniforms: WorldUniforms, disp
     geometry.setAttribute('aGrow', state);
     const mesh = new InstancedMesh(geometry, body, members.length);
     const line = new InstancedMesh(geometry, ink, members.length);
+    lines.push(line);
     line.instanceMatrix = mesh.instanceMatrix;
     const matrix = new Matrix4();
     const quaternion = new Quaternion();
@@ -283,6 +291,10 @@ export const createGarden = (layout: PlanetLayout, uniforms: WorldUniforms, disp
     sleep() {
       target.fill(0);
       claimed.fill(0);
+    },
+    setDetail(level) {
+      node.visible = level < 2;
+      for (const line of lines) line.visible = level < 1;
     },
     update(seconds) {
       if (seconds <= 0) return;

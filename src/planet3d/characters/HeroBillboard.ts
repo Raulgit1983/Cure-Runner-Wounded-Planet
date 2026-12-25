@@ -1,41 +1,15 @@
 import { Group, Mesh, PlaneGeometry, Vector3, type PerspectiveCamera, type Texture } from 'three';
-import type { CharacterPoseSet, PlayableCharacter } from '@/game/content/playableCharacters';
+import { getCharacter, type CharacterPoseSet } from '@/game/content/playableCharacters';
 import {
   isAirPoseState,
   resolveCharacterPoseState,
   type AirPoseState,
   type CharacterPoseState
 } from '@/game/systems/character/characterPoseState';
+import type { CreateHero, HeroMotion } from '../contracts';
 import { HERO_HEIGHT, PLANET_RADIUS } from '../content/worldConfig';
-import type { Disposer } from '../render/disposer';
 import { createGroundShadow } from './groundShadow';
 import { createSpriteMaterial, loadDrawing } from './spriteMaterial';
-
-/**
- * What the run model tells the drawing. Heights are world units; `velocityY`
- * is in the 2D game's pixels per second (negative = rising) because the shared
- * pose resolver is tuned in those units.
- */
-export interface HeroMotion {
-  height: number;
-  velocityY: number;
-  grounded: boolean;
-  hitLockSeconds: number;
-  landingLockSeconds: number;
-  finished: boolean;
-}
-
-export interface HeroBillboard {
-  readonly node: Group;
-  readonly motion: HeroMotion;
-  readonly pose: CharacterPoseState;
-  castShadow: boolean;
-  /** 1 = solid. The moment after a hit he is a little see-through, never blinking. */
-  opacity: number;
-  /** Finale only: the whole drawing larger, growing from the feet. */
-  scale: number;
-  update(time: number, camera: PerspectiveCamera): void;
-}
 
 /** Lowest row of ink in a drawing, or null when it cannot be read. */
 const inkBottom = (texture: Texture): number | null => {
@@ -67,11 +41,9 @@ const POSE_KEYS: Record<Exclude<CharacterPoseState, 'run'>, keyof CharacterPoseS
   'jump-fall': 'jumpFall'
 };
 
-export const createHeroBillboard = async (
-  character: PlayableCharacter,
-  anisotropy: number,
-  disposer: Disposer
-): Promise<HeroBillboard> => {
+/** Placeholder: the 2D drawing on a card that faces the camera. */
+export const createHero: CreateHero = async (id, { anisotropy, disposer }) => {
+  const character = getCharacter(id);
   const textures = new Map<keyof CharacterPoseSet, Texture>();
   await Promise.all(
     (Object.keys(character.poses) as Array<keyof CharacterPoseSet>).map(async (key) => {
@@ -129,12 +101,15 @@ export const createHeroBillboard = async (
     grounded: true,
     hitLockSeconds: 0,
     landingLockSeconds: 0,
-    finished: false
+    finished: false,
+    beats: 0,
+    pace: 1
   };
   let pose: CharacterPoseState = 'run';
   let previousAirState: AirPoseState | null = null;
 
   return {
+    id,
     node,
     motion,
     get pose() {
@@ -158,7 +133,7 @@ export const createHeroBillboard = async (
     set castShadow(value) {
       shadow.castEnabled = value;
     },
-    update(time, camera) {
+    update(time, _seconds, camera) {
       pose = resolveCharacterPoseState({
         finishResolved: motion.finished,
         hitLockSeconds: motion.hitLockSeconds,
@@ -168,8 +143,10 @@ export const createHeroBillboard = async (
         previousAirState
       });
       previousAirState = isAirPoseState(pose) ? pose : null;
-      const key =
-        pose === 'run'
+      const still = pose === 'run' && motion.pace < 0.05;
+      const key = still
+        ? 'main'
+        : pose === 'run'
           ? RUN_CYCLE[Math.floor(time * RUN_FPS) % RUN_CYCLE.length]
           : POSE_KEYS[pose];
       const texture = textures.get(key) ?? resting;

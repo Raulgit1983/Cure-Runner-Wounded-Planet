@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Color, Vector3 } from 'three';
-import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
+import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { between, createRandom, smoothstep } from '../core/random';
 import { GeometryBuilder } from '../render/GeometryBuilder';
 import { directionFrom, type PlanetLayout } from './planetLayout';
@@ -33,14 +33,14 @@ const nearestLight = (layout: PlanetLayout, direction: Vector3) => {
   return best;
 };
 
-export const createRoots = (layout: PlanetLayout): RootSet => {
+export const createRoots = (layout: PlanetLayout, palette: PlanetPalette): RootSet => {
   const random = createRandom(2026);
   const wood = new GeometryBuilder();
   const metal = new GeometryBuilder();
   const buds: RootBud[] = [];
-  const bark = new Color(planetPalette.root);
-  const pale = new Color(planetPalette.rootLight);
-  const cuffColour = new Color(planetPalette.hub);
+  const bark = new Color(palette.root);
+  const pale = new Color(palette.rootLight);
+  const cuffColour = new Color(palette.hub);
 
   const tube = (
     centre: (t: number) => Vector3,

@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, ShaderMaterial, Vector3 } from 'three';
-import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
+import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { createRandom } from '../core/random';
 import { lightingGlsl, wavesGlsl } from '../render/inkMaterials';
-import type { WorldUniforms } from '../render/worldUniforms';
+import { LIGHT_SLOTS, type WorldUniforms } from '../render/worldUniforms';
 import type { PlanetLayout } from './planetLayout';
 import { tangentFrame, toVector } from './surface';
 
@@ -146,20 +146,20 @@ export const createPanelGeometry = (layout: PlanetLayout) => {
   return geometry;
 };
 
-export const createPanelMaterial = (uniforms: WorldUniforms, lightCount: number) =>
+export const createPanelMaterial = (uniforms: WorldUniforms, palette: PlanetPalette) =>
   new ShaderMaterial({
     name: 'planet3d-panel',
     uniforms: {
       ...uniforms,
-      uPanel: { value: new Color(planetPalette.panel) },
-      uPanelDeep: { value: new Color(planetPalette.panelDeep) },
-      uPanelAwake: { value: new Color(planetPalette.panelAwake) },
-      uRust: { value: new Color(planetPalette.rust) },
-      uInk: { value: new Color(planetPalette.ink) },
-      uCore: { value: new Color(planetPalette.core) }
+      uPanel: { value: new Color(palette.panel) },
+      uPanelDeep: { value: new Color(palette.panelDeep) },
+      uPanelAwake: { value: new Color(palette.panelAwake) },
+      uRust: { value: new Color(palette.rust) },
+      uInk: { value: new Color(palette.ink) },
+      uCore: { value: new Color(palette.core) }
     },
     vertexShader: /* glsl */ `
-      uniform float uLight[${lightCount}];
+      uniform float uLight[${LIGHT_SLOTS}];
       attribute vec3 aEdge;
       attribute vec2 aMark;
       attribute float aLightIndex;

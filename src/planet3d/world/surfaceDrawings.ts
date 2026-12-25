@@ -1,5 +1,5 @@
 import { CanvasTexture, Color, SRGBColorSpace } from 'three';
-import { planetPalette } from '../content/worldConfig';
+import type { PlanetPalette } from '../content/worldConfig';
 import { between, createRandom, type Random } from '../core/random';
 import { GeometryBuilder } from '../render/GeometryBuilder';
 import { directionFrom, PLASTER, PLASTER_SPOTS, type PlanetLayout } from './planetLayout';
@@ -67,10 +67,10 @@ const walk = (random: Random, from: Point, heading: number, length: number, jag:
   return points;
 };
 
-export const createInkGeometry = (layout: PlanetLayout) => {
+export const createInkGeometry = (layout: PlanetLayout, palette: PlanetPalette) => {
   const random = createRandom(905);
   const builder = new GeometryBuilder();
-  const ink = new Color(planetPalette.ink);
+  const ink = new Color(palette.ink);
   const pencil = new Color('#4f5a52');
   const hollow = new Color('#5d463f');
   // Ring hubs get the two extra pencil circles they have in the drawing.
@@ -160,10 +160,10 @@ export const createInkGeometry = (layout: PlanetLayout) => {
 };
 
 /** Thin lines of light that grow out of each hub, from the cover's planet. */
-export const createVeinGeometry = (layout: PlanetLayout) => {
+export const createVeinGeometry = (layout: PlanetLayout, palette: PlanetPalette) => {
   const random = createRandom(622);
   const builder = new GeometryBuilder();
-  const colour = new Color(planetPalette.core);
+  const colour = new Color(palette.core);
   for (const hub of layout.hubs) {
     const frame = tangentFrame(toVector(hub.direction), random() * 6.28);
     const count = 3 + Math.floor(random() * 2);
@@ -222,12 +222,12 @@ const MOSS_TABLE: ReadonlyArray<readonly [number, number, number]> = [
   [190, -76, 0.9]
 ];
 
-export const createMossGeometry = () => {
+export const createMossGeometry = (palette: PlanetPalette) => {
   const random = createRandom(138);
   const builder = new GeometryBuilder();
-  const light = new Color(planetPalette.moss);
-  const deep = new Color(planetPalette.mossDeep);
-  const ink = new Color(planetPalette.ink);
+  const light = new Color(palette.moss);
+  const deep = new Color(palette.mossDeep);
+  const ink = new Color(palette.ink);
   for (const [longitude, latitude, size] of MOSS_TABLE) {
     const frame = tangentFrame(toVector(directionFrom(longitude, latitude)), random() * 6.28);
     const lobes = 5 + Math.floor(random() * 3);
@@ -310,7 +310,7 @@ export const createBandageGeometry = () => {
   return builder.build();
 };
 
-export const createBandageTexture = () => {
+export const createBandageTexture = (palette: PlanetPalette) => {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 256;
@@ -322,7 +322,7 @@ export const createBandageTexture = () => {
     context.roundRect(inset, inset, 768 - inset * 2, 256 - inset * 2, 112 - inset);
   };
   shape(10);
-  context.fillStyle = planetPalette.bandage;
+  context.fillStyle = palette.bandage;
   context.fill();
   context.save();
   context.clip();
@@ -356,7 +356,7 @@ export const createBandageTexture = () => {
     }
   }
   shape(10);
-  context.strokeStyle = planetPalette.ink;
+  context.strokeStyle = palette.ink;
   context.lineWidth = 15;
   context.stroke();
   const texture = new CanvasTexture(canvas);

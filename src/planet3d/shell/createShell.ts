@@ -11,17 +11,22 @@ export interface PlanetShell {
   readonly dialog: HTMLDialogElement;
   readonly canvas: HTMLCanvasElement;
   readonly stage: HTMLElement;
-  /** Empty layer above the canvas; `hud/createPlanetHud.ts` fills it. */
+  /** Empty layer above the canvas; the flow fills it. */
   readonly hud: HTMLElement;
   setPhase(phase: ShellPhase): void;
   /** The files did not arrive: says so and offers to ask for them again. */
   offerRetry(retry: () => void): void;
+  /** Another way to play, for slow or impossible starts. Off until given. */
+  offerOther(label: string, action: () => void): void;
+  setTitle(title: string): void;
   /** Puts the keyboard on the game itself, away from any button. */
   focusStage(): void;
   open(): void;
   onClosed(callback: () => void): void;
 }
 
+/** After this long, waiting is no longer the only thing to do. */
+const SLOW_MS = 8000;
 const BODY_CLASS = 'planet3d-open';
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string) => {
@@ -52,6 +57,8 @@ export const createShell = (): PlanetShell => {
   const loaderCopy = element('p', 'planet3d__loader-copy');
   loaderCopy.textContent = planetText.loader;
   loader.append(ring, loaderCopy);
+  const others: HTMLButtonElement[] = [];
+  let slow = 0;
 
   const unavailable = element('div', 'planet3d__unavailable');
   unavailable.setAttribute('role', 'alert');
@@ -110,6 +117,23 @@ export const createShell = (): PlanetShell => {
       back.classList.add('editorial-button--secondary');
       again.focus({ preventScroll: true });
     },
+    offerOther(label, action) {
+      for (const place of [loader, unavailable]) {
+        const other = element('button', 'editorial-button editorial-button--secondary planet3d__other');
+        other.type = 'button';
+        other.textContent = label;
+        other.addEventListener('click', action);
+        place.append(other);
+        others.push(other);
+      }
+      others[0].hidden = true;
+      slow = window.setTimeout(() => {
+        others[0].hidden = false;
+      }, SLOW_MS);
+    },
+    setTitle(text) {
+      title.textContent = text;
+    },
     focusStage() {
       stage.focus({ preventScroll: true });
     },
@@ -123,6 +147,7 @@ export const createShell = (): PlanetShell => {
       dialog.addEventListener(
         'close',
         () => {
+          window.clearTimeout(slow);
           callback();
           document.body.classList.remove(BODY_CLASS);
           dialog.remove();

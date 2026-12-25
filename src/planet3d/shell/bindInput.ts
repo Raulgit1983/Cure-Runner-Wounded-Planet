@@ -1,5 +1,14 @@
-import type { PlanetSession } from '../session';
 import type { PlanetShell } from './createShell';
+
+/** What the shell needs of whatever is being played. */
+export interface Playable {
+  readonly canPause: boolean;
+  readonly paused: boolean;
+  press(): void;
+  release(): void;
+  pause(): void;
+  resume(): void;
+}
 
 const JUMP_KEYS = new Set(['Space', 'ArrowUp']);
 
@@ -7,7 +16,7 @@ const JUMP_KEYS = new Set(['Space', 'ArrowUp']);
  * Taps, keys and the back gesture. One finger is enough; extra fingers count as
  * new taps, so alternating thumbs works. Returns the function that undoes it.
  */
-export const bindInput = (shell: PlanetShell, session: PlanetSession) => {
+export const bindInput = (shell: PlanetShell, game: Playable) => {
   const { dialog, stage } = shell;
   let finger: number | null = null;
 
@@ -16,42 +25,42 @@ export const bindInput = (shell: PlanetShell, session: PlanetSession) => {
     // Keeps focus, selection and the emulated click out of the way.
     event.preventDefault();
     finger = event.pointerId;
-    session.press();
+    game.press();
   };
   const up = (event: PointerEvent) => {
     if (event.pointerId !== finger) return;
     finger = null;
-    session.release();
+    game.release();
   };
   const keyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       // While the scene is loading or has given up there is no run to resume:
       // Escape is left to the dialog, which closes.
       const { phase } = dialog.dataset;
-      if (!session.canPause || phase === 'loading' || phase === 'unavailable') return;
+      if (!game.canPause || phase === 'loading' || phase === 'unavailable') return;
       // Prevents the dialog's own cancel: Escape pauses, and goes on again.
       event.preventDefault();
       if (event.repeat) return;
-      if (session.paused) session.resume();
-      else session.pause();
+      if (game.paused) game.resume();
+      else game.pause();
       return;
     }
-    if (!JUMP_KEYS.has(event.code) || session.paused) return;
+    if (!JUMP_KEYS.has(event.code) || game.paused) return;
     const onButton = event.target instanceof HTMLButtonElement;
     if (onButton && event.code === 'Space') return;
     event.preventDefault();
-    if (!event.repeat) session.press();
+    if (!event.repeat) game.press();
   };
   const keyUp = (event: KeyboardEvent) => {
-    if (JUMP_KEYS.has(event.code)) session.release();
+    if (JUMP_KEYS.has(event.code)) game.release();
   };
   /** Android's back gesture arrives here without a key: first pause, then leave. */
   const cancel = (event: Event) => {
-    if (!session.canPause || session.paused) return;
+    if (!game.canPause || game.paused) return;
     event.preventDefault();
-    session.pause();
+    game.pause();
   };
-  const blur = () => session.release();
+  const blur = () => game.release();
 
   stage.addEventListener('pointerdown', down);
   window.addEventListener('pointerup', up);

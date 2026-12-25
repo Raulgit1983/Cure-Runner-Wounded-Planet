@@ -19,14 +19,16 @@ export interface QualitySettings {
   /** Fraction of the drawing buffer given to the bloom pass (it halves again). */
   bloomScale: number;
   particles: number;
+  /** Passed to the world: 0 = everything, 1 = no ink on small plants, 2 = no extras. */
+  detail: 0 | 1 | 2;
 }
 
 export const QUALITY_LADDER: readonly QualitySettings[] = [
-  { maxPixelRatio: 2, samples: 4, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1 },
-  { maxPixelRatio: 1.5, samples: 4, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1 },
-  { maxPixelRatio: 1.5, samples: 2, tiltShift: false, castShadow: true, bloomScale: 1, particles: 0.8 },
-  { maxPixelRatio: 1.25, samples: 2, tiltShift: false, castShadow: false, bloomScale: 0.75, particles: 0.6 },
-  { maxPixelRatio: 1.25, samples: 0, tiltShift: false, castShadow: false, bloomScale: 0.5, particles: 0.45 }
+  { maxPixelRatio: 2, samples: 4, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1, detail: 0 },
+  { maxPixelRatio: 1.5, samples: 4, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1, detail: 0 },
+  { maxPixelRatio: 1.5, samples: 2, tiltShift: false, castShadow: true, bloomScale: 1, particles: 0.8, detail: 1 },
+  { maxPixelRatio: 1.25, samples: 2, tiltShift: false, castShadow: false, bloomScale: 0.75, particles: 0.6, detail: 2 },
+  { maxPixelRatio: 1.25, samples: 0, tiltShift: false, castShadow: false, bloomScale: 0.5, particles: 0.45, detail: 2 }
 ];
 
 const TIER_LEVEL: Record<QualityTier, number> = { high: 0, medium: 2, low: 4 };

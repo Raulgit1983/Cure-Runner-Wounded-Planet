@@ -1,13 +1,10 @@
-import { Group, Mesh, PlaneGeometry, Vector3, type PerspectiveCamera } from 'three';
+import { Group, Mesh, PlaneGeometry, Vector3 } from 'three';
 import sharkUrl from '@/assets/creatures/tiburoncin-ok.png';
+import type { CreateShark } from '../contracts';
 import { PLANET_RADIUS } from '../content/worldConfig';
 import { mix, smoothstep } from '../core/random';
-import type { Disposer } from '../render/disposer';
 import { createGroundShadow } from './groundShadow';
 import { createSpriteMaterial, loadDrawing } from './spriteMaterial';
-
-/** Tiburoncín's drawing, as the 2D game shows it. */
-export const sharkDrawingUrl = sharkUrl;
 
 /** Measured from the alpha channel: the drawing fills x 50-1060, y 47-885. */
 const SOURCE = { width: 1088, height: 900 };
@@ -17,26 +14,8 @@ const GUARD = { x: 1.4, y: 1.75, z: -0.9 };
 /** From one side to the other in about 0.12 s. */
 const TURN_RATE = 17;
 
-export interface SharkBillboard {
-  readonly node: Group;
-  /** Centre and radii of the flight, in world units. Tuned per framing. */
-  readonly orbit: { x: number; y: number; z: number; radiusX: number; radiusY: number; radiusZ: number };
-  /** 0 = free flight, 1 = at the hero's shoulder, guarding him. */
-  closeness: number;
-  /** Extra laps per second, for celebrations. */
-  cheer: number;
-  /** Finale only: one round trip about the hero, 0..1. */
-  loop: number;
-  /** Finale only: grows together with the hero, from his feet. */
-  scale: number;
-  readonly position: Vector3;
-  update(time: number, seconds: number, heroHeight: number, camera: PerspectiveCamera): void;
-}
-
-export const createSharkBillboard = async (
-  anisotropy: number,
-  disposer: Disposer
-): Promise<SharkBillboard> => {
+/** Placeholder: his drawing, turning like paper on a stick. */
+export const createShark: CreateShark = async ({ anisotropy, disposer }) => {
   const texture = await loadDrawing(sharkUrl, anisotropy, disposer);
   const height = (BODY_WIDTH * SOURCE.height) / SOURCE.width;
   const sprite = new Mesh(
@@ -79,7 +58,6 @@ export const createSharkBillboard = async (
 
   return {
     node,
-    orbit,
     position,
     get closeness() {
       return closeness;

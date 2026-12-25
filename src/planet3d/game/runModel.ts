@@ -1,30 +1,43 @@
 import { runnerConfig } from '@/game/content/runnerConfig';
-import { BEAT_ANGLE, BEAT_ARC, HERO_HEIGHT } from '../content/worldConfig';
+import type { CourseHazard, CourseNote, Direction, WrittenScore } from '../contracts';
+import { HERO_HEIGHT } from '../content/worldConfig';
 import { clamp01 } from '../core/random';
-import { createCourse, hazardShape, type Course, type CourseHazard, type CourseNote } from './course';
-import { MOVEMENT_BPM } from './coursePatterns';
+import {
+  createCourse,
+  HIGH_SHAPE,
+  lowShapeOf,
+  NOTE_REACH_UP,
+  RUNNING_REACH,
+  type Course,
+  type CoursePhrase
+} from './course';
 import { createJumper, type Jumper } from './jumpPhysics';
+import { LATE_LIMIT } from './notation';
 
 /**
- * The rules of "Vuelta al planeta", with no picture and no sound: fixed steps
- * in, state and events out. Same seed and same taps give the same run.
+ * The rules of a run, with no picture and no sound: fixed steps in, state and
+ * events out. The written song is the course, so the same taps give the same
+ * run, and it ends at the last bar line whatever was collected.
  *
  * There is no way to lose. A hit costs a little time and at most two lights,
- * and never more than half of what was collected since the previous hit, so
- * the planet always ends up awake.
+ * and never more than half of what was collected since the previous hit; the
+ * finale lights whatever is still dark.
  */
-export type Direction = readonly [number, number, number];
-
 export type RunPhase = 'waiting' | 'running' | 'landing' | 'finale';
 
 export type RunEvent =
   | { type: 'jump'; count: number }
   | { type: 'land'; power: number }
-  | { type: 'collect'; note: CourseNote; light: number; collected: number; inARow: number }
+  /** `lights`: woken by this note, usually one or none. `touch`: beat of the touch. */
+  | { type: 'collect'; note: CourseNote; lights: number[]; touch: number; collected: number; inARow: number }
   | { type: 'hit'; hazard: CourseHazard; dimmed: number[] }
   | { type: 'shield-ready' }
   | { type: 'shielded'; hazard: CourseHazard }
   | { type: 'cleared'; hazard: CourseHazard }
+  /** This entry of the form starts in half a beat. */
+  | { type: 'phrase'; phrase: CoursePhrase }
+  /** It is over, and none of its notes can be caught any more. */
+  | { type: 'passed'; phrase: CoursePhrase }
   | { type: 'movement'; movement: number }
   | { type: 'complete' }
   | { type: 'finale' };
@@ -39,7 +52,7 @@ export interface RunModel {
   readonly jumper: Jumper;
   readonly course: Course;
   readonly lit: ReadonlySet<number>;
-  /** Light of the planet, 0..1. In the last movement a note is half a light. */
+  /** Light of the world, 0..1. */
   readonly light: number;
   readonly collected: number;
   readonly inARow: number;
@@ -49,7 +62,9 @@ export interface RunModel {
   readonly invulnerable: number;
   readonly hitLock: number;
   readonly landingLock: number;
-  /** Starts the course: the first note is about two seconds away. */
+  /** Beat where the hero comes to rest: the found object stands there. */
+  readonly goal: number;
+  /** Starts the course after one whole empty bar, on a bar line. */
   begin(): void;
   press(): void;
   release(): void;
@@ -57,18 +72,17 @@ export interface RunModel {
 }
 
 export interface RunOptions {
-  /** Direction of every panel and hub, in the planet's own frame. */
+  score: WrittenScore;
+  /** Direction of every light, in the ground's own frame. */
   lights: readonly Direction[];
-  seed: number;
   /** Beats already on the clock (the intro runs too). */
   startBeats?: number;
 }
 
 export const HORIZON_BEATS = 12;
-const LEAD_IN_BEATS = 1;
 export const HERO_HALF_WIDTH = 0.24;
-const NOTE_REACH = 0.62;
-const NOTE_REACH_UP = 0.38;
+/** A note may be taken this far ahead; its sound still waits for its beat. */
+export const NOTE_REACH = 0.62;
 const HIT_LOCK = 0.55;
 const LANDING_LOCK = 0.11;
 const SLOW_SECONDS = 0.75;
@@ -77,6 +91,8 @@ const MAX_LOSS = 2;
 const SHIELD_WINDOW = 10;
 const GENTLE_AFTER_HITS = 3;
 const GENTLE_WINDOW = 18;
+/** A softened phrase is still behind the curve of the ground. */
+const GENTLE_AHEAD = 6;
 /**
  * Lights are chosen ahead of the feet and a little to the viewer's side: by the
  * time the light has flown there, the panel is in the middle of the picture.
@@ -84,36 +100,30 @@ const GENTLE_WINDOW = 18;
 const WAKE_AHEAD = 0.5;
 const WAKE_NEARER = 0.2;
 const BRAKE_SECONDS = 1.3;
-/** Share of the light at which the second and the third movement begin. */
-export const MOVEMENT_FROM: readonly number[] = [0.27, 0.58];
-/**
- * Notes it takes to wake one light in each movement. The last one is the
- * fastest and the best looking, so it is the one that lasts.
- */
-export const NOTES_PER_LIGHT: readonly number[] = [1, 1, 2];
+const PHRASE_NOTICE = 0.5;
 
 export const createRunModel = (options: RunOptions): RunModel => {
-  const { lights, seed } = options;
+  const { lights, score } = options;
   const jumper = createJumper();
   const lit = new Set<number>();
   /** Order the lights came on in, so a hit dims the most recent ones. */
   const wakeLog: number[] = [];
   let beats = options.startBeats ?? 0;
-  let course = createCourse(seed, Number.POSITIVE_INFINITY);
+  let course = createCourse(score, Number.POSITIVE_INFINITY);
   let phase: RunPhase = 'waiting';
   let movement = 0;
-  let bpm = MOVEMENT_BPM[0];
+  let announced = 0;
+  let passed = 0;
   let time = 0;
   let collected = 0;
   let inARow = 0;
   let bestInARow = 0;
   let sinceHit = 0;
-  /** Notes gathered towards the next light. */
+  /** Light gathered towards the next panel. */
   let charge = 0;
   let hits = 0;
   let hitTimes: number[] = [];
   let recentHits: number[] = [];
-  let needsBreath = false;
   let shield = false;
   let invulnerable = 0;
   let hitLock = 0;
@@ -126,11 +136,11 @@ export const createRunModel = (options: RunOptions): RunModel => {
   const tempo = () => {
     const stumble = slow > 0 ? SLOWEST + (1 - SLOWEST) * (1 - slow / SLOW_SECONDS) ** 2 : 1;
     const braking = phase === 'landing' || phase === 'finale' ? 1 - brake : 1;
-    return bpm * stumble * braking;
+    return score.bpm * stumble * braking;
   };
 
   const nearestUnlit = () => {
-    const angle = beats * BEAT_ANGLE + WAKE_AHEAD;
+    const angle = beats * course.beatAngle + WAKE_AHEAD;
     const x = Math.sin(angle);
     const y = Math.cos(angle);
     let best = -1;
@@ -152,21 +162,16 @@ export const createRunModel = (options: RunOptions): RunModel => {
     inARow += 1;
     sinceHit += 1;
     bestInARow = Math.max(bestInARow, inARow);
-    charge += 1;
-    let light = -1;
-    if (charge >= NOTES_PER_LIGHT[movement]) {
-      charge = 0;
-      light = nearestUnlit();
+    charge += lights.length / course.noteCount;
+    const woken: number[] = [];
+    while (charge >= 1 - 1e-9 && lit.size < lights.length) {
+      charge -= 1;
+      const light = nearestUnlit();
       lit.add(light);
       wakeLog.push(light);
+      woken.push(light);
     }
-    events.push({ type: 'collect', note, light, collected, inARow });
-    if (lit.size === lights.length) {
-      phase = 'landing';
-      course.clearAhead();
-      jumper.settle();
-      events.push({ type: 'complete' });
-    }
+    events.push({ type: 'collect', note, lights: woken, touch: beats, collected, inARow });
   };
 
   const touch = (hazard: CourseHazard) => {
@@ -182,13 +187,16 @@ export const createRunModel = (options: RunOptions): RunModel => {
     inARow = 0;
     hitLock = HIT_LOCK;
     slow = SLOW_SECONDS;
-    const loss = Math.min(MAX_LOSS, Math.floor(sinceHit / 2));
+    const loss = Math.min(MAX_LOSS, Math.floor(sinceHit / 2), wakeLog.length);
     sinceHit = 0;
     const dimmed = wakeLog.splice(wakeLog.length - loss, loss);
     for (const light of dimmed) lit.delete(light);
     events.push({ type: 'hit', hazard, dimmed });
     recentHits = [...recentHits.filter((at) => time - at < GENTLE_WINDOW), time];
-    needsBreath = recentHits.length >= GENTLE_AFTER_HITS;
+    if (recentHits.length >= GENTLE_AFTER_HITS) {
+      recentHits = recentHits.slice(-1);
+      course.soften(beats + GENTLE_AHEAD);
+    }
     hitTimes = [...hitTimes.filter((at) => time - at < SHIELD_WINDOW), time];
     if (hitTimes.length >= 2) {
       shield = true;
@@ -197,55 +205,80 @@ export const createRunModel = (options: RunOptions): RunModel => {
     }
   };
 
+  /** Lets him land on a ledge from above; it lies down for whoever runs by. */
+  const support = () => {
+    let floor = 0;
+    for (const ledge of course.ledges) {
+      if (ledge.from > beats) break;
+      if (ledge.to < beats || ledge.state === 'folded') continue;
+      if (jumper.height >= ledge.height - 1e-3) {
+        floor = ledge.height;
+        if (jumper.grounded) ledge.state = 'mounted';
+      } else if (jumper.grounded || jumper.velocityY > 0) {
+        ledge.state = 'folded';
+      }
+    }
+    jumper.floor = floor;
+  };
+
   const meet = () => {
     const feet = jumper.height;
     for (const note of course.notes) {
       if (note.state !== 'waiting') continue;
-      const ahead = (note.beat - beats) * BEAT_ARC;
-      if (ahead > NOTE_REACH) break;
-      if (ahead < -NOTE_REACH) {
+      const ahead = note.beat - beats;
+      if (ahead * course.beatArc > NOTE_REACH) break;
+      if (-ahead > LATE_LIMIT) {
         note.state = 'missed';
         inARow = 0;
-        continue;
+      } else if (note.height > feet - NOTE_REACH_UP && note.height < feet + RUNNING_REACH) {
+        collect(note);
       }
-      const reached =
-        note.height > feet - NOTE_REACH_UP && note.height < feet + HERO_HEIGHT + NOTE_REACH_UP;
-      if (reached) collect(note);
-      if (phase !== 'running') return;
     }
     for (const hazard of course.hazards) {
       if (hazard.state !== 'waiting') continue;
-      const ahead = (hazard.beat - beats) * BEAT_ARC;
-      const shape = hazardShape[hazard.kind];
+      const low = hazard.form === 'low';
+      const shape = low ? lowShapeOf(hazard) : HIGH_SHAPE;
+      const ahead = (hazard.beat - beats) * course.beatArc;
       const reach = HERO_HALF_WIDTH + shape.halfWidth;
-      if (ahead > reach) break;
       if (ahead < -reach) {
         hazard.state = 'cleared';
         events.push({ type: 'cleared', hazard });
-      } else if (feet < shape.height && invulnerable <= 0) {
-        touch(hazard);
+      } else if (ahead <= reach && invulnerable <= 0) {
+        const met = low
+          ? feet < lowShapeOf(hazard).height
+          : feet + HERO_HEIGHT > HIGH_SHAPE.underside && feet < HIGH_SHAPE.top;
+        if (met) touch(hazard);
       }
     }
   };
 
   const direct = () => {
-    const gentle = needsBreath && time - recentHits[0] < GENTLE_WINDOW;
-    const share = lit.size / lights.length;
-    const wanted = share < MOVEMENT_FROM[0] ? 0 : share < MOVEMENT_FROM[1] ? 1 : 2;
-    // A movement never goes back, even if a light dims at the border.
-    course.extend(beats + HORIZON_BEATS, Math.max(movement, wanted), gentle);
-    if (gentle) {
-      recentHits = recentHits.slice(-1);
-      needsBreath = false;
-    }
+    course.extend(beats + HORIZON_BEATS);
     course.trim(beats - 3);
-    const here = course.phraseAt(beats);
-    if (!here) return;
-    bpm = here.bpm;
-    if (here.movement > movement) {
-      movement = here.movement;
-      events.push({ type: 'movement', movement });
+    const { phrases } = course;
+    while (announced < phrases.length && beats >= phrases[announced].start - PHRASE_NOTICE) {
+      const phrase = phrases[announced];
+      announced += 1;
+      events.push({ type: 'phrase', phrase });
+      if (phrase.movement > movement) {
+        movement = phrase.movement;
+        events.push({ type: 'movement', movement });
+      }
     }
+    // The last phrase is over when the run is: its last note is a long one.
+    while (
+      passed < phrases.length &&
+      beats >= Math.min(course.end, phrases[passed].start + phrases[passed].beats + LATE_LIMIT + 0.02)
+    ) {
+      events.push({ type: 'passed', phrase: phrases[passed] });
+      passed += 1;
+    }
+    if (beats < course.end) return;
+    phase = 'landing';
+    course.clearAhead();
+    jumper.settle();
+    jumper.floor = 0;
+    events.push({ type: 'complete' });
   };
 
   return {
@@ -267,7 +300,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
     },
     lit,
     get light() {
-      return clamp01((lit.size + charge / NOTES_PER_LIGHT[movement]) / lights.length);
+      return clamp01((lit.size + charge) / lights.length);
     },
     get collected() {
       return collected;
@@ -293,12 +326,13 @@ export const createRunModel = (options: RunOptions): RunModel => {
     get landingLock() {
       return landingLock;
     },
+    get goal() {
+      return course.end + ((score.bpm / 60) * BRAKE_SECONDS) / 2;
+    },
     begin() {
       if (phase !== 'waiting') return;
       phase = 'running';
-      // On a bar line, so the song and the course agree.
-      const start = Math.ceil((beats + LEAD_IN_BEATS) / 4) * 4;
-      course = createCourse(seed, start);
+      course = createCourse(score, (Math.ceil(beats / score.meter) + 1) * score.meter);
       direct();
     },
     press() {
@@ -316,6 +350,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
       slow = Math.max(0, slow - seconds);
       beats += (seconds * tempo()) / 60;
 
+      if (phase === 'running') support();
       const { jumped, landed } = jumper.step(seconds);
       if (jumped) {
         landingLock = 0;
@@ -327,8 +362,8 @@ export const createRunModel = (options: RunOptions): RunModel => {
       }
 
       if (phase === 'running') {
-        direct();
         meet();
+        direct();
       } else if (phase === 'landing' || phase === 'finale') {
         brake = Math.min(1, brake + seconds / BRAKE_SECONDS);
         if (phase === 'landing' && jumper.grounded && brake >= 0.55) {

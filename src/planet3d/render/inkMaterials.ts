@@ -1,6 +1,6 @@
 import { BackSide, Color, FrontSide, ShaderMaterial, type IUniform } from 'three';
 import { planetPalette } from '../content/worldConfig';
-import { WAVE_SLOTS, type WorldUniforms } from './worldUniforms';
+import { LIGHT_SLOTS, WAVE_SLOTS, type WorldUniforms } from './worldUniforms';
 
 /** Lighting shared by every drawn surface: soft bands, pencil in the shadows. */
 export const lightingGlsl = /* glsl */ `
@@ -81,6 +81,8 @@ export interface ToonOptions {
   sway?: { value: number };
   /** Texture repeats per world unit. */
   markScale?: number;
+  /** Colour of the world's light. */
+  core?: string;
   /** How the light value of the vertex is turned into emission. */
   glow?: 'metal' | 'root' | 'crystal';
 }
@@ -91,7 +93,6 @@ export interface ToonOptions {
  */
 export const createToonMaterial = (
   uniforms: WorldUniforms,
-  lightCount: number,
   options: ToonOptions = {}
 ) => {
   const glow = options.glow ?? 'metal';
@@ -102,12 +103,12 @@ export const createToonMaterial = (
     uniforms: shared(uniforms, {
       uSway: options.sway ?? { value: 0 },
       uMarkScale: { value: options.markScale ?? 0.4 },
-      uCore: { value: new Color(planetPalette.core) }
+      uCore: { value: new Color(options.core ?? planetPalette.core) }
     }),
     vertexShader: /* glsl */ `
       uniform float uTime;
       ${swayGlsl}
-      uniform float uLight[${lightCount}];
+      uniform float uLight[${LIGHT_SLOTS}];
       attribute vec2 aMark;
       attribute vec2 aLight;
       attribute float aAlong;

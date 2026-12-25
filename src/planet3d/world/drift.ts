@@ -96,10 +96,10 @@ const createShardGeometry = (seed: number) => {
   return builder.build();
 };
 
-const createShards = (uniforms: WorldUniforms, lightCount: number, disposer: Disposer) => {
+const createShards = (uniforms: WorldUniforms, disposer: Disposer) => {
   const random = createRandom(554);
   const node = new Group();
-  const body = disposer.add(createToonMaterial(uniforms, lightCount, { glow: 'crystal', markScale: 0.3 }));
+  const body = disposer.add(createToonMaterial(uniforms, { glow: 'crystal', markScale: 0.3 }));
   const ink = disposer.add(createInkHullMaterial(uniforms, { thickness: 0.02 }));
   const shards = BANDS.flatMap((band) =>
     Array.from({ length: band.count }, (_, i) => ({
@@ -171,11 +171,10 @@ const FIREFLIES = 90;
 /** Shards and fireflies: everything that floats around the planet. */
 export const createDrift = (
   uniforms: WorldUniforms,
-  lightCount: number,
   disposer: Disposer
 ): Drift => {
   const node = new Group();
-  const shards = createShards(uniforms, lightCount, disposer);
+  const shards = createShards(uniforms, disposer);
 
   const random = createRandom(4242);
   const seeds = new Float32Array(FIREFLIES * 4);

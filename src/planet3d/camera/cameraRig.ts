@@ -1,27 +1,38 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { PLANET_RADIUS } from '../content/worldConfig';
 import { clamp01, mix, smoothstep } from '../core/random';
+import type { CameraShot, Framing } from '../contracts';
 import { MOON_DIRECTION } from '../world/sky';
 
 /**
  * Two framings blended by aspect ratio: tall phones and wide screens. Portrait
  * is the primary one. Values were tuned against screenshots.
  */
-interface Framing {
+interface Placed {
   position: Vector3;
   target: Vector3;
   fov: number;
 }
+const placed = ({ position, target, fov }: Framing): Placed => ({
+  position: new Vector3(...position),
+  target: new Vector3(...target),
+  fov
+});
 
-const PORTRAIT: Framing = {
+const PORTRAIT: Placed = {
   position: new Vector3(-7.3, PLANET_RADIUS + 3.75, 6.75),
   target: new Vector3(3.05, PLANET_RADIUS - 0.2, -0.9),
   fov: 55
 };
-const LANDSCAPE: Framing = {
+const LANDSCAPE: Placed = {
   position: new Vector3(-6.2, PLANET_RADIUS + 3, 8.4),
   target: new Vector3(4.6, PLANET_RADIUS + 0.9, -0.6),
   fov: 36
+};
+/** The entry screen: close to the hero, with room under him for the words. */
+const ENTRY: { portrait: Placed; landscape: Placed } = {
+  portrait: placed({ position: [-2.5, PLANET_RADIUS + 2.1, 8.4], target: [0.1, PLANET_RADIUS - 0.35, 0], fov: 44 }),
+  landscape: placed({ position: [-2.0, PLANET_RADIUS + 1.6, 6.2], target: [1.7, PLANET_RADIUS + 0.85, 0], fov: 30 })
 };
 const PORTRAIT_ASPECT = 0.56;
 const LANDSCAPE_ASPECT = 1.7;
@@ -39,6 +50,10 @@ export interface CameraRig {
   introTime: number;
   /** 0..1: pulls back for the finale. Same path as the intro, seen again. */
   pullBack: number;
+  /** 0..1: close to the hero, on the entry screen. */
+  entry: number;
+  /** Other framings for the running camera, or null for the usual ones. */
+  setShot(shot: CameraShot | null): void;
   /** 0..1: widens the lens a little as the run gets faster. */
   speed: number;
   /** 0..1: a small dip after a landing or a stumble. */
@@ -55,11 +70,15 @@ export interface CameraRig {
 
 export const createCameraRig = (): CameraRig => {
   const camera = new PerspectiveCamera(55, 1, 0.3, 420);
-  const chase: Framing = {
+  const chase: Placed = {
     position: new Vector3(),
     target: new Vector3(),
     fov: 55
   };
+  const near: Placed = { position: new Vector3(), target: new Vector3(), fov: 42 };
+  let portrait = PORTRAIT;
+  let landscape = LANDSCAPE;
+  let entry = 0;
   const wide = { position: new Vector3(), target: new Vector3() };
   const position = new Vector3();
   const target = new Vector3();
@@ -99,6 +118,17 @@ export const createCameraRig = (): CameraRig => {
     set pullBack(value) {
       pullBack = value;
     },
+    get entry() {
+      return entry;
+    },
+    set entry(value) {
+      entry = value;
+    },
+    setShot(shot) {
+      portrait = shot ? placed(shot.portrait) : PORTRAIT;
+      landscape = shot ? placed(shot.landscape) : LANDSCAPE;
+      this.resize(room.width, room.height);
+    },
     get speed() {
       return speed;
     },
@@ -131,9 +161,12 @@ export const createCameraRig = (): CameraRig => {
       room.title = sideways ? 0.07 : 0;
       room.y = sideways ? 0 : mix(0.165, 0.03, clamp01((height - 600) / 260));
       const t = smoothstep(PORTRAIT_ASPECT, LANDSCAPE_ASPECT, aspect);
-      chase.position.lerpVectors(PORTRAIT.position, LANDSCAPE.position, t);
-      chase.target.lerpVectors(PORTRAIT.target, LANDSCAPE.target, t);
-      chase.fov = mix(PORTRAIT.fov, LANDSCAPE.fov, t);
+      chase.position.lerpVectors(portrait.position, landscape.position, t);
+      chase.target.lerpVectors(portrait.target, landscape.target, t);
+      chase.fov = mix(portrait.fov, landscape.fov, t);
+      near.position.lerpVectors(ENTRY.portrait.position, ENTRY.landscape.position, t);
+      near.target.lerpVectors(ENTRY.portrait.target, ENTRY.landscape.target, t);
+      near.fov = mix(ENTRY.portrait.fov, ENTRY.landscape.fov, t);
 
       // Whole planet, sized by the narrow side of the screen, moon behind it.
       const halfV = (chase.fov * Math.PI) / 360;
@@ -159,6 +192,9 @@ export const createCameraRig = (): CameraRig => {
 
       position.copy(chase.position);
       target.copy(chase.target);
+      const close = smoothstep(0, 1, entry);
+      position.lerp(near.position, close);
+      target.lerp(near.target, close);
       position.y += follow * 0.22;
       target.y += follow * 0.34;
       // Breathing: a few centimetres, on the beat.
@@ -180,7 +216,7 @@ export const createCameraRig = (): CameraRig => {
       camera.position.copy(position);
       camera.up.set(0, 1, 0);
       camera.lookAt(target);
-      camera.fov = chase.fov * (1 + calm * (speed * 0.06 + pulse * 0.0025) * (1 - away));
+      camera.fov = mix(chase.fov, near.fov, close * (1 - away)) * (1 + calm * (speed * 0.06 + pulse * 0.0025) * (1 - away));
       const slide = smoothstep(0.2, 1, pullBack);
       if (slide > 0 || (opening > 0 && room.title > 0)) {
         const { width, height } = room;

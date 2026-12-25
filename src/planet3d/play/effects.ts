@@ -18,7 +18,7 @@ import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
 import { between, clamp01, createRandom } from '../core/random';
 import type { Disposer } from '../render/disposer';
 import type { WorldUniforms } from '../render/worldUniforms';
-import type { Planet } from '../world/planet';
+import type { World } from '../contracts';
 
 /** Everything that lasts less than a second. Three draw calls and a bubble. */
 export interface Effects {
@@ -55,7 +55,7 @@ const dustShade = new Color('#c3cdb9');
 /** Splinters of the thorns he ran into. */
 const splinter = new Color('#8a3a5e');
 
-export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer: Disposer): Effects => {
+export const createEffects = (world: World, uniforms: WorldUniforms, disposer: Disposer): Effects => {
   const node = new Group();
   const random = createRandom(808);
   const pointScale = { value: 1 };
@@ -217,7 +217,7 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
   cometPoints.frustumCulled = false;
   cometPoints.renderOrder = 8;
   cometPoints.onBeforeRender = measure as typeof cometPoints.onBeforeRender;
-  planet.node.add(cometPoints);
+  world.ground.add(cometPoints);
 
   const shieldLevel = { value: 0 };
   const bubble = new Mesh(
@@ -346,7 +346,7 @@ export const createEffects = (planet: Planet, uniforms: WorldUniforms, disposer:
         const oldest = comets.shift();
         if (oldest && oldest.age < oldest.seconds) oldest.arrive();
       }
-      const start = planet.node.worldToLocal(from.clone());
+      const start = world.ground.worldToLocal(from.clone());
       const to = new Vector3(direction[0], direction[1], direction[2]);
       const fromRadius = start.length();
       start.normalize();

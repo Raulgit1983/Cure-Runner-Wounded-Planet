@@ -1,13 +1,9 @@
 import { BackSide, Color, Group, Mesh, ShaderMaterial, Vector3 } from 'three';
-import { BEAT_ANGLE, planetPalette } from '../content/worldConfig';
+import type { CourseHazard, CourseView, HazardField, Kit, World } from '../contracts';
+import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
 import { between, createRandom, mix, type Random } from '../core/random';
-import type { CourseHazard } from '../game/course';
-import type { HazardKind } from '../game/coursePatterns';
-import type { Disposer } from '../render/disposer';
 import { GeometryBuilder } from '../render/GeometryBuilder';
 import { lightingGlsl } from '../render/inkMaterials';
-import type { WorldUniforms } from '../render/worldUniforms';
-import type { Planet } from '../world/planet';
 
 /**
  * What must be jumped: dark thorns that push up through a crack, and a root
@@ -17,11 +13,14 @@ import type { Planet } from '../world/planet';
  *
  * The drawings are taller and wider than what counts as a touch.
  */
-const POOL = 6;
+const POOL = 4;
+const KINDS = ['thorns', 'snag', 'crown'] as const;
 const DRAWN_HEIGHT = 1.16;
-const DARK = new Color('#2c1a36');
-const BODY = new Color('#5b2f55');
-const TIP = new Color('#ff6a4a');
+const LEDGE_BLOCKS = 7;
+interface Tones {
+  dark: Color;
+  body: Color;
+}
 
 interface Spike {
   base: Vector3;
@@ -32,7 +31,7 @@ interface Spike {
 }
 
 /** A curved, slightly crooked thorn. `aAlong` runs 0..1 to the tip. */
-const addThorn = (builder: GeometryBuilder, spike: Spike, random: Random) => {
+const addThorn = (builder: GeometryBuilder, spike: Spike, random: Random, { dark, body }: Tones) => {
   const rings = 8;
   const sides = 8;
   const axis = spike.lean.clone().normalize();
@@ -47,7 +46,7 @@ const addThorn = (builder: GeometryBuilder, spike: Spike, random: Random) => {
       .addScaledVector(axis, t * spike.length)
       .addScaledVector(spike.bend, t * t);
     const radius = spike.radius * (1 - t) ** 0.78 * (ring === rings - 1 ? 0 : 1) + 0.004;
-    const colour = DARK.clone().lerp(BODY, Math.min(1, t * 1.7));
+    const colour = dark.clone().lerp(body, Math.min(1, t * 1.7));
     for (let i = 0; i <= sides; i += 1) {
       const theta = (i / sides) * Math.PI * 2 + twist;
       const wobble = 1 + 0.13 * Math.sin(theta * 3 + t * 5);
@@ -73,7 +72,7 @@ const addThorn = (builder: GeometryBuilder, spike: Spike, random: Random) => {
 };
 
 /** The knotted root: half a loop along the path, thick in the middle. */
-const addLoop = (builder: GeometryBuilder, reach: number, rise: number, radius: number, depth: number, twist: number) => {
+const addLoop = (builder: GeometryBuilder, reach: number, rise: number, radius: number, depth: number, twist: number, { dark, body }: Tones) => {
   const rings = 18;
   const sides = 9;
   const first = builder.count;
@@ -99,7 +98,7 @@ const addLoop = (builder: GeometryBuilder, reach: number, rise: number, radius: 
       builder.vertex({
         position: centre.clone().addScaledVector(normal, thick * groove),
         normal,
-        colour: DARK.clone().lerp(BODY, 0.35 + 0.4 * Math.sin(Math.PI * t)),
+        colour: dark.clone().lerp(body, 0.35 + 0.4 * Math.sin(Math.PI * t)),
         mark: [(i / sides) * 1.4, t * 3],
         along: 0.15
       });
@@ -108,8 +107,31 @@ const addLoop = (builder: GeometryBuilder, reach: number, rise: number, radius: 
   builder.grid(first, rings, sides + 1, true);
 };
 
-const geometryOf: Record<HazardKind, () => ReturnType<GeometryBuilder['build']>> = {
-  thorns: () => {
+type HazardKind = 'thorns' | 'snag' | 'crown';
+
+const geometryOf: Record<HazardKind, (tones: Tones) => ReturnType<GeometryBuilder['build']>> = {
+  /** Hangs from a stalk, so it belongs somewhere; its lowest tip is at 2.2. */
+  crown: (tones) => {
+    const random = createRandom(63);
+    const builder = new GeometryBuilder();
+    const spike = (lean: number, depth: number, length: number, radius: number) =>
+      addThorn(
+        builder,
+        {
+          base: new Vector3(Math.sin(lean) * 0.2, 3.05 + Math.cos(lean) * 0.2, depth * 0.2),
+          lean: new Vector3(Math.sin(lean), Math.cos(lean), depth),
+          length,
+          radius,
+          bend: new Vector3()
+        },
+        random,
+        tones
+      );
+    spike(0, 0, 3.2, 0.17);
+    for (let i = 0; i < 9; i += 1) spike(1.1 + i * 0.51, (i % 3) * 0.4 - 0.4, 0.62, 0.17);
+    return builder.build();
+  },
+  thorns: (tones) => {
     const random = createRandom(91);
     const builder = new GeometryBuilder();
     // [along the path, across it, length, thickness, lean]
@@ -131,16 +153,17 @@ const geometryOf: Record<HazardKind, () => ReturnType<GeometryBuilder['build']>>
           radius,
           bend: new Vector3(between(random, -0.12, 0.12) - lean * 0.12, 0, between(random, -0.06, 0.06))
         },
-        random
+        random,
+        tones
       );
     }
     return builder.build();
   },
-  snag: () => {
+  snag: (tones) => {
     const random = createRandom(17);
     const builder = new GeometryBuilder();
-    addLoop(builder, 0.62, 0.5, 0.125, 0.1, 0.4);
-    addLoop(builder, 0.5, 0.36, 0.105, -0.16, 2.6);
+    addLoop(builder, 0.62, 0.5, 0.125, 0.1, 0.4, tones);
+    addLoop(builder, 0.5, 0.36, 0.105, -0.16, 2.6, tones);
     const plan: Array<[number, number, number, number, number]> = [
       [-0.36, 0.34, 0.5, 0.11, -0.5],
       [-0.08, 0.47, 0.7, 0.125, -0.08],
@@ -158,7 +181,8 @@ const geometryOf: Record<HazardKind, () => ReturnType<GeometryBuilder['build']>>
           radius,
           bend: new Vector3(-lean * 0.1, 0, 0)
         },
-        random
+        random,
+        tones
       );
     }
     return builder.build();
@@ -166,7 +190,7 @@ const geometryOf: Record<HazardKind, () => ReturnType<GeometryBuilder['build']>>
 };
 
 /** A ragged hole in the panel with a warm rim, drawn flat on the ground. */
-const holeGeometry = (reach: number) => {
+const holeGeometry = (reach: number, colour: Color) => {
   const random = createRandom(5);
   const builder = new GeometryBuilder();
   const up = new Vector3(0, 1, 0);
@@ -175,7 +199,7 @@ const holeGeometry = (reach: number) => {
     builder.vertex({
       position: new Vector3(x, 0.05 - (x * x + z * z) / 20, z),
       normal: up,
-      colour: DARK,
+      colour,
       mark: [x, z],
       along
     });
@@ -197,15 +221,57 @@ const holeGeometry = (reach: number) => {
   return builder.build();
 };
 
-export interface HazardField {
-  update(hazards: readonly CourseHazard[], seconds: number, retreat: number): void;
+/** A drawn block: a rough box with ink edges, for what is still a placeholder. */
+const blockGeometry = (width: number, height: number, depth: number, colour: Color) => {
+  const random = createRandom(31);
+  const builder = new GeometryBuilder();
+  const corner = (x: number, y: number, z: number) =>
+    new Vector3((x * width) / 2 + between(random, -0.03, 0.03), y * height, (z * depth) / 2 + between(random, -0.03, 0.03));
+  const faces: Array<[Vector3, Vector3, Vector3]> = [
+    [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)],
+    [new Vector3(-1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, 1, 0)],
+    [new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)],
+    [new Vector3(0, -1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1)],
+    [new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 1, 0)],
+    [new Vector3(0, 0, -1), new Vector3(0, 1, 0), new Vector3(1, 0, 0)]
+  ];
+  for (const [normal, a, b] of faces) {
+    const ids = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => {
+      const at = normal.clone().addScaledVector(a, s).addScaledVector(b, t);
+      return builder.vertex({
+        position: corner(at.x, (at.y + 1) / 2, at.z),
+        normal,
+        hull: at.clone().normalize(),
+        colour,
+        mark: [s * width + at.y, t * height + at.z],
+        along: 0.1
+      });
+    });
+    builder.triangle(ids[0], ids[1], ids[2]);
+    builder.triangle(ids[0], ids[2], ids[3]);
+  }
+  return builder.build();
+};
+
+const kindOf = (hazard: CourseHazard): HazardKind =>
+  hazard.form === 'high' ? 'crown' : hazard.variant === 1 ? 'snag' : 'thorns';
+
+export interface HazardSkin {
+  /** Dark foot, body and tip. */
+  dark: string;
+  body: string;
+  tip: string;
+  ledge: string;
 }
 
-export const createHazardField = (
-  planet: Planet,
-  uniforms: WorldUniforms,
-  disposer: Disposer
-): HazardField => {
+/**
+ * Two low shapes, one thing overhead and a ledge, tinted per world. Every
+ * chapter uses this until its own builder replaces it.
+ */
+export const createPlaceholderHazards = ({ uniforms, disposer }: Kit, world: World, skin: HazardSkin): HazardField => {
+  const DARK = new Color(skin.dark);
+  const BODY = new Color(skin.body);
+  const TIP = new Color(skin.tip);
   const ink = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-hazard-ink',
@@ -294,25 +360,71 @@ export const createHazardField = (
     eased: { value: number };
   }
   const kinds = {} as Record<HazardKind, Piece[]>;
-  for (const kind of ['thorns', 'snag'] as const) {
-    const shape = disposer.add(geometryOf[kind]());
-    const hole = disposer.add(holeGeometry(kind === 'thorns' ? 0.86 : 1.02));
+  for (const kind of KINDS) {
+    const shape = disposer.add(geometryOf[kind]({ dark: DARK, body: BODY }));
+    const hole = disposer.add(holeGeometry(kind === 'snag' ? 1.02 : 0.86, DARK));
     kinds[kind] = Array.from({ length: POOL }, () => {
       const eased = { value: 0 };
       const node = new Group();
       const ground = new Mesh(hole, createHole(eased));
       ground.renderOrder = 1;
+      ground.visible = kind !== 'crown';
       node.add(ground, new Mesh(shape, createBody(eased)), new Mesh(shape, ink));
       for (const child of node.children) child.frustumCulled = false;
       node.visible = false;
-      planet.node.add(node);
+      world.ground.add(node);
       return { node, id: 0, eased };
     });
   }
 
+  // Ledges: blocks in a row that lie down for whoever stays on the ground.
+  const slab = disposer.add(blockGeometry(1, 0.18, 1.1, new Color(skin.ledge)));
+  const slabEase = { value: 0 };
+  const slabBody = createBody(slabEase);
+  const ledgePool = Array.from({ length: 3 }, () => {
+    const slabs = Array.from({ length: LEDGE_BLOCKS }, () => {
+      const node = new Group();
+      node.add(new Mesh(slab, slabBody), new Mesh(slab, ink));
+      for (const child of node.children) child.frustumCulled = false;
+      node.visible = false;
+      world.ground.add(node);
+      return node;
+    });
+    return { slabs, id: 0, height: 0, up: 1 };
+  });
+  const placeLedges = ({ ledges, beatAngle }: CourseView, seconds: number, retreat: number) => {
+    for (const piece of ledgePool) {
+      const ledge = ledges.find((entry) => entry.id === piece.id);
+      if (!ledge) {
+        if (piece.id && (retreat === 0 || retreat >= 1)) {
+          piece.id = 0;
+          for (const block of piece.slabs) block.visible = false;
+        }
+        continue;
+      }
+      const wanted = ledge.state === 'folded' ? 0 : 1;
+      piece.up += (wanted - piece.up) * (1 - Math.exp(-seconds * 11));
+      const step = (ledge.to - ledge.from) / LEDGE_BLOCKS;
+      piece.slabs.forEach((block, index) => {
+        world.placeOnTrack(block, (ledge.from + step * (index + 0.5)) * beatAngle, piece.up * ledge.height - 0.18);
+        block.scale.x = step * beatAngle * (PLANET_RADIUS + 1) * 0.94;
+      });
+    }
+    for (const ledge of ledges) {
+      if (ledgePool.some((piece) => piece.id === ledge.id)) continue;
+      const free = ledgePool.find((piece) => piece.id === 0);
+      if (!free) break;
+      free.id = ledge.id;
+      free.up = 1;
+      for (const block of free.slabs) block.visible = true;
+    }
+  };
+
   return {
-    update(hazards, seconds, retreat) {
-      for (const kind of ['thorns', 'snag'] as const) {
+    update(course, seconds, retreat) {
+      const { hazards, beatAngle } = course;
+      placeLedges(course, seconds, retreat);
+      for (const kind of KINDS) {
         const pool = kinds[kind];
         for (const piece of pool) {
           const hazard = hazards.find((entry) => entry.id === piece.id);
@@ -321,7 +433,7 @@ export const createHazardField = (
             piece.eased.value += (wanted - piece.eased.value) * (1 - Math.exp(-seconds * 7));
             // A touched one crumples: the hero has pushed through.
             if (hazard.state === 'touched') {
-              piece.node.scale.y += (0.22 - piece.node.scale.y) * (1 - Math.exp(-seconds * 9));
+              if (kind !== 'crown') piece.node.scale.y += (0.22 - piece.node.scale.y) * (1 - Math.exp(-seconds * 9));
             }
           } else if (piece.id) {
             // The finale sends them home: down through the crack.
@@ -335,17 +447,17 @@ export const createHazardField = (
           }
         }
         for (const hazard of hazards) {
-          if (hazard.kind !== kind || pool.some((piece) => piece.id === hazard.id)) continue;
+          if (kindOf(hazard) !== kind || pool.some((piece) => piece.id === hazard.id)) continue;
           const free = pool.find((piece) => piece.id === 0);
           if (!free) break;
           free.id = hazard.id;
           free.eased.value = 0;
           free.node.visible = true;
           // Drawn taller than what counts as a touch, so it reads early.
-          free.node.scale.set(1.06, DRAWN_HEIGHT, 1.06);
-          planet.placeOnTrack(free.node, hazard.beat * BEAT_ANGLE);
+          free.node.scale.set(1.06, kind === 'crown' ? 1 : DRAWN_HEIGHT, 1.06);
+          world.placeOnTrack(free.node, hazard.beat * beatAngle);
           // No two of them stand the same way round.
-          if (hazard.id % 2) free.node.rotateY(hazard.kind === 'snag' ? Math.PI : 2.3);
+          if (hazard.id % 2) free.node.rotateY(kind === 'snag' ? Math.PI : 2.3);
         }
       }
     }

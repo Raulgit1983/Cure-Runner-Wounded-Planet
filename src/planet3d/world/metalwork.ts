@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three';
-import { planetPalette, PLANET_RADIUS } from '../content/worldConfig';
+import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { between, createRandom, mix, smoothstep } from '../core/random';
 import { GeometryBuilder } from '../render/GeometryBuilder';
 import { latitudeOf, ridgeFactor, type PlanetLayout } from './planetLayout';
@@ -19,11 +19,11 @@ const RING_PROFILE: ReadonlyArray<readonly [number, number]> = [
 const RING_SEGMENTS = 44;
 
 /** Ring hubs and the struts between them, in one draw call. */
-export const createMetalworkGeometry = (layout: PlanetLayout) => {
+export const createMetalworkGeometry = (layout: PlanetLayout, palette: PlanetPalette) => {
   const random = createRandom(311);
   const builder = new GeometryBuilder();
-  const hubColour = new Color(planetPalette.hub);
-  const strutColour = new Color(planetPalette.strut);
+  const hubColour = new Color(palette.hub);
+  const strutColour = new Color(palette.strut);
 
   for (const hub of layout.hubs) {
     const frame = tangentFrame(toVector(hub.direction), random() * 6);

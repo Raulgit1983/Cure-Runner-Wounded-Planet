@@ -17,6 +17,8 @@ export interface Jumper {
   readonly velocityY: number;
   readonly grounded: boolean;
   readonly jumpsUsed: number;
+  /** Height of whatever he can stand on right now: 0, or the top of a ledge. */
+  floor: number;
   press(): void;
   release(): void;
   /** Advances one fixed step. */
@@ -41,6 +43,7 @@ export const createJumper = (): Jumper => {
   let coyote: number = rules.coyoteSeconds;
   let buffer = 0;
   let jumpsUsed = 0;
+  let floor = 0;
 
   const tryJump = () => {
     if (buffer <= 0) return 0;
@@ -72,6 +75,12 @@ export const createJumper = (): Jumper => {
     get jumpsUsed() {
       return jumpsUsed;
     },
+    get floor() {
+      return floor * UNITS_PER_PIXEL;
+    },
+    set floor(value) {
+      floor = value / UNITS_PER_PIXEL;
+    },
     press() {
       held = true;
       buffer = rules.bufferSeconds;
@@ -87,6 +96,8 @@ export const createJumper = (): Jumper => {
       buffer = Math.max(0, buffer - seconds);
       coyote = grounded ? rules.coyoteSeconds : Math.max(0, coyote - seconds);
       const jumped = tryJump();
+      // The ledge under him has ended: he steps off it.
+      if (grounded && height > floor + 1e-6) grounded = false;
       if (grounded) return { jumped, landed: 0 };
 
       let gravity: number = velocity < 0 ? rules.riseGravity : rules.fallGravity;
@@ -99,9 +110,9 @@ export const createJumper = (): Jumper => {
       }
       velocity = Math.min(rules.maxFallSpeed, velocity + gravity * seconds);
       height -= velocity * seconds;
-      if (height > 0) return { jumped, landed: 0 };
+      if (height > floor || velocity < 0) return { jumped, landed: 0 };
       const landed = velocity;
-      height = 0;
+      height = floor;
       velocity = 0;
       grounded = true;
       jumpsUsed = 0;

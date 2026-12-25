@@ -8,7 +8,8 @@ import { createReactiveAudioLayer } from '@/game/services/audio/reactiveAudioLay
 import { localProgressStore } from '@/game/services/persistence/localProgressStore';
 import { runTelemetryStore } from '@/game/services/telemetry/runTelemetryStore';
 import { sessionState } from '@/game/state/sessionState';
-import { openPlanet3D } from '@/planet3d';
+import { doorsFor, PRIMARY_DOOR, type Door } from '@/app/primaryDoor';
+import { openJourney3D } from '@/planet3d';
 import { planetText } from '@/planet3d/content/planetText';
 import { createHud } from '@/ui/createHud';
 
@@ -35,6 +36,7 @@ const welcomeSupport = isFirstRun
 const welcomeCta = isFirstRun
   ? globalWelcomeContent.ctaFirstRun
   : globalWelcomeContent.ctaReturn;
+const doors = doorsFor(PRIMARY_DOOR);
 
 app.innerHTML = `
   <div class="app-shell">
@@ -90,7 +92,7 @@ app.innerHTML = `
           shouldSurfaceWelcomeHelp || canOpenFullscreen
             ? `<div class="entry-shell__quick-actions" aria-label="Acciones rápidas">
                 <button class="entry-shell__quick-action" id="entry-gallery" type="button">Los dibujos</button>
-                <button class="entry-shell__quick-action" id="entry-planet3d" type="button">${planetText.open}</button>
+                <button class="entry-shell__quick-action" id="entry-other-door" type="button">${doors.quick === '2d' ? planetText.play2D : planetText.open}</button>
                 ${
                   shouldSurfaceWelcomeHelp
                     ? `<button class="entry-shell__quick-action" id="entry-help-toggle" type="button">${quickHelpContent.buttonLabel}</button>`
@@ -327,6 +329,22 @@ const startGame = (trigger: string) => {
   });
 };
 
+/** Both games start from here, whichever button asked. */
+const openDoor = (door: Door, trigger: string) => {
+  // Once the 2D game is loading, it owns the screen.
+  if (bootInFlight) return;
+  if (door === '2d') {
+    startGame(trigger);
+    return;
+  }
+  // Synchronous on purpose: sound is only allowed inside the tap itself.
+  audioCueBus.unlockFromGesture();
+  void openJourney3D({
+    // As the quick action it says what happened; as the main door it goes on.
+    playIn2D: door === doors.main ? () => startGame('3d-fallback') : undefined
+  }).catch(() => undefined);
+};
+
 const startFromEntry = (event: PointerEvent | KeyboardEvent) => {
   if (entryShell?.getAttribute('data-help') === 'open') {
     return;
@@ -360,7 +378,7 @@ const startFromEntry = (event: PointerEvent | KeyboardEvent) => {
 
   event.preventDefault();
 
-  startGame(event.type);
+  openDoor(doors.main, event.type);
 };
 
 entryButton?.addEventListener('pointerdown', startFromEntry);
@@ -389,7 +407,8 @@ entryHelp?.addEventListener('pointerdown', (event) => {
 entryHelpStart?.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   event.stopPropagation();
-  startGame('welcome-help');
+  setEntryHelpOpen(false);
+  openDoor(doors.main, 'welcome-help');
 });
 
 entryFullscreenToggle?.addEventListener('pointerdown', async (event) => {
@@ -452,23 +471,16 @@ document.getElementById('entry-gallery')?.addEventListener('click', async () => 
   openOriginalGallery();
 });
 
-const openPlanetFromWelcome = async () => {
-  // Once the journey is loading, the game owns the screen.
-  if (bootInFlight) return;
-  // Synchronous on purpose: sound is only allowed inside the tap itself.
-  audioCueBus.unlockFromGesture();
-  await openPlanet3D();
-};
-document.getElementById('entry-planet3d')?.addEventListener('click', () => {
-  void openPlanetFromWelcome().catch(() => undefined);
-});
+document.getElementById('entry-other-door')?.addEventListener('click', () => openDoor(doors.quick, 'quick-action'));
 
 window.addEventListener('mateo:focus-mode', event => {
   const active = (event as CustomEvent<{ active: boolean }>).detail.active;
   document.getElementById('game-root')?.setAttribute('data-text-focus', String(active));
 });
 
-// DEV only: `?scene=planet3d` opens the 3D scene without the welcome screen.
+// DEV only: `?scene=planet3d` opens the journey without the welcome screen.
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'planet3d') {
-  void openPlanet3D();
+  void import('@/planet3d/debugHandle').then(({ chapterFromAddress }) =>
+    openJourney3D({ chapter: chapterFromAddress(window.location.search) })
+  );
 }
