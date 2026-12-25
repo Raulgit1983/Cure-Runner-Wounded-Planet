@@ -329,7 +329,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     const near = !begun ? 0 : over === 'won' ? 0.3 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
     const place = !begun || settingOff > 0
       ? (rig.entry > 0.4 && rig.opening < 0.2 ? 'entry' : 'free')
-      : over === 'won' ? 'rest'
+      // He comes down beside them once the camera has made room.
+      : over === 'won' ? (quietTime > 4.2 ? 'rest' : 'free')
       // Out of the way before the jaws come back and the note comes out.
       : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
     const drift = 1 - Math.exp(-seconds * 3.5);
