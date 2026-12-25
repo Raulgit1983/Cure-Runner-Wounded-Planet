@@ -120,6 +120,8 @@ export const createEntryCard = (
         })
       );
       node.hidden = false;
+      const here = worlds.querySelector<HTMLElement>('[aria-current]');
+      if (here) worlds.scrollLeft = here.offsetLeft + here.offsetWidth / 2 - worlds.offsetLeft - worlds.clientWidth / 2;
       begin.focus({ preventScroll: true });
     },
     choose,

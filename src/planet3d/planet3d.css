@@ -342,6 +342,8 @@ body.planet3d-open .app-shell * {
 .planet3d__entry-card {
   position: relative;
   display: grid;
+  /* May be narrower than what slides inside it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   width: 100%;
   max-width: 380px;
@@ -451,13 +453,22 @@ body.planet3d-open .app-shell * {
 }
 
 .planet3d__worlds {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* One row that slides, and shows that it goes on: the card stays low. */
+  display: flex;
   gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.planet3d__worlds::-webkit-scrollbar {
+  display: none;
 }
 
 .planet3d__world {
+  flex: 0 0 auto;
   min-height: 44px;
+  padding-inline: 12px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
@@ -485,9 +496,12 @@ body.planet3d-open .app-shell * {
     line-height: 1.3;
   }
 
+  /* No ground left to write on: his name goes beside that of the world. */
   .planet3d__entry-name {
-    bottom: calc(100% + 8px);
-    font-size: 28px;
+    inset: 13px 16px auto auto;
+    font-size: 19px;
+    color: #e6ff81;
+    text-shadow: none;
   }
 
   .planet3d__cast-option {
@@ -498,16 +512,6 @@ body.planet3d-open .app-shell * {
   .planet3d__portrait {
     width: 50px;
     height: 50px;
-  }
-
-  .planet3d__worlds {
-    display: flex;
-    overflow-x: auto;
-  }
-
-  .planet3d__world {
-    flex: 0 0 auto;
-    padding-inline: 12px;
   }
 }
 
@@ -523,6 +527,11 @@ body.planet3d-open .app-shell * {
 .planet3d__idea:focus-visible {
   outline: 3px solid #fff5ea;
   outline-offset: 2px;
+}
+
+/* Inside its row, that would be cut. */
+.planet3d__world:focus-visible {
+  outline-offset: -4px;
 }
 
 .planet3d__travel {
@@ -655,7 +664,7 @@ body.planet3d-open .app-shell * {
 
 /* It leaves at once: the card that comes next says the same name. */
 .planet3d:not([data-phase="intro"]) .planet3d__title {
-  transition-duration: 160ms;
+  transition: none;
 }
 
 .planet3d[data-phase="intro"] .planet3d__title {
