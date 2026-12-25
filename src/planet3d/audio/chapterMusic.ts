@@ -1,232 +1,230 @@
-import type {
-  ChapterMusic,
-  EndingNote,
-  SongMemory,
-  Sounding,
-  WrittenPhrase,
-  WrittenScore
-} from '../contracts';
-import { midiOf } from '../game/notation';
-import { bassOf, chordAt, heartLevel, midiToHz, phraseUnder, triad } from './arrangement';
+import type { ChapterMusic, SongMemory, Sounding, WrittenPhrase, WrittenScore } from '../contracts';
+import { midiOf, phraseBeats } from '../game/notation';
+import { endingOf } from '../scores/fourSongs';
+import type { HeadMemory } from '../scores/songMemory';
+import {
+  accentAt,
+  ALL_LAYERS,
+  bassOf,
+  chordAt,
+  figureAt,
+  heartLevel,
+  isRest,
+  layersAt,
+  placeInEnding,
+  placeInSong,
+  triad,
+  untilRest
+} from './arrangement';
+import { createVoices, type Mix } from './voices';
 
 /**
- * Plays one world's song with oscillators on the app's one AudioContext. The
- * picture leads: the simulation says which beat it is, and everything, tune and
- * accompaniment, is placed on the audio clock by the same line. If a phone
- * hitches, the song waits for the hero instead of drifting away from him.
+ * Plays one world's song on the app's one AudioContext. The picture leads: the
+ * simulation says which beat it is, and everything, tune and accompaniment, is
+ * placed on the audio clock by the same line, `at(beat)`. If a phone hitches,
+ * the song waits for the hero instead of drifting away from him.
  *
- * First version by the integrator; the music builder owns it from here.
+ * Which notes sound is decided by the player (`note`), by what he has put into
+ * the song (`phrase`, `finale`) and by the chords written under it.
  */
 const LOOKAHEAD = 0.16;
-const MASTER_LEVEL = 0.44;
+const MASTER_LEVEL = 0.42;
+/** The accompaniment is written in corcheas. */
 const STEPS_PER_BEAT = 2;
+/** In a rest only the heart goes on, so that the silence can be counted. */
+const HEART_IN_RESTS = true;
+/** How loud the memory sings: under the player, in Chomper's rounds, filling a gap at the end, beside him there, alone. */
+const UNDER = 1;
+const ROUNDS = 1.7;
+const FILLING = 2;
+const SHADOW = 1.1;
+const ALONE = 3;
+/** Some phones say a sound this much after it is asked for; heads are touched earlier than that. */
+const MOST_LATENCY = 0.08;
+
+/** The compressor looks this far ahead, in every browser. The grid counts it in. */
+export const ENGINE_DELAY = 0.006;
+
+type Remembering = SongMemory & Partial<HeadMemory>;
 
 export const createChapterMusic = (
   score: WrittenScore,
   context: BaseAudioContext,
-  destination: AudioNode
+  destination: AudioNode,
+  mix: Mix = {}
 ): ChapterMusic => {
-  const nodes: AudioNode[] = [];
-  const keep = <T extends AudioNode>(node: T) => {
-    nodes.push(node);
-    return node;
-  };
-  const gain = (value: number) => {
-    const node = keep(context.createGain());
-    node.gain.value = value;
-    return node;
-  };
-
-  const master = gain(0);
-  const compressor = keep(context.createDynamicsCompressor());
-  compressor.threshold.value = -16;
+  const master = context.createGain();
+  master.gain.value = 0;
+  const compressor = context.createDynamicsCompressor();
+  compressor.threshold.value = -14;
   compressor.knee.value = 14;
   compressor.ratio.value = 4;
   compressor.attack.value = 0.006;
   compressor.release.value = 0.2;
   master.connect(compressor).connect(destination);
-
-  // A long echo for the bells, and only for them: it would invent notes.
-  const echoIn = gain(0.26);
-  const echo = keep(context.createDelay(1.2));
-  echo.delayTime.value = 0.4;
-  const echoTone = keep(context.createBiquadFilter());
-  echoTone.type = 'lowpass';
-  echoTone.frequency.value = 2100;
-  const echoBack = gain(0.34);
-  echoIn.connect(echo).connect(echoTone).connect(master);
-  echoTone.connect(echoBack).connect(echo);
-
-  // The pad: three soft voices that glide between chords and open with light.
-  const padFilter = keep(context.createBiquadFilter());
-  padFilter.type = 'lowpass';
-  padFilter.frequency.value = 260;
-  padFilter.Q.value = 0.6;
-  const padLevel = gain(0);
-  padFilter.connect(padLevel).connect(master);
-  const padVoices = triad(score, 0).map((midi, index) => {
-    const pair = [-5, 6].map((cents) => {
-      const oscillator = keep(context.createOscillator());
-      oscillator.type = index === 0 ? 'triangle' : 'sawtooth';
-      oscillator.frequency.value = midiToHz(midi);
-      oscillator.detune.value = cents;
-      const level = gain(index === 0 ? 0.5 : 0.17);
-      oscillator.connect(level).connect(padFilter);
-      oscillator.start();
-      return oscillator;
-    });
-    return pair;
-  });
-
-  interface Tone {
-    at: number;
-    from: number;
-    to?: number;
-    glide?: number;
-    seconds: number;
-    level: number;
-    type?: OscillatorType;
-    attack?: number;
-    highpass?: number;
-    lowpass?: number;
-    echo?: boolean;
-  }
-  const tone = (options: Tone) => {
-    const at = Math.max(context.currentTime + 0.002, options.at);
-    const end = at + options.seconds;
-    const attack = options.attack ?? 0.006;
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    oscillator.type = options.type ?? 'sine';
-    oscillator.frequency.setValueAtTime(options.from, at);
-    if (options.to !== undefined) {
-      oscillator.frequency.exponentialRampToValueAtTime(options.to, at + (options.glide ?? options.seconds));
-    }
-    envelope.gain.setValueAtTime(0.0001, at);
-    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, options.level), at + attack);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, end);
-    let head: AudioNode = oscillator;
-    const extra: AudioNode[] = [];
-    if (options.highpass || options.lowpass) {
-      const filter = context.createBiquadFilter();
-      filter.type = options.highpass ? 'highpass' : 'lowpass';
-      filter.frequency.value = options.highpass ?? options.lowpass ?? 1000;
-      head = head.connect(filter);
-      extra.push(filter);
-    }
-    head.connect(envelope).connect(master);
-    if (options.echo) envelope.connect(echoIn);
-    oscillator.start(at);
-    oscillator.stop(end + 0.02);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      envelope.disconnect();
-      for (const node of extra) node.disconnect();
-    };
-  };
-
-  const bell = (at: number, midi: number, level: number, seconds: number) => {
-    const pitch = midiToHz(midi);
-    tone({ at, from: pitch, seconds, level: level * 0.09, echo: true });
-    tone({ at, from: pitch * 2.76, seconds: seconds * 0.35, level: level * 0.018 });
-  };
-
-  /** A note that lasts exactly what is written: it settles, holds and ends. */
-  const held = (at: number, from: number, seconds: number, level: number, type: OscillatorType, rest: number) => {
-    const start = Math.max(context.currentTime + 0.002, at);
-    const end = Math.max(start + 0.05, at + seconds);
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(from, start);
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.linearRampToValueAtTime(level, start + 0.006);
-    envelope.gain.setTargetAtTime(level * rest, start + 0.006, 0.07);
-    envelope.gain.setTargetAtTime(0, Math.max(start + 0.02, end - 0.04), 0.012);
-    oscillator.connect(envelope).connect(master);
-    oscillator.start(start);
-    oscillator.stop(end + 0.04);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      envelope.disconnect();
-    };
-  };
-  const lead = (at: number, midi: number, seconds: number) => {
-    const pitch = midiToHz(midi);
-    held(at, pitch, seconds, 0.32, 'triangle', 0.55);
-    held(at, pitch * 2, seconds, 0.1, 'sine', 0.35);
-    held(at, pitch * 3, seconds, 0.03, 'sine', 0.2);
-    tone({ at, from: pitch * 5.4, seconds: 0.05, level: 0.03, attack: 0.001 });
-  };
-  const remember = (at: number, midi: number, seconds: number, share = 1) => {
-    held(at, midiToHz(midi), seconds, 0.075 * share, 'sine', 0.5);
-    held(at, midiToHz(midi + 12), seconds, 0.03 * share, 'sine', 0.3);
-  };
-  const heart = (at: number, level: number) => {
-    tone({ at, from: 137, to: 47, glide: 0.09, seconds: 0.26, level: level * 0.42, attack: 0.004 });
-    // Phone speakers have no low end; this is the part they can say.
-    tone({ at, from: 327, to: 170, glide: 0.05, seconds: 0.09, level: level * 0.09, type: 'triangle', attack: 0.003 });
-  };
-  const bass = (at: number, midi: number, seconds: number) => {
-    const pitch = midiToHz(midi);
-    tone({ at, from: pitch, seconds, level: 0.2, type: 'triangle', attack: 0.014 });
-    tone({ at, from: pitch * 2, seconds: seconds * 0.7, level: 0.07, type: 'square', lowpass: 420 });
-  };
+  const voices = createVoices(context, master, mix);
 
   interface Waiting extends Sounding {
-    voice: 'lead' | 'memory' | 'low-memory';
+    voice: 'lead' | 'memory';
+    share: number;
   }
+  /** Notes that are known but too far ahead to hand over to the audio clock. */
+  const waiting: Waiting[] = [];
+  const parts = endingOf(score);
+  const length = phraseBeats(score);
+  const goesRound = score.chapter === 'chomper';
+
   let sounding = false;
   let nextStep = 0;
   let offset = 0;
+  let latency = 0;
   let steady = false;
   /** One line places every sound: `at(beat)`. Set by `frame`. */
   let here = 0;
   let beatsNow = 0;
   let beatSeconds = 60 / score.bpm;
   let songStart = Number.POSITIVE_INFINITY;
+  /** A song that has been announced and waits for the clock to come to it. */
+  let nextSong = Number.POSITIVE_INFINITY;
   let endingStart = Number.POSITIVE_INFINITY;
-  let memory: SongMemory | null = null;
+  let memory: Remembering | null = null;
   let answer: WrittenPhrase | null = null;
-  let degree = -1;
-  const waiting: Waiting[] = [];
+  /** What pad and bass are holding: a chord that began in a rest waits for its end. */
+  let padChord = -1;
+  let bassChord = -1;
+  let padOpen = false;
+  /** The last note he sang: a pause in the middle of it does not take it away. */
+  let singing: Waiting | null = null;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
 
-  const sound = ({ voice, beat, beats, midi }: Waiting) => {
-    const start = at(beat);
-    const seconds = beats * beatSeconds;
-    if (voice === 'lead') lead(start, midi, seconds);
-    else remember(start, midi - (voice === 'low-memory' ? 12 : 0), seconds);
+  const sound = (note: Waiting) => {
+    const { voice, share, beat, beats, midi } = note;
+    // Songs and endings start on a bar line; in the four songs the bar changes.
+    const place = beat >= endingStart ? placeInEnding(parts, beat - endingStart) : null;
+    const accent = place ? accentAt(place.at % place.score.meter, beats) : accentAt(beat % score.meter, beats);
+    if (voice === 'lead') {
+      singing = note;
+      voices.lead(at(beat), beats * beatSeconds, midi, accent);
+    } else voices.memory(at(beat), beats * beatSeconds, midi, share * accent);
   };
+  /** Back to the heart alone, until the next `begin`. */
+  const forget = () => {
+    songStart = Number.POSITIVE_INFINITY;
+    endingStart = Number.POSITIVE_INFINITY;
+    waiting.length = 0;
+    answer = null;
+    singing = null;
+    padChord = bassChord = -1;
+  };
+  /** After a pause: what is left of the note that was cut, if it is worth hearing. */
+  const takeUp = (beats: number) => {
+    if (!singing || beats < singing.beat - 0.5) return;
+    const beat = Math.max(singing.beat, beats);
+    const left = singing.beat + singing.beats - beat;
+    if (left >= 0.25) sound({ ...singing, beat, beats: left });
+  };
+  const closePad = (start: number, ringing: boolean) => {
+    if (!padOpen) return;
+    padOpen = false;
+    voices.pad.close(start, ringing);
+  };
+
+  /** Phrases kept whole; in the encounter, heads that have come back. */
+  const gathered = () => {
+    if (!memory) return 0;
+    if (!goesRound) return memory.keptCount;
+    const { M } = score.phrases;
+    return M.notes.filter((_, index) => memory?.hasHead?.(M, index)).length;
+  };
+
+  /** Everything that is not a tune, one corchea at a time. */
   const accompany = (step: number) => {
     const beat = step / STEPS_PER_BEAT;
     const start = at(beat);
     const whole = step % STEPS_PER_BEAT === 0;
     const ending = beat >= endingStart;
-    const origin = ending ? endingStart : Number.isFinite(songStart) ? songStart : 0;
-    const inBar = (((beat - origin) % score.meter) + score.meter) % score.meter;
-    if (whole) heart(start, heartLevel(inBar, score.meter));
-    if (beat < songStart) return;
-    const home = { ...score, form: score.theme };
-    const under = ending ? phraseUnder(home, beat - endingStart, null) : phraseUnder(score, beat - songStart, answer);
-    if (!under) return;
-    const chord = chordAt(score, under.phrase, under.at);
-    const resting = !under.answering && under.phrase.rests.some((rest) => under.at >= rest && under.at < rest + 1);
-    // The heart goes on alone in a rest, so the silence can be counted.
-    if (resting) return;
-    const full = ending || under.index >= 5 || (memory?.keptCount ?? 0) >= 2;
-    if (chord.begins && chord.degree !== degree) {
-      degree = chord.degree;
-      triad(score, degree).forEach((midi, index) => {
-        for (const oscillator of padVoices[index]) {
-          oscillator.frequency.setTargetAtTime(midiToHz(midi), Math.max(context.currentTime, start), 0.09);
-        }
-      });
+    const place = ending
+      ? placeInEnding(parts, beat - endingStart)
+      : beat >= songStart
+        ? placeInSong(score, beat - songStart, answer)
+        : null;
+
+    if (!place) {
+      // Before the song, between it and its ending, and after: the heart alone.
+      const origin = ending ? endingStart : Number.isFinite(songStart) ? songStart : 0;
+      const inBar = (((beat - origin) % score.meter) + score.meter) % score.meter;
+      if (whole) voices.heart(start, heartLevel(inBar, score.meter));
+      // The last chord of a song dies away; only a written silence cuts.
+      closePad(start, true);
+      return;
     }
-    if (chord.begins && full) bass(start, bassOf(score, chord.degree), Math.min(1.9, chord.beats * 0.9) * beatSeconds);
-    if (ending || under.answering) {
-      const notes = triad(score, chord.degree);
-      tone({ at: start, from: midiToHz(notes[[0, 2, 1, 2][((step % 4) + 4) % 4]] + 12), seconds: 0.22, level: 0.045, type: 'triangle' });
+
+    const { score: written, phrase, at: inside, entry } = place;
+    const inBar = inside % written.meter;
+    const silent = isRest(phrase, inside);
+    if (whole && (HEART_IN_RESTS || !silent)) voices.heart(start, heartLevel(inBar, written.meter));
+    if (silent) {
+      closePad(start, false);
+      return;
+    }
+
+    const layers = ending ? ALL_LAYERS : layersAt(gathered(), entry);
+    const chord = chordAt(written, phrase, inside);
+    const chordStart = beat - (inside - chord.from);
+    if (layers.pad) {
+      if (padChord !== chordStart) voices.pad.chord(start, triad(written, chord.degree));
+      padChord = chordStart;
+      if (!padOpen) voices.pad.open(start);
+      padOpen = true;
+    }
+    const lasts = Math.min(chord.to - inside, untilRest(written, phrase, inside));
+    if (layers.bass && bassChord !== chordStart) {
+      bassChord = chordStart;
+      const half = layers.walk && lasts === 4 ? 2 : lasts;
+      voices.bass(start, half * 0.94 * beatSeconds, bassOf(written, chord.degree));
+    } else if (layers.walk && inBar === 2 && chord.to - chord.from === 4 && lasts >= 1) {
+      const fifth = midiOf(written, chord.degree + 4) - midiOf(written, chord.degree);
+      voices.bass(start, lasts * 0.94 * beatSeconds, bassOf(written, chord.degree) + fifth);
+    }
+    if (layers.tap && whole && (written.meter === 4 ? inBar % 2 === 1 : inBar > 0)) voices.tap(start);
+    if (ending || place.answering) voices.figure(start, figureAt(written, chord.degree, inBar * STEPS_PER_BEAT));
+
+    if (inside === 0 && !ending) {
+      if (goesRound) repeatWhatCameBack(beat);
+      const opens = entry === 0 || score.form[entry - 1] === 'R';
+      if (!goesRound && opens && entry >= score.form.length / 2) {
+        voices.bell(start, midiOf(score, 0) + 12, 0.8, 1.2, false);
+      }
+    }
+    if (ending && entry === parts.length - 1 && inside === written.meter) {
+      // Home: the last bar opens like a small harp.
+      [0, 2, 4, 7].forEach((rung, index) =>
+        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 1.1, 2.4, index === 3)
+      );
+    }
+  };
+
+  const sing = (phrase: WrittenPhrase, start: number, midiShift: number, share: number, only?: (index: number) => boolean) => {
+    phrase.notes.forEach((note, index) => {
+      if (only && !only(index)) return;
+      waiting.push({
+        beat: start + note.at, beats: note.beats, midi: midiOf(score, note.step) + midiShift, voice: 'memory', share
+      });
+    });
+  };
+  /** The encounter has no phrases to tell apart: each round sings what there is. */
+  const repeatWhatCameBack = (beat: number) => {
+    if (Number.isFinite(endingStart)) return;
+    const { M } = score.phrases;
+    sing(M, beat, 0, ROUNDS, (index) => memory?.hasHead?.(M, index) === true);
+  };
+
+  /** Hands over what is due soon. Values end on time even if a hitch ate their start. */
+  const flush = (now: number) => {
+    for (let i = waiting.length - 1; i >= 0; i -= 1) {
+      if (at(waiting[i].beat) > now + LOOKAHEAD) continue;
+      const [due] = waiting.splice(i, 1);
+      if (due.beat + due.beats > beatsNow + 0.1) sound(due);
     }
   };
 
@@ -236,83 +234,105 @@ export const createChapterMusic = (
       const drift = now - time - offset;
       if (!steady || Math.abs(drift) > 0.09) offset = now - time;
       else offset += drift * 0.04;
-      // A new run starts its beats over.
-      if (!sounding || beats < beatsNow - 0.5) nextStep = Math.ceil(beats * STEPS_PER_BEAT);
-      if (!sounding) {
+      const { outputLatency = 0 } = context as Partial<AudioContext>;
+      const wanted = Math.min(MOST_LATENCY, Math.max(0, outputLatency));
+      latency = steady ? latency + (wanted - latency) * 0.02 : wanted;
+      // A new run starts its beats over. If the clock goes back into a song, that
+      // song is the one before: it is not heard while the world turns back.
+      const startsOver = steady && beats < beatsNow - 0.5;
+      if (startsOver && beats > songStart) forget();
+      // The clock may be set to the new run one picture after `begin`.
+      if (Number.isFinite(nextSong) && beats < nextSong + 1) {
+        songStart = nextSong;
+        nextSong = Number.POSITIVE_INFINITY;
+      }
+      if (!sounding || startsOver) nextStep = Math.ceil(beats * STEPS_PER_BEAT);
+      const back = !sounding;
+      if (back) {
         sounding = true;
+        // A pause ended the pad and the bass: let their chord come back at once.
+        padChord = bassChord = -1;
         master.gain.cancelScheduledValues(now);
         master.gain.setTargetAtTime(MASTER_LEVEL, now, steady ? 0.05 : 0.5);
       }
       steady = true;
       beatSeconds = 60 / Math.max(30, tempo);
       beatsNow = beats;
-      here = time + offset;
-      echo.delayTime.setTargetAtTime(Math.min(1.1, beatSeconds * 0.75), now, 0.4);
-      padFilter.frequency.setTargetAtTime(240 + 1900 * light ** 1.3, now, 0.5);
-      const singing = beats >= songStart - 0.1;
-      padLevel.gain.setTargetAtTime(singing ? 0.1 + 0.06 * light : 0.05, now, 0.6);
+      here = time + offset - latency - ENGINE_DELAY;
+      if (back) takeUp(beats);
+      voices.echoEvery(now, beatSeconds * 0.75);
+      voices.pad.light(now, light);
 
       // Steps already gone by (a hitch) are skipped, never bunched up.
       nextStep = Math.max(nextStep, Math.floor((beats - 0.06 / beatSeconds) * STEPS_PER_BEAT));
       while (at(nextStep / STEPS_PER_BEAT) <= now + LOOKAHEAD) accompany(nextStep++);
-      for (let i = waiting.length - 1; i >= 0; i -= 1) {
-        if (at(waiting[i].beat) > now + LOOKAHEAD) continue;
-        const [due] = waiting.splice(i, 1);
-        if (due.beat + due.beats > beats) sound(due);
-      }
+      flush(now);
     },
-    begin(start, songMemory) {
+    begin(start, songMemory: Remembering) {
+      forget();
       memory = songMemory;
-      songStart = start;
-      endingStart = Number.POSITIVE_INFINITY;
-      waiting.length = 0;
-      answer = null;
-      degree = -1;
+      nextSong = start;
     },
     note(note) {
-      sound({ ...note, voice: 'lead' });
+      // In the encounter he may answer in the middle of a round: it lets him sing.
+      if (goesRound && !Number.isFinite(endingStart)) waiting.length = 0;
+      sound({ ...note, voice: 'lead', share: 1 });
     },
     phrase(index, start) {
       const id = score.form[index];
-      const kept = id === 'R' ? memory?.takeAnswer() ?? null : null;
-      if (id === 'R') answer = kept;
-      const singing = kept ?? (id !== 'R' && memory?.isKept(score.phrases[id].slot) ? score.phrases[id] : null);
-      singing?.notes.forEach((note) =>
-        waiting.push({ beat: start + note.at, beats: note.beats, midi: midiOf(score, note.step), voice: kept ? 'memory' : 'low-memory' })
-      );
+      if (id === 'R') {
+        answer = memory?.takeAnswer() ?? null;
+        if (answer) sing(answer, start, 0, ALONE);
+      } else if (memory?.isKept(score.phrases[id].slot)) {
+        sing(score.phrases[id], start, -12, UNDER);
+      }
     },
     cue(kind) {
       const now = context.currentTime;
       if (kind === 'stumble') {
-        tone({ at: now, from: 196, to: 82, glide: 0.2, seconds: 0.34, level: 0.3, type: 'triangle', lowpass: 700 });
-        tone({ at: now + 0.07, from: 98, to: 58, glide: 0.2, seconds: 0.3, level: 0.2 });
-      } else if (kind === 'shield-ready') {
-        [0, 4, 7].forEach((step, index) => bell(now + index * 0.085, midiOf(score, step) + 12, 1.5, 0.7));
-      } else if (kind === 'shielded') {
-        tone({ at: now, from: 520, to: 1046, glide: 0.12, seconds: 0.42, level: 0.16, echo: true });
-        tone({ at: now + 0.06, from: 784, to: 1568, glide: 0.12, seconds: 0.4, level: 0.09, echo: true });
-      } else {
-        [0, 4].forEach((step, index) => bell(now + index * 0.16, midiOf(score, step) + 12, 2, 1.8));
+        voices.slide(now, 196, 82, 0.34, 0.28, true);
+        voices.slide(now + 0.07, 98, 58, 0.3, 0.18);
+        return;
       }
+      if (kind === 'shielded') {
+        voices.slide(now, 520, 1046, 0.4, 0.13);
+        voices.slide(now + 0.06, 784, 1568, 0.38, 0.07);
+        return;
+      }
+      // Good news can wait for the grid: home, fifth and octave, in corcheas.
+      const found = kind === 'found';
+      const grid = found ? 2 : 4;
+      const from = Math.ceil((beatsNow + 0.05) * grid) / grid;
+      [0, 4, 7].forEach((step, index) =>
+        voices.bell(at(from + index / grid), midiOf(score, step) + 12, found ? 2 : 1.3, found ? 1.8 : 0.7, found)
+      );
     },
-    finale(start, notes: readonly EndingNote[]) {
+    finale(start, notes) {
       endingStart = start;
       waiting.length = 0;
-      for (const { beat, beats, midi, lead: caught } of notes) {
-        waiting.push({ beat: start + beat, beats, midi, voice: caught ? 'lead' : 'memory' });
+      for (const { beat, beats, midi, lead } of notes) {
+        waiting.push({ beat: start + beat, beats, midi, voice: lead ? 'lead' : 'memory', share: FILLING });
+        // What he gave to the song comes home with him, an octave below.
+        if (lead) waiting.push({ beat: start + beat, beats, midi: midi - 12, voice: 'memory', share: SHADOW });
       }
     },
     quiet() {
-      if (!sounding) return;
+      // Asked twice in a row: it was not a pause, that run is over.
+      if (!sounding) {
+        forget();
+        return;
+      }
       sounding = false;
       const now = context.currentTime;
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(0, now, 0.03);
+      voices.hush(now + 0.18);
     },
     dispose() {
       waiting.length = 0;
-      for (const pair of padVoices) for (const oscillator of pair) oscillator.stop();
-      for (const node of nodes) node.disconnect();
+      voices.dispose();
+      master.disconnect();
+      compressor.disconnect();
     }
   };
 };
