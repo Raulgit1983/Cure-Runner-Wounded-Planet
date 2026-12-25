@@ -54,21 +54,7 @@ const createGroundGeometry = ({ plates, mirrorOf, lightOf }: MountainLayout) => 
     const towards = (corner: Vector3, share: number) => middle.clone().lerp(corner, share);
     const normalAt = (corner: Vector3) => slope.clone().lerp(corner, 0.4).normalize();
 
-    // Rings: [share of the way to the edge, height, colour].
-    const holds = mirrorOf[index] >= 0;
-    const inner = holds ? between(random, 0.66, 0.76) : 0.55;
-    const rim = tone.clone().lerp(edge, 0.62);
-    const rings = [
-      { share: inner, height: top, colour: tone },
-      { share: 0.93, height: top, colour: tone },
-      { share: 0.965, height: top - 0.004, colour: rim },
-      { share: 1, height: top - 0.045, colour: rim }
-    ].map(({ share, height, colour }) =>
-      corners.map((corner) => {
-        const direction = towards(corner, share);
-        return put(at(direction, height), normalAt(direction.clone().normalize()), colour, SLATE);
-      })
-    );
+    const rim = tone.clone().lerp(edge, 0.55);
     const count = corners.length;
     const band = (low: number[], high: number[]) => {
       for (let i = 0; i < count; i += 1) {
@@ -77,35 +63,6 @@ const createGroundGeometry = ({ plates, mirrorOf, lightOf }: MountainLayout) => 
         builder.triangle(low[i], high[j], low[j]);
       }
     };
-    band(rings[0], rings[1]);
-    band(rings[1], rings[2]);
-    band(rings[2], rings[3]);
-    // The side of the slab, down into the crack.
-    const wall = (height: number, along: number) =>
-      corners.map((corner) => put(at(corner, height), corner.clone().sub(middle).normalize().lerp(corner, 0.35).normalize(), dark, CRACK, along));
-    band(wall(top - 0.045, 0), wall(FLOOR, 1));
-
-    if (!holds) {
-      const heart = put(at(middle, top), normalAt(middle), tone, SLATE);
-      for (let i = 0; i < count; i += 1) builder.triangle(heart, rings[0][i], rings[0][(i + 1) % count]);
-    } else {
-      // An ink line, then a stone cut in facets around a point off its middle.
-      const drawn = corners.map((corner) => put(at(towards(corner, inner), top), normalAt(middle), ink, LINE));
-      const drawnIn = corners.map((corner) => put(at(towards(corner, inner - 0.045), top - 0.01), normalAt(middle), ink, LINE));
-      band(drawnIn, drawn);
-      const off = middle.clone().addScaledVector(a, between(random, -0.045, 0.045)).addScaledVector(b, between(random, -0.045, 0.045));
-      const point = at(off, top + 0.03);
-      for (let i = 0; i < count; i += 1) {
-        const p = at(towards(corners[i], inner - 0.045), top - 0.01);
-        const q = at(towards(corners[(i + 1) % count], inner - 0.045), top - 0.01);
-        const face = p.clone().sub(point).cross(q.clone().sub(point)).normalize();
-        face.lerp(slope, 0.35).addScaledVector(a, between(random, -0.05, 0.05)).addScaledVector(b, between(random, -0.05, 0.05)).normalize();
-        const colour = pane[Math.floor(random() * pane.length)];
-        const ids = [point, p, q].map((corner, k) => put(corner, face, colour, MIRROR, k ? 1 : 0));
-        builder.triangle(ids[0], ids[1], ids[2]);
-      }
-    }
-
     // Pencil scratches: thin lines that wander from one side to another.
     const scratch = (from: Vector3, to: Vector3, width: number) => {
       const steps = 3;
@@ -120,19 +77,88 @@ const createGroundGeometry = ({ plates, mirrorOf, lightOf }: MountainLayout) => 
         return [half, -half].map((shift) => put(at(p.clone().addScaledVector(side, shift), top + 0.012), normalAt(p), ink, LINE, i / steps));
       });
       for (let i = 0; i < steps; i += 1) {
-        builder.triangle(pairs[i][0], pairs[i][1], pairs[i + 1][0]);
-        builder.triangle(pairs[i][1], pairs[i + 1][1], pairs[i + 1][0]);
+        builder.triangle(pairs[i][0], pairs[i + 1][0], pairs[i][1]);
+        builder.triangle(pairs[i][1], pairs[i + 1][0], pairs[i + 1][1]);
       }
     };
+    // The top is cut, not smooth: a fan of facets around a point off the middle,
+    // each tilted a little its own way. On the path they are almost flat.
+    const path = top <= PLANET_RADIUS;
+    const heart = middle.clone().addScaledVector(a, between(random, -0.05, 0.05)).addScaledVector(b, between(random, -0.05, 0.05));
+    const EDGE = 0.972;
+    corners.forEach((corner, i) => {
+      const next = corners[(i + 1) % count];
+      const tilt = path ? 0.07 : 0.17;
+      const normal = slope.clone().addScaledVector(a, between(random, -tilt, tilt)).addScaledVector(b, between(random, -tilt, tilt)).normalize();
+      const shade = tone.clone().multiplyScalar(between(random, 0.86, 1.14));
+      const inCorner = heart.clone().lerp(corner, EDGE);
+      const inNext = heart.clone().lerp(next, EDGE);
+      // Half way in, so that a long facet follows the curve of the ball.
+      const [p, q] = [0.5, 0.5].map((share, k) => heart.clone().lerp(k ? next : corner, share));
+      const face = (points: readonly Vector3[]) => {
+        const ids = points.map((point) => put(at(point, top), normal, shade, SLATE));
+        for (let k = 1; k < ids.length - 1; k += 1) builder.triangle(ids[0], ids[k], ids[k + 1]);
+      };
+      face([heart, p, q]);
+      face([p, inCorner, inNext, q]);
+      const lip = [
+        put(at(inCorner, top), normal, rim, SLATE), put(at(corner, top - 0.03), normalAt(corner), rim, SLATE),
+        put(at(next, top - 0.03), normalAt(next), rim, SLATE), put(at(inNext, top), normal, rim, SLATE)
+      ];
+      builder.triangle(lip[0], lip[1], lip[2]);
+      builder.triangle(lip[0], lip[2], lip[3]);
+      // An ink line along some of the cuts, wide where it starts.
+      if (random() < 0.7) scratch(inCorner, heart.clone().lerp(corner, between(random, 0.05, 0.5)), between(random, 0.018, 0.03));
+    });
+    // The side of the slab, down into the crack.
+    const wall = (height: number, along: number) =>
+      corners.map((corner) => put(at(corner, height), corner.clone().sub(middle).normalize().lerp(corner, 0.35).normalize(), dark, CRACK, along));
+    band(wall(top - 0.03, 0), wall(FLOOR, 1));
+
+    const holds = mirrorOf[index] >= 0;
+    if (holds) {
+      // Splinters of mirror lying in the slate: pointed, never a window.
+      const room = Math.min(...corners.map((corner) => corner.distanceTo(middle)));
+      const splinter = (x: number, y: number, long: number, wide: number, turn: number) => {
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        const shape: Array<[number, number]> = [
+          [-1, between(random, -0.3, 0.3)], [between(random, -0.55, -0.2), -between(random, 0.7, 1)], [between(random, 0.3, 0.6), -between(random, 0.55, 0.95)],
+          [1, between(random, -0.35, 0.35)], [between(random, -0.1, 0.4), between(random, 0.7, 1)]
+        ];
+        const spot = (s: number, t: number, height: number) =>
+          at(middle.clone().addScaledVector(a, x + (s * long * cos - t * wide * sin) * room).addScaledVector(b, y + (s * long * sin + t * wide * cos) * room), height);
+        const pad = 0.05 / (room * PLANET_RADIUS);
+        const outer = shape.map(([s, t]) => spot(s * (1 + pad / long), t * (1 + (pad * 1.2) / wide), top + 0.034));
+        const middleOf = put(spot(0, 0, top + 0.034), normalAt(middle), ink, LINE);
+        const ids = outer.map((p) => put(p, normalAt(middle), ink, LINE));
+        ids.forEach((id, i) => builder.triangle(middleOf, id, ids[(i + 1) % ids.length]));
+        // Cut in facets around a point off its middle; each shows another bit of sky.
+        const point = spot(between(random, -0.25, 0.25), between(random, -0.2, 0.2), top + 0.085);
+        const face = shape.map(([s, t]) => spot(s, t, top + 0.045));
+        face.forEach((p, i) => {
+          const q = face[(i + 1) % face.length];
+          const normal = p.clone().sub(point).cross(q.clone().sub(point)).normalize();
+          normal.lerp(slope, 0.35).addScaledVector(a, between(random, -0.06, 0.06)).addScaledVector(b, between(random, -0.06, 0.06)).normalize();
+          const colour = pane[Math.floor(random() * pane.length)];
+          const trio = [point, p, q].map((corner, k) => put(corner, normal, colour, MIRROR, k ? 1 : 0));
+          builder.triangle(trio[0], trio[1], trio[2]);
+        });
+      };
+      const turn = random() * Math.PI;
+      splinter(0, 0, 0.9, between(random, 0.4, 0.52), turn);
+      const aside = turn + Math.PI / 2;
+      const reach = room * 0.72 * (random() < 0.5 ? 1 : -1);
+      splinter(Math.cos(aside) * reach, Math.sin(aside) * reach, between(random, 0.34, 0.5), 0.15, turn + between(random, -0.5, 0.5));
+    }
+
     const onEdge = (share: number) => {
       const place = random() * count;
       const i = Math.floor(place);
       return towards(corners[i].clone().lerp(corners[(i + 1) % count], place - i), share);
     };
-    for (let i = 0; i < (holds ? 2 : 5); i += 1) {
-      const from = onEdge(0.94);
-      if (holds) scratch(from, from.clone().lerp(middle, 0.22).lerp(onEdge(0.86), 0.25), 0.014);
-      else scratch(from, i < 2 ? onEdge(0.94) : from.clone().lerp(middle, between(random, 0.3, 0.8)), between(random, 0.01, 0.02));
+    for (let i = 0; i < 6; i += 1) {
+      const from = onEdge(0.96);
+      scratch(from, i < 3 ? onEdge(0.96) : from.clone().lerp(middle, between(random, 0.3, 0.9)), between(random, 0.008, 0.016));
     }
   });
   return builder.build();
@@ -152,7 +178,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
           uniform float uLight[${LIGHT_SLOTS}];
           attribute vec2 aLight; attribute vec2 aMark; attribute float aAlong;
           varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vMark;
-          varying float vLight; varying float vKind; varying float vAlong;
+          varying float vLight; flat varying float vKind; varying float vAlong;
           void main() {
             vec4 world = modelMatrix * vec4(position, 1.0);
             vWorld = world.xyz; vLocal = position; vMark = aMark; vColour = color; vAlong = aAlong; vKind = aLight.y;
@@ -167,9 +193,10 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
           ${frontGlsl}
           uniform sampler2D uDetail; uniform sampler2D uPatina; uniform vec3 uCore;
           varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vMark;
-          varying float vLight; varying float vKind; varying float vAlong;
+          varying float vLight; flat varying float vKind; varying float vAlong;
           void main() {
             vec3 n = normalize(vNormalW);
+            vec3 seam = mix(uCore, uMoonlight, 0.35);
             vec3 view = normalize(cameraPosition - vWorld);
             vec3 r = reflect(-view, n);
             float wave = lightWaves(normalize(vLocal));
@@ -180,33 +207,33 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
               vec3 marks = texture2D(uDetail, vMark * 0.3).rgb;
               vec3 fine = texture2D(uDetail, vMark.yx * 0.62 + 0.31).rgb;
               float blot = texture2D(uPatina, vMark * 0.075).r;
-              vec3 albedo = vColour * (0.78 + blot * 0.42) * (1.0 - marks.x * 0.30 - fine.y * 0.14);
-              albedo *= 1.0 + 0.30 * light + 0.18 * uProgress;
+              vec3 albedo = vColour * (1.0 + blot * 0.55) * (1.0 - marks.x * 0.30 - fine.y * 0.14);
+              albedo *= 1.18 + 0.55 * light + 0.35 * uProgress;
               colour = pencilLight(albedo, n, view, marks);
               // Polished by the wind: it hints at the moon and at whoever runs on it.
               float moon = acos(clamp(dot(r, uMoonDir), -1.0, 1.0));
               colour += uMoonlight * exp(-moon * moon * 9.0) * (0.05 + 0.03 * uMoonBeat) * (1.0 - marks.x * 0.6);
-              colour = mix(colour, uHeroTint * 0.62, heroIn(vWorld, r) * 0.22);
-              colour += uCore * (wave * 0.30 + run.x * 0.22 + light * 0.018);
+              colour = mix(colour, uHeroTint * 0.55, heroIn(vWorld, reflect(-view, normalize(vWorld))) * 0.16);
+              colour += uCore * (wave * 0.26 + run.x * 0.22 + light * 0.014 + gloryRing(vWorld) * 0.25) + albedo * gloryPassed(vWorld) * 0.55;
             } else if (vKind < 1.5) {
               vec3 marks = texture2D(uDetail, vMark * 0.42).rgb;
-              vec3 seen = mirrored(vWorld, r, 0.20);
+              vec3 seen = mirrored(vWorld, r, 0.27);
               // Asleep: smoked glass, a thin memory of the sky. Awake: a mirror.
               float open = smoothstep(vAlong * 0.55, vAlong * 0.55 + 0.45, light);
-              vec3 smoked = vColour * vec3(0.20, 0.27, 0.30) + seen * 0.20;
-              vec3 clear = seen * (0.55 + vColour * 0.62) + uCore * (0.05 + 0.05 * uMoonBeat);
+              vec3 smoked = vColour * vec3(0.13, 0.19, 0.22) + seen * 0.16;
+              vec3 clear = seen * (0.62 + vColour * 0.70) + vColour * (0.20 + 0.06 * uMoonBeat);
               colour = mix(smoked, clear, open) * (1.04 - marks.x * 0.22);
               float bar = vMark.x + vMark.y * 0.6 + vWorld.x * 0.35;
               bar = abs(fract(bar * 0.42) - 0.5);
               colour += (uSkyGlow * 0.5 + 0.3) * (smoothstep(0.055, 0.035, bar) + smoothstep(0.012, 0.004, abs(bar - 0.10))) * (0.07 + 0.16 * open) * (1.0 - marks.x * 0.5);
               colour += uCore * (wave * 0.45 + run.x * 0.7);
-              colour += uCore * open * exp(-(1.0 - vAlong) * 9.0) * (0.22 + 0.14 * uMoonBeat);
+              colour += uCore * open * exp(-(1.0 - vAlong) * 9.0) * (0.14 + 0.12 * uMoonBeat);
             } else if (vKind < 2.5) {
               // Ink, until light runs through it.
               float open = smoothstep(vAlong * 0.6, vAlong * 0.6 + 0.4, light);
-              colour = mix(vColour, uCore * (0.34 + 0.16 * uMoonBeat), open * 0.62) + uCore * (wave * 0.5 + run.x * 0.5);
+              colour = mix(vColour, seam * (0.40 + 0.20 * uMoonBeat), open * 0.7) + uCore * (wave * 0.5 + run.x * 0.5);
             } else {
-              colour = mix(vColour * (0.55 - 0.35 * vAlong), uCore * (0.30 + 0.22 * uMoonBeat + 0.18 * vAlong), light * 0.85);
+              colour = mix(vColour * (0.55 - 0.35 * vAlong), seam * (0.26 + 0.24 * uMoonBeat + 0.22 * vAlong), light * 0.85);
               colour += uCore * (wave * 0.8 + run.x);
             }
             gl_FragColor = vec4(colour, 1.0);

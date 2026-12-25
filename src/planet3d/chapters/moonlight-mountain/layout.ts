@@ -81,8 +81,8 @@ export const createLayout = (): MountainLayout => {
       return { kind, angle, latitude: at, light, size: size() };
     });
   const clusters = [
-    ...ring(WALL, 'wall', () => between(random, -27.5, -23.5), () => between(random, 0.82, 1.12), false),
-    ...ring(GREAT, 'great', () => between(random, -36, -32), () => between(random, 0.9, 1.2), true),
+    ...ring(WALL, 'wall', () => between(random, -24, -20.5), () => between(random, 0.82, 1.12), false),
+    ...ring(GREAT, 'great', () => between(random, -33, -29), () => between(random, 0.9, 1.2), true),
     ...ring(LIGHT_SLOTS - mirrors - GREAT, 'small', () => between(random, -16, -12.5), () => between(random, 0.8, 1.2), true),
     ...ring(CAPS, 'cap', () => between(random, 56, 70), () => between(random, 0.7, 1.1), false),
     ...ring(CAPS, 'cap', () => between(random, -72, -52), () => between(random, 0.9, 1.4), false)

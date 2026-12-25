@@ -12,13 +12,18 @@ import { gestureAt, moonBeat, restingGesture } from './gesture';
 import { createGround } from './ground';
 import { createLandmark } from './landmark';
 import { createLayout } from './layout';
-import { createMountainUniforms } from './mirror';
+import { createMountainUniforms, type MountainUniforms } from './mirror';
 import { heroTint, moods } from './skin';
 import { createMountainSky } from './sky';
 import { emptySet, setAt } from './stageSet';
 
 /** Mateo's plate, from which the moon is cut. */
 export const mountainDrawings = planetDrawings;
+
+/** What the hazards and the found object also need: where the moon is and how it beats. */
+export interface MountainWorld extends World {
+  readonly shared: MountainUniforms;
+}
 
 const DEGREE = Math.PI / 180;
 /** The mountain stands beyond the ball in every shot. */
@@ -32,7 +37,7 @@ const WAVE_SPEED = 1.5;
  * leaning crystals behind the path, and far away the double peak in front of
  * the moon that shines to the beat.
  */
-export const createMountainWorld = async (kit: Kit): Promise<World> => {
+export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
   const { uniforms, disposer } = kit;
   const layout = createLayout();
   const { lights } = layout;
@@ -81,6 +86,7 @@ export const createMountainWorld = async (kit: Kit): Promise<World> => {
 
   return {
     node,
+    shared: own,
     ground,
     lights,
     heart: layout.heart,
@@ -154,8 +160,8 @@ export const createMountainWorld = async (kit: Kit): Promise<World> => {
     },
     place({ seconds, calm, particles, heroHeight, heroId, beats, meter, cues, rig }) {
       applyMood(awake);
-      uniforms.uFillSky.value.multiplyScalar(1 + rig.opening * 0.3);
-      uniforms.uFillGround.value.multiplyScalar(1 + rig.opening * 0.3);
+      uniforms.uFillSky.value.multiplyScalar(1 + rig.opening * 0.8);
+      uniforms.uFillGround.value.multiplyScalar(1 + rig.opening * 0.8);
 
       const { camera } = rig;
       const beat = moonBeat(beats, meter, calm);

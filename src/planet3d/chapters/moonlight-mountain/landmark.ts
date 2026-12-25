@@ -42,10 +42,10 @@ const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, d
     return Array.from({ length: sides }, (_, i) => {
       const theta = (i / sides) * Math.PI * 2 + 0.2;
       // Broken stone: ledges stick out and gullies cut in, never on a circle.
-      const reach = 1 + (t === 0 ? 0 : between(random, -0.16, 0.16));
+      const reach = 1 + (t === 0 ? 0 : between(random, -0.2, 0.22));
       return new Vector3(
         middle + Math.cos(theta) * half * reach,
-        y + (t === 0 ? 0 : between(random, -0.035, 0.035)),
+        y + (t === 0 ? 0 : between(random, -0.045, 0.045)),
         tip.z + Math.sin(theta) * depth * (1 - t) * reach
       );
     });
@@ -83,8 +83,8 @@ const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, d
 const createPeaks = () => {
   const random = createRandom(63);
   const builder = new GeometryBuilder();
-  addPeak(builder, random, { tip: new Vector3(0, 1, 0), left: -0.66, right: 0.44, depth: 0.42, rings: [0, 0.3, 0.52, 0.7, 0.86, 1], sides: 9 });
-  addPeak(builder, random, { tip: new Vector3(LEFT_TIP.x, LEFT_TIP.y, 0.1), left: -0.72, right: 0.12, depth: 0.36, rings: [0, 0.34, 0.62, 0.84, 1], sides: 8 });
+  addPeak(builder, random, { tip: new Vector3(0, 1, 0), left: -0.66, right: 0.44, depth: 0.42, rings: [0, 0.3, 0.52, 0.7, 0.86, 1], sides: 11 });
+  addPeak(builder, random, { tip: new Vector3(LEFT_TIP.x, LEFT_TIP.y, 0.1), left: -0.72, right: 0.12, depth: 0.36, rings: [0, 0.34, 0.62, 0.84, 1], sides: 9 });
   // The two horns on the right lean out, as he drew them.
   addPeak(builder, random, { tip: new Vector3(0.5, 0.53, 0.14), left: 0.0, right: 0.4, depth: 0.2, rings: [0, 0.45, 0.8, 1], sides: 6 });
   addPeak(builder, random, { tip: new Vector3(0.6, 0.45, 0.06), left: 0.3, right: 0.66, depth: 0.16, rings: [0, 0.5, 1], sides: 6 });
@@ -101,7 +101,7 @@ const createFoot = () => {
   for (let i = 0; i < count; i += 1) {
     const x = ((i + 0.5) / count) * 1.9 - 0.95 + between(random, -0.03, 0.03);
     const lean = (i % 2 ? 1 : -1) * between(random, 0.18, 0.62);
-    const tall = between(random, 0.2, 0.36) * (1 - 0.35 * Math.abs(x)) * (i % 3 ? 1 : 1.25);
+    const tall = between(random, 0.24, 0.4) * (1 - 0.3 * Math.abs(x)) * (i % 3 ? 1 : 1.3);
     addShard(builder, random, {
       foot: new Vector3(x, -0.02, 0.5 + (i % 3) * 0.05), up, face: face.clone().applyAxisAngle(up, between(random, -0.5, 0.5)),
       lean, height: tall, width: tall * between(random, 0.3, 0.52), tip: Math.sign(lean) * between(random, 0.4, 0.95), light: random()
@@ -143,11 +143,11 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
       uniforms: { ...surfaceUniforms(uniforms, own), uClimb, uNotch },
       vertexShader: /* glsl */ `
         attribute vec2 aMark; attribute vec2 aLight; attribute float aAlong; attribute float aSway;
-        varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vAt; varying vec3 vEdge; varying vec2 vFace; varying float vKind;
+        varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vAt; varying vec3 vEdge; flat varying vec2 vFace; flat varying float vKind;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vWorld = world.xyz; vAt = position; vColour = color;
-          vEdge = vec3(aMark, aSway); vFace = vec2(aLight.x, aAlong); vKind = aLight.y;
+          vEdge = vec3(aMark, aSway); vFace = aLight; vKind = aLight.y;
           vNormalW = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
@@ -155,7 +155,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
         ${lightingGlsl}
         uniform sampler2D uDetail; uniform sampler2D uPatina; uniform vec3 uCore; uniform vec3 uMoonlight; uniform float uMoonBeat;
         uniform vec3 uSkyLow; uniform vec3 uSkyMid; uniform vec3 uSkyGlow; uniform float uClimb; uniform float uNotch;
-        varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vAt; varying vec3 vEdge; varying vec2 vFace; varying float vKind;
+        varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vAt; varying vec3 vEdge; flat varying vec2 vFace; flat varying float vKind;
         void main() {
           vec3 n = normalize(vNormalW);
           vec3 view = normalize(cameraPosition - vWorld);
@@ -165,7 +165,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           float reached = smoothstep(vAt.y - 0.02, vAt.y + 0.14, uClimb);
           vec3 colour;
           if (vKind < 0.5) {
-            vec3 albedo = vColour * (0.84 + texture2D(uPatina, paper * 0.4).r * 0.34) * (1.0 - marks.x * 0.26 - fine.x * 0.12);
+            vec3 albedo = vColour * (1.18 + texture2D(uPatina, paper * 0.4).r * 0.34) * (1.0 - marks.x * 0.26 - fine.x * 0.12);
             // His plate is blue on the left tip and violet below.
             albedo = mix(albedo, albedo * mix(vec3(1.30, 1.0, 1.62), vec3(0.72, 1.06, 1.75), smoothstep(-0.05, -0.32, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.85);
             colour = pencilLight(albedo, n, view, marks) * (1.0 + 0.22 * uProgress);
@@ -173,8 +173,8 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             float quarter = floor(vFace.x * 4.0) * 0.25 + 0.16;
             float caught = smoothstep(quarter, quarter + 0.14, uProgress) * step(0.45, fract(vFace.x * 7.0));
             colour += uMoonlight * albedo * caught * (0.55 + 0.30 * uMoonBeat);
-            vec3 width = fwidth(vEdge);
-            vec3 lines = smoothstep(width * 1.5, width * 0.5, vEdge);
+            vec3 width = fwidth(vEdge) + 0.0001;
+            vec3 lines = smoothstep(width * 1.9, width * 0.7, vEdge);
             float line = max(lines.x, max(lines.y, lines.z)) * (0.45 + 0.55 * smoothstep(0.1, 0.5, fine.x + 0.25));
             vec3 ridge = mix(vec3(0.030, 0.052, 0.064), uMoonlight * 0.80, clamp(smoothstep(0.55, 1.0, uProgress) * 0.55 + reached * 0.65, 0.0, 1.0));
             colour = mix(colour, ridge, line * 0.8);
@@ -193,7 +193,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           }
           // It stands far away: the air between lifts its foot into the sky.
           float mist = smoothstep(0.50, -0.02, vAt.y);
-          colour = mix(colour, mix(uSkyLow, uSkyMid, 0.35), mist * mist * 0.72 + 0.06);
+          colour = mix(colour, mix(uSkyLow, uSkyMid, 0.35), mist * mist * (vKind < 0.5 ? 0.72 : 0.30) + 0.05);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })

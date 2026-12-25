@@ -51,13 +51,13 @@ export const mirrorGlsl = /* glsl */ `
     vec3 to = uHero - world;
     float along = dot(to, r);
     float beside = length(to - r * along);
-    return smoothstep(0.92, 0.62, beside) * step(0.0, along) * smoothstep(9.0, 5.0, along);
+    return smoothstep(1.0, 0.35, beside) * step(0.0, along) * smoothstep(9.0, 5.0, along);
   }
   vec3 mirrored(vec3 world, vec3 r, float moonSize) {
     vec3 seen = mix(uSkyLow, uSkyMid, smoothstep(-0.25, 0.3, r.y));
     seen = mix(seen, uSkyTop, smoothstep(0.35, 0.95, r.y));
     float near = acos(clamp(dot(r, uMoonDir), -1.0, 1.0)) / moonSize;
-    seen += uSkyGlow * exp(-near * 0.9) * 0.35;
+    seen += uSkyGlow * exp(-near * 0.8) * 0.45;
     seen = mix(seen, uMoonlight * (0.92 + 0.16 * uMoonBeat), smoothstep(1.04, 0.94, near) * 0.95);
     return mix(seen, uHeroTint, heroIn(world, r) * 0.85);
   }

@@ -150,10 +150,10 @@ const addStone = (builder: GeometryBuilder, random: Random, foot: Vector3, up: V
 type Member = readonly [number, number, number, number, number];
 const MEMBERS: Record<Cluster['kind'], readonly Member[]> = {
   wall: [
-    [2.9, 1.3, 0.1, 0, 0.42], [2.5, 0.62, -0.55, -0.35, -0.3], [1.9, 0.5, 0.85, 0.3, 0.62], [1.6, 0.46, -0.9, 0.4, -0.72],
-    [1.15, 0.36, 0.25, 0.65, -0.24]
+    [3.5, 1.5, 0.1, 0, 0.42], [3.1, 0.66, -0.6, -0.35, -0.3], [2.3, 0.56, 0.95, 0.3, 0.62], [2.0, 0.5, -1.0, 0.4, -0.72],
+    [1.3, 0.4, 0.25, 0.75, -0.24]
   ],
-  great: [[4.9, 1.35, 0, 0, -0.26], [4.0, 0.8, 0.95, -0.3, 0.36], [3.2, 0.6, -0.95, 0.25, -0.5]],
+  great: [[5.6, 1.5, 0, 0, -0.26], [4.6, 0.9, 0.95, -0.3, 0.36], [3.6, 0.7, -0.95, 0.25, -0.5]],
   small: [[0.85, 0.32, 0, 0, 0.36], [0.6, 0.24, -0.26, 0.1, -0.5], [0.42, 0.18, 0.3, 0.12, 0.85]],
   cap: [[1.9, 0.75, 0, 0, 0.3], [1.5, 0.5, 0.6, 0.2, 0.66], [1.3, 0.42, -0.6, 0, -0.55]]
 };
@@ -190,7 +190,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
         ${tipGlsl}
         ${growGlsl}
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vMark;
-        varying float vLit; varying float vKind; varying float vAlong; varying float vPhase; varying float vNod;
+        varying float vLit; flat varying float vKind; varying float vAlong; flat varying float vPhase; varying float vNod;
         void main() {
           mat4 place = modelMatrix;
           float light = 0.0;
@@ -219,7 +219,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
         ${frontGlsl}
         uniform sampler2D uDetail; uniform vec3 uCore; uniform float uTip;
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vMark;
-        varying float vLit; varying float vKind; varying float vAlong; varying float vPhase; varying float vNod;
+        varying float vLit; flat varying float vKind; varying float vAlong; flat varying float vPhase; varying float vNod;
         void main() {
           vec3 n = normalize(vNormalW);
           vec3 view = normalize(cameraPosition - vWorld);
@@ -236,7 +236,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           // Asleep: the same crystal behind smoke. Awake: Mateo's lilac, blue and mint.
           vec3 grey = vec3(dot(vColour, vec3(0.3, 0.59, 0.11)));
           vec3 asleep = mix(grey, vColour, 0.7) * vec3(0.36, 0.45, 0.48);
-          vec3 awake = vColour * mix(vec3(0.80, 1.0, 0.92), vec3(1.0, 0.98, 1.06), vAlong);
+          vec3 awake = vColour * mix(vec3(0.74, 0.97, 0.88), vec3(1.02, 0.98, 1.10), smoothstep(0.1, 0.8, vAlong));
           vec3 albedo = mix(asleep, awake, lit) * (1.06 - marks.x * 0.30);
           vec3 colour = pencilLight(albedo, n, view, marks);
           if (vKind > 0.5) {
@@ -251,9 +251,10 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
             colour += (uSkyGlow * 0.4 + 0.35) * strokes * (0.05 + 0.20 * lit) * (1.0 - marks.x * 0.6);
           }
           float inner = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 1.6);
-          colour += uCore * lit * (0.045 + 0.16 * inner + (0.05 + 0.08 * (1.0 - vAlong)) * uMoonBeat) * (vKind > 0.5 ? 0.7 : 1.25);
+          vec3 glow = mix(uCore, vColour, 0.65);
+          colour += glow * lit * (0.05 + 0.13 * inner + (0.06 + 0.08 * (1.0 - vAlong)) * uMoonBeat) * (vKind > 0.5 ? 0.8 : 1.15);
           colour += uCore * (wave * 0.30 + vNod * 0.35) + uMoonlight * run.x * 0.75;
-          colour += uMoonlight * uTip * lit * (0.10 + 0.12 * uMoonBeat);
+          colour += uMoonlight * uTip * lit * (0.05 + 0.12 * uMoonBeat);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })

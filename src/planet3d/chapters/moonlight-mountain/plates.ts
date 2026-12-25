@@ -14,7 +14,7 @@ export interface Plate {
 
 const COUNT = 154;
 /** Half the width of a crack, in radians. */
-const CRACK = 0.0075;
+const CRACK = 0.0042;
 
 const unit = ([x, y, z]: Direction): Direction => {
   const length = Math.hypot(x, y, z);
@@ -37,8 +37,9 @@ const seeds = () => {
   const random = createRandom(2024);
   const turn = Math.PI * (3 - Math.sqrt(5));
   return Array.from({ length: COUNT }, (_, i): Direction => {
-    const z = 1 - ((i + 0.5) / COUNT) * 2 + between(random, -0.045, 0.045);
-    const angle = i * turn + between(random, -0.13, 0.13);
+    const z = 1 - ((i + 0.5) / COUNT) * 2 + between(random, -0.06, 0.06);
+    // Pushed about a good deal: broken slabs, not tiles.
+    const angle = i * turn + between(random, -0.3, 0.3);
     const flat = Math.sqrt(Math.max(0, 1 - Math.min(0.999, Math.abs(z)) ** 2));
     return unit([Math.cos(angle) * flat, Math.sin(angle) * flat, z]);
   });
