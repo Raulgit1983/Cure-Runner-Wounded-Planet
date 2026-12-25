@@ -81,8 +81,11 @@ export const createEntryCard = (
       if (id === chosen) name.textContent = displayName;
     }
   };
+  const begin = button('', () => actions.begin());
+  begin.classList.add('planet3d__begin');
   // Left and right change him from anywhere on the card, also from its button.
   node.addEventListener('keydown', (event) => {
+    begin.classList.remove('planet3d__begin--quiet');
     const inGroup = group.contains(document.activeElement);
     const sideways = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     const step = sideways ?? (inGroup ? { ArrowDown: 1, ArrowUp: -1 }[event.key] : undefined);
@@ -95,8 +98,6 @@ export const createEntryCard = (
     if (inGroup) next.option.focus({ preventScroll: true });
   });
 
-  const begin = button('', () => actions.begin());
-  begin.classList.add('planet3d__begin');
   const worlds = make('nav', 'planet3d__worlds');
   worlds.setAttribute('aria-label', planetText.worlds);
   card.append(title, line, name, group, begin, worlds);
@@ -122,6 +123,8 @@ export const createEntryCard = (
       node.hidden = false;
       const here = worlds.querySelector<HTMLElement>('[aria-current]');
       if (here) worlds.scrollLeft = here.offsetLeft + here.offsetWidth / 2 - worlds.offsetLeft - worlds.clientWidth / 2;
+      // The keyboard and the screen reader start here. A finger needs no ring around it.
+      begin.classList.toggle('planet3d__begin--quiet', window.matchMedia('(pointer: coarse)').matches);
       begin.focus({ preventScroll: true });
     },
     choose,

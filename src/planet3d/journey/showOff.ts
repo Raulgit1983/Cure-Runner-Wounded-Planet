@@ -3,7 +3,7 @@ import { createJumper, HOLD_SECONDS } from '../game/jumpPhysics';
 
 /**
  * What the chosen one does on the entry card: he runs in place for two beats,
- * jumps his real jump, lands, strikes his finish pose and waits. A tap makes him
+ * jumps his real jump, lands, strikes his finish pose with two small hops and waits. A tap makes him
  * jump at once, up to three times in the air, exactly as in the run. Plain
  * numbers, so that it can be tested.
  */
@@ -22,7 +22,11 @@ const RUN_BEATS = 2;
 /** The pose of the landing, and the breath before the finish pose. */
 const LANDING_LOCK = 0.11;
 const RECOVER_SECONDS = 0.34;
-const POSE_SECONDS = 1.1;
+/** Long enough for the light of the pose to come up and be seen. */
+const POSE_SECONDS = 2.3;
+/** Two small hops of joy, on the beat, and then he only stands there. */
+const HOPS = [0.3, 0.42];
+
 
 export const createShowOff = (): ShowOff => {
   const jumper = createJumper();
@@ -31,6 +35,8 @@ export const createShowOff = (): ShowOff => {
   let since = 0;
   let jumpAt = 0;
   let holding = 0;
+  /** The first beat of the pose. */
+  let posedAt = 0;
   /** The jump belongs to the introduction, so the pose follows it. */
   let introducing = false;
 
@@ -90,9 +96,15 @@ export const createShowOff = (): ShowOff => {
         introducing = false;
         enter('still');
       }
-      motion.height = jumper.height;
+      let hop = 0;
+      if (phase !== 'pose') posedAt = Math.ceil(beats);
+      else if (!calm && beats >= posedAt) {
+        const t = Math.min(1, (beats % 1) / 0.86);
+        hop = (HOPS[Math.floor(beats) - posedAt] ?? 0) * 4 * t * (1 - t);
+      }
+      motion.height = jumper.height + hop;
       motion.velocityY = jumper.velocityY;
-      motion.grounded = jumper.grounded;
+      motion.grounded = jumper.grounded && hop < 0.01;
       motion.jumps = jumper.jumpsUsed;
       motion.finished = phase === 'pose';
       motion.pace = phase === 'run' ? 1 : 0;

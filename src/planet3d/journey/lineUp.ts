@@ -35,12 +35,28 @@ export interface LineUp {
 }
 
 /** Of the circle they stand on, seen from the camera: half width and depth. */
-const CIRCLE = { wide: 1.34, deep: 0.7 };
-const SIDE = { scale: 0.72, shade: 0.55 };
+const CIRCLE = { slim: 1.24, wide: 1.34, deep: 0.7 };
+/** The two behind. On the slimmest phones a little smaller, so that nobody is cut by the edge. */
+const SIDE = { slim: 0.66, scale: 0.72, shade: 0.55 };
+/** Shape of the picture, width by height: from the slimmest phone to one that has room. */
+const SLIM = { from: 0.46, to: 0.56 };
+/** And from a phone held upright to one on its side. */
+const SIDEWAYS = { from: 0.8, to: 1.5 };
+/** Room over his head, world units: he gets close to it and never leaves the picture. */
+const CEILING = { tall: 2.1, wide: 0.98 };
 const GLIDE_SECONDS = 0.55;
 const LEAVE_SECONDS = 0.85;
-/** Tiburoncín flies higher and further right in a run; here, behind the three. */
-const SHARK_SHIFT = { tall: new Vector3(-1.72, -0.68, 0), wide: new Vector3(-1.5, -1.3, 0) };
+/**
+ * Tiburoncín circles behind the three. Middle of his round in the picture (-1..1,
+ * right and up), and how much smaller that round is than the one of a run. Where
+ * somebody large looks in from the right he keeps to the left.
+ */
+const SHARK = {
+  tall: { x: 0, y: 0.7, held: 0.5 },
+  wide: { x: -0.74, y: 0.5, held: 0.7 },
+  company: { x: -0.52, y: 0.69, held: 0.8 },
+  behind: 2.3
+};
 const MOST_TURN = 0.6;
 const THIRD = (Math.PI * 2) / 3;
 
@@ -60,7 +76,9 @@ export const createLineUp = async (
   stage: Stage,
   kit: Kit,
   chosen: PlayableCharacterId,
-  calm: () => boolean
+  calm: () => boolean,
+  /** Somebody large hangs in the right half of the sky. */
+  company = false
 ): Promise<LineUp> => {
   const disposer = createDisposer();
   const ids = listSelectableCharacters().map(({ id }) => id);
@@ -90,13 +108,21 @@ export const createLineUp = async (
   const right = new Vector3();
   const spin = new Quaternion();
   const point = new Vector3();
+  const home = new Vector3();
+  const wideness = () => smoothstep(SIDEWAYS.from, SIDEWAYS.to, rig.camera.aspect);
+  const roominess = () => smoothstep(SLIM.from, SLIM.to, rig.camera.aspect);
+  /** Leaves a real jump nearly as it is, and stops a third one under the edge. */
+  const underCeiling = (height: number) => {
+    const ceiling = mix(CEILING.tall, CEILING.wide, wideness());
+    return height / Math.sqrt(Math.sqrt(1 + (height / ceiling) ** 4));
+  };
 
   const isFront = (member: Member) => member.id === front;
   /** Where he stands, as a direction from the centre of the world. */
   const stand = (member: Member, size: number) => {
     // Level with the picture, whichever way the camera looks at them.
     right.setFromMatrixColumn(rig.camera.matrixWorld, 0).setY(0).normalize();
-    const across = Math.sin(member.now) * CIRCLE.wide * size;
+    const across = Math.sin(member.now) * mix(CIRCLE.slim, CIRCLE.wide, roominess()) * size;
     const back = (1 - Math.cos(member.now)) * CIRCLE.deep * size;
     up.set(right.x * across + right.z * back, 0, right.z * across - right.x * back);
     up.y = Math.sqrt(PLANET_RADIUS ** 2 - up.lengthSq());
@@ -172,6 +198,7 @@ export const createLineUp = async (
       turnNow += (turnTo - turnNow) * (1 - Math.exp(-seconds * 11));
       show.step(seconds, stage.clock.beats, calm());
       if (leaving >= 0) leaving += seconds;
+      const side = mix(SIDE.slim, SIDE.scale, roominess());
       const share = leaving < 0 ? 0 : clamp01(leaving / LEAVE_SECONDS);
       const eased = smoothstep(0, 1, glide);
       for (const member of members) {
@@ -181,10 +208,17 @@ export const createLineUp = async (
         member.now = mix(member.from, member.to, eased);
         if (glide === 1) member.now = Math.atan2(Math.sin(member.now), Math.cos(member.now));
         const near = nearness(member);
-        actor.scale = far * mix(SIDE.scale, 1, near);
+        actor.scale = far * mix(side, 1, near);
         actor.shade = mix(SIDE.shade, 1, near);
         actor.castShadow = hero.castShadow;
-        if (chief) Object.assign(motion, show.motion);
+        if (chief) {
+          Object.assign(motion, show.motion);
+          motion.height = underCeiling(motion.height);
+        } else {
+          // His friends share the pose at the end, each in his own way.
+          motion.finished = show.motion.finished && glide === 1;
+          motion.height = motion.finished ? show.motion.height * 0.6 : 0;
+        }
         // Whoever changes places runs there; so does he who sets off.
         if (glide < 1) motion.pace = 1;
         else if (!chief) motion.pace = 0;
@@ -194,16 +228,24 @@ export const createLineUp = async (
         actor.node.visible = chief ? covering : actor.opacity > 0.02;
       }
       sharkHere += ((leaving < 0 ? 1 - rig.opening : 0) - sharkHere) * (1 - Math.exp(-seconds * 3.2));
+      const sideways = wideness();
+      const upright = company ? SHARK.company : SHARK.tall;
+      const { camera } = rig;
+      home.set(mix(upright.x, SHARK.wide.x, sideways), mix(upright.y, SHARK.wide.y, sideways), 0.5).unproject(camera).sub(camera.position);
+      // As far away as the hero, and a little more.
+      point.set(0, PLANET_RADIUS + 1, 0);
+      home.setLength(point.distanceTo(camera.position) + SHARK.behind).add(camera.position);
       shark.node.position
-        .lerpVectors(SHARK_SHIFT.tall, SHARK_SHIFT.wide, smoothstep(0.8, 1.5, rig.camera.aspect))
-        .multiplyScalar(sharkHere);
+        .copy(home)
+        .sub(shark.position)
+        .multiplyScalar(mix(upright.held, SHARK.wide.held, sideways) * sharkHere);
       gone = leaving >= 0 && share === 1 && !covering && sharkHere < 0.004;
     },
     place(seconds) {
       for (const member of members) {
         const { actor } = member;
         if (!actor.node.visible) continue;
-        actor.node.quaternion.setFromUnitVectors(UP, stand(member, actor.scale / mix(SIDE.scale, 1, nearness(member))));
+        actor.node.quaternion.setFromUnitVectors(UP, stand(member, stage.hero.scale));
         if (isFront(member)) actor.node.quaternion.multiply(spin.setFromAxisAngle(UP, turnNow));
         actor.node.updateMatrixWorld();
         actor.update(stage.time, seconds, rig.camera, calm());

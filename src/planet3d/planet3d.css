@@ -529,6 +529,11 @@ body.planet3d-open .app-shell * {
   outline-offset: 2px;
 }
 
+.planet3d .planet3d__begin--quiet:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Inside its row, that would be cut. */
 .planet3d__world:focus-visible {
   outline-offset: -4px;
@@ -639,6 +644,29 @@ body.planet3d-open .app-shell * {
   .planet3d__panel-actions {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+}
+
+/* Computers and tablets on their side: also beside the three, not over them. */
+@media (min-aspect-ratio: 5 / 4) and (min-height: 521px) {
+  .planet3d__entry {
+    align-content: center;
+    justify-items: end;
+    padding-right: max(4vw, env(safe-area-inset-right));
+  }
+
+  .planet3d__entry-card {
+    width: min(400px, 40vw);
+    max-width: none;
+    padding: 22px;
+  }
+
+  .planet3d__entry-name {
+    position: fixed;
+    left: 0;
+    right: 47vw;
+    bottom: 9vh;
+    font-size: 44px;
   }
 }
 

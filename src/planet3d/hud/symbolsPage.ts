@@ -6,12 +6,14 @@ import { planetText } from '../content/planetText';
 import type { SymbolId, SymbolPlayer } from '../contracts';
 import { drawSymbol } from '../notation/drawSymbol';
 import { button, make } from './dom';
+import { symbols } from '../game/notation';
 import { blocksOfBar, STEPS_IN_BAR } from './symbolBar';
 
 /**
- * The written values, to play with: touch one and a bar of it sounds. Its head
- * lights while it sounds, and below, the same four beats fill up block by block,
- * so the eye sees four semicorcheas fit in one beat and a blanca take two.
+ * The written values, to play with: touch one and a bar of it sounds. It is
+ * written on a staff, on the line of the Nota Sol, which is the note that is
+ * heard. It lights while it sounds, and below, the same four beats fill up block
+ * by block, so the eye sees four semicorcheas fit in one beat and a blanca take two.
  * Plain DOM and canvas: it opens without the 3D code. Nothing is asked, nothing
  * is counted and nothing is explained.
  */
@@ -36,6 +38,14 @@ const CREAM = '#fff5ea';
 const GOLD = '#ffbd38';
 const ASLEEP = 'rgba(255, 245, 234, 0.2)';
 const HEARD = 'rgba(255, 189, 56, 0.45)';
+const LINES = 'rgba(255, 245, 234, 0.26)';
+/** From one line of the staff to the next, in head widths: a head fills it. */
+const SPACE = 0.7;
+/** A quarter of a beat of the player. Only the eye needs it, between two steps. */
+const STEP_MS = 60000 / 88 / 4;
+
+/** A device may have no way to make sound: the bar is counted all the same. */
+const symbolPlayerOf = createSymbolPlayer as (context: BaseAudioContext | null, destination: AudioNode | null) => SymbolPlayer;
 
 interface Box {
   left: number;
@@ -72,15 +82,12 @@ const inkBox = (symbol: SymbolId): Box => {
   return box;
 };
 
-/** Draws one symbol with its ink centred at x, y. `lit` is a head, or 'all'. */
-const drawCentred = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, size: number, lit: number | 'all') => {
-  const { left, right, top, bottom } = inkBox(symbol);
-  drawSymbol(pen, symbol, x - ((left + right) / 2) * size, y - ((top + bottom) / 2) * size, {
-    size,
-    colour: lit === 'all' ? GOLD : CREAM,
-    litColour: GOLD,
-    lit: lit === 'all' ? -1 : lit
-  });
+/** Draws one symbol with its ink centred at x and its first head at y. */
+const drawAt = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, size: number, lit: number) => {
+  const { left, right } = inkBox(symbol);
+  // One note lights whole, with its stem and its dot. In a group, only the head that sounds.
+  const whole = lit >= 0 && symbols[symbol].heads.length < 2;
+  drawSymbol(pen, symbol, x - ((left + right) / 2) * size, y, { size, colour: whole ? GOLD : CREAM, litColour: GOLD, lit });
 };
 
 /** Sizes the canvas to its box and hands over a pen in CSS pixels. */
@@ -126,6 +133,11 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
   let shown: SymbolId = 'q';
   let step = -1;
   let sounding = -1;
+  /** When the last step came, so that the blocks fill smoothly between two of them. */
+  let steppedAt = 0;
+  let drawing = 0;
+  let blocks = blocksOfBar(shown);
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let player: SymbolPlayer | null = null;
 
   const cards = SHOWN.map(([symbol, name]) => {
@@ -149,13 +161,23 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     const strip = { left: 16, wide: width - 32, top: height - 74, tall: 30 };
     const beat = strip.wide / 4;
 
-    const middle = (strip.top - 8) / 2 + 2;
-    const size = Math.min(50, width / 7.5, (strip.top - 30) / 3.1);
+    // Five lines, and the head on the second from below: that is Sol.
+    const size = Math.min(62, width / 6.4, (strip.top - 26) / 3.9);
+    const space = SPACE * size;
+    const middle = strip.top / 2 + space * 0.25;
+    pen.lineWidth = 1.5;
+    pen.strokeStyle = LINES;
+    pen.beginPath();
+    for (let line = -2; line <= 2; line += 1) {
+      pen.moveTo(strip.left, middle + line * space);
+      pen.lineTo(width - strip.left, middle + line * space);
+    }
+    pen.stroke();
     if (shown === 'r') {
       // A silence is only heard next to a sound: negra, silence.
-      drawCentred(pen, 'q', width / 2 - size * 1.9, middle, size, playing && sounding >= 0 ? 0 : -1);
-      drawCentred(pen, 'r', width / 2 + size * 1.9, middle, size * 1.1, playing && sounding < 0 ? 'all' : -1);
-    } else drawCentred(pen, shown, width / 2, middle, size, playing ? sounding : -1);
+      drawAt(pen, 'q', width / 2 - size * 1.6, middle + space, size, playing && sounding >= 0 ? 0 : -1);
+      drawAt(pen, 'r', width / 2 + size * 1.6, middle, size, playing && sounding < 0 ? 0 : -1);
+    } else drawAt(pen, shown, width / 2, middle + space, size, playing ? sounding : -1);
 
     // The beats: a line at each one, and its number.
     pen.lineWidth = 1.5;
@@ -167,11 +189,13 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       pen.lineTo(x, strip.top + strip.tall + 5);
       pen.stroke();
     }
-    for (const { at, beats, silent } of blocksOfBar(shown)) {
+    const filled = playing ? step + (calm.matches ? 1 : Math.min(1, (performance.now() - steppedAt) / STEP_MS)) : 0;
+    for (const { at, beats, silent } of blocks) {
       const now = playing && step >= at * 4 && step < (at + beats) * 4;
       const grow = now ? 4 : 0;
       const x = strip.left + at * beat + 3;
-      block(pen, x, strip.top - grow, beats * beat - 6, strip.tall + grow * 2);
+      const wide = beats * beat - 6;
+      block(pen, x, strip.top - grow, wide, strip.tall + grow * 2);
       if (silent) {
         pen.setLineDash([3, 5]);
         pen.lineWidth = now ? 3 : 1.5;
@@ -179,14 +203,21 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
         pen.stroke();
         pen.setLineDash([]);
       } else {
-        pen.fillStyle = now ? GOLD : step >= at * 4 ? HEARD : ASLEEP;
+        pen.fillStyle = step >= at * 4 ? HEARD : ASLEEP;
         pen.fill();
+        if (now) {
+          // It fills for as long as the note sounds.
+          pen.save();
+          pen.clip();
+          pen.fillStyle = GOLD;
+          pen.fillRect(x, strip.top - grow, (wide * (filled - at * 4)) / (beats * 4), strip.tall + grow * 2);
+          pen.restore();
+        }
       }
     }
     const counted = playing ? Math.floor(step / 4) : -1;
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    const { fontFamily } = getComputedStyle(board);
     for (let i = 0; i < 4; i += 1) {
       const x = strip.left + (i + 0.5) * beat;
       const y = height - 21;
@@ -201,13 +232,20 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       pen.fillText(String(i + 1), x, y + 1);
     }
   };
+  let fontFamily = 'sans-serif';
+  const draw = () => {
+    paint();
+    drawing = step >= 0 && step < STEPS_IN_BAR && !calm.matches ? requestAnimationFrame(draw) : 0;
+  };
   const paintAll = () => {
+    ({ fontFamily } = getComputedStyle(board));
     for (const { symbol, picture } of cards) {
       const sheet = penOf(picture);
       if (!sheet) continue;
       const { pen, width, height } = sheet;
-      const { left, right } = inkBox(symbol);
-      drawCentred(pen, symbol, width / 2, height / 2, Math.min(13, height / 3.3, (width - 4) / (right - left)), -1);
+      const { left, right, top, bottom } = inkBox(symbol);
+      const size = Math.min(13, height / 3.3, (width - 4) / (right - left));
+      drawAt(pen, symbol, width / 2, height / 2 - ((top + bottom) / 2) * size, size, -1);
     }
     paint();
   };
@@ -217,20 +255,24 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     audioCueBus.unlockFromGesture();
     if (!player) {
       const output = getSharedAudioOutput();
-      if (output) player = createSymbolPlayer(output.context, output.destination);
+      player = symbolPlayerOf(output?.context ?? null, output?.destination ?? null);
     }
     shown = symbol;
+    blocks = blocksOfBar(symbol);
     step = -1;
     sounding = -1;
     for (const { symbol: id, card } of cards) card.setAttribute('aria-pressed', String(id === symbol));
     paint();
-    player?.play(symbol, (now, headNow) => {
+    player.play(symbol, (now, headNow) => {
       step = now;
       sounding = headNow;
+      steppedAt = performance.now();
       if (now >= STEPS_IN_BAR) for (const { card } of cards) card.setAttribute('aria-pressed', 'false');
-      paint();
+      if (!drawing) draw();
     });
   };
+  // The large one is the first thing a finger tries: it sounds again.
+  board.addEventListener('click', () => play(shown));
 
   // Keys stay in this page: under it there may be a game that listens to them.
   for (const type of ['keydown', 'keyup'] as const) dialog.addEventListener(type, (event) => event.stopPropagation());
@@ -245,6 +287,7 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       event.stopPropagation();
       player?.dispose();
       observer.disconnect();
+      cancelAnimationFrame(drawing);
       document.removeEventListener('visibilitychange', silence);
       dialog.remove();
       previous?.focus({ preventScroll: true });

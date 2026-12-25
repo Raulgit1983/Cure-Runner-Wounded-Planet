@@ -20,12 +20,12 @@ const play = (seconds: number, calm: boolean, tap?: number) => {
 
 describe('who he is, in three seconds', () => {
   it('runs, jumps his real jump, lands, poses and waits', () => {
-    const { seen, top } = play(3.6, false);
+    const { seen, top } = play(4.8, false);
     expect(seen).toEqual(['run', 'air', 'landed', 'pose', 'still']);
     expect(top).toBeCloseTo(singleJump.apex, 1);
   });
   it('only poses with reduced motion', () => {
-    const { seen, top } = play(3, true);
+    const { seen, top } = play(3.4, true);
     expect(seen).toEqual(['pose', 'still']);
     expect(top).toBe(0);
   });

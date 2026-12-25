@@ -227,7 +227,13 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     };
     const created = loaded.createMode ? loaded.createMode(host) : createRunMode(host);
     mode = created;
-    const group = await createLineUp(runtime, runtime.kit, character, options.reducedMotion);
+    const group = await createLineUp(
+      runtime,
+      runtime.kit,
+      character,
+      options.reducedMotion,
+      chapters[id].kind === 'encounter'
+    );
     if (disposed || mine !== trip) {
       group.dispose();
       return;

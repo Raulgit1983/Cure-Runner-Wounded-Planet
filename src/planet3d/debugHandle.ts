@@ -103,7 +103,7 @@ export const attachDebugHandle = (
       const wanted = { 'entry-run': 'run', 'entry-jump': 'air', 'entry-pose': 'pose' }[name];
       if (!wanted) throw new Error(`No moment called ${name}. There are: ${handle.moments().join(', ')}`);
       run(() => flow.lineUp?.acting === wanted, 6);
-      run(() => false, name === 'entry-jump' ? 0.22 : 0.7);
+      run(() => false, name === 'entry-jump' ? 0.22 : name === 'entry-pose' ? 1.4 : 0.7);
     }
     return redraw();
   };
