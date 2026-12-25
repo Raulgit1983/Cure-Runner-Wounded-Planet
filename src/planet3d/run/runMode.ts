@@ -47,6 +47,12 @@ const FOUND = {
 };
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
+/**
+ * The ground curves away ahead, and it takes some of the climb out of a rising
+ * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
+ * enough to see the notes climb while the hero still stands straight.
+ */
+const LEAN = (5 * Math.PI) / 180;
 
 export const createRunMode = (host: ModeHost): ChapterMode => {
   const { stage, kit, chapter, layer, calm } = host;
@@ -65,6 +71,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const bar = createRunBar(layer, () => host.pause(), staff.node);
   bar.setVisible(false);
   bar.setHint(false);
+  rig.lean = LEAN;
   notes.spiralCount = OPENING_NOTES;
 
   let laps = 0;

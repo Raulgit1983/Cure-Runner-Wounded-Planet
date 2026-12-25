@@ -230,14 +230,20 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
 
   const travel = async (id: ChapterId) => {
+    const { chapter: from, place } = state;
     if (!send({ type: 'go', chapter: id })) return;
     wakeSound();
     trip += 1;
     const mine = trip;
     entry.hide();
     end.hide();
-    veil.close(wordsOf(id).title);
-    if (!options.reducedMotion()) await wait(VEIL_MS);
+    removePoster?.();
+    removePoster = null;
+    // The film between worlds; if it cannot be shown, the veil closes instead.
+    const finished = chapterOrder.filter((world, i) => i < chapterOrder.indexOf(readReached()) || (world === from && place === 'poster'));
+    const filmed = runtime.depart(from, id, finished);
+    veil.close(wordsOf(id).title, filmed);
+    if (!filmed && !options.reducedMotion()) await wait(VEIL_MS);
     try {
       await bring(id, mine);
       if (disposed || mine !== trip) return;

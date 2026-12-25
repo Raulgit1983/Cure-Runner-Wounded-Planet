@@ -121,8 +121,8 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
           ? `
       float away = distance(cameraPosition, world.xyz);
       vec3 across = normalize(place[0].xyz); vec3 along = normalize(place[1].xyz);
-      // Never thicker than a third of a small head, or the note turns to ink.
-      float line = min(0.028 + away * 0.0022, 0.30 * length(place[2].xyz));
+      // Never thicker than a fifth of a small head, or the note turns to ink.
+      float line = min(0.028 + away * 0.0022, 0.20 * length(place[2].xyz));
       world.xyz += (across * aEdge.x + along * aEdge.y) * line - normalize(place[2].xyz) * 0.05;`
           : ''
       }

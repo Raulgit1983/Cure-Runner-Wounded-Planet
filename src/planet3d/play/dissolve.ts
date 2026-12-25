@@ -43,3 +43,24 @@ export const createDissolve = (canvas: HTMLCanvasElement): Dissolve => {
     dispose: clear
   };
 };
+
+/**
+ * While a world is being built no picture can be drawn for a moment. The
+ * browser itself keeps the last one moving: a slow, small push towards it.
+ */
+export const createPushIn = (canvas: HTMLCanvasElement, calm: () => boolean) => {
+  let push: Animation | null = null;
+  return {
+    start() {
+      if (calm() || push) return;
+      push = canvas.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: 8000, easing: 'ease-out', fill: 'forwards' });
+    },
+    stop() {
+      if (!push) return;
+      const { transform } = getComputedStyle(canvas);
+      push.cancel();
+      push = null;
+      canvas.animate([{ transform }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-in-out' });
+    }
+  };
+};
