@@ -10,6 +10,7 @@ import { createRunBar } from '../hud/runBar';
 import { createNoteField, createStaffHud } from '../notation';
 import { createEffects } from '../play/effects';
 import { createSongMemory } from '../scores/songMemory';
+import { shadeAfterHit } from './afterHit';
 import { ENDING, orbitOf, stretchOf, type Stretch, type Taken } from './ending';
 import { createLastStretch } from './lastStretch';
 import { createLightRing } from './lightRing';
@@ -129,6 +130,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let phraseIndex = -1;
   /** What the staff shows: heads caught of the phrase being run. */
   const caught = new Set<number>();
+  /** Touched already, but not heard yet: it turns gold on the paper when it sounds. */
+  const toSound: Array<{ phrase: number; index: number; beat: number }> = [];
   let shownPhrase: WrittenPhrase | null = null;
   let shownBar: 0 | 1 = 0;
   const at = new Vector3();
@@ -152,6 +155,18 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   };
 
   const paint = () => staff.show(written, shownPhrase, shownBar, caught);
+  /** Whatever has begun to sound since the last step turns gold. */
+  const inkHeard = () => {
+    let heard = false;
+    while (toSound.length && toSound[0].beat <= model.beats) {
+      const { phrase, index } = toSound[0];
+      toSound.shift();
+      if (phrase !== phraseIndex) continue;
+      caught.add(index);
+      heard = true;
+    }
+    if (heard) paint();
+  };
 
   /** Height of the little hops of joy, on the beat: two, then a rest. */
   const hop = (still: boolean) => {
@@ -218,10 +233,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
         }
         const sound = soundingOf(note, event.touch);
         if (sound) music?.note({ ...sound, midi: note.midi }, event.inARow);
-        if (note.phrase === phraseIndex) {
-          caught.add(note.index);
-          paint();
-        }
+        toSound.push({ phrase: note.phrase, index: note.index, beat: sound?.beat ?? event.touch });
         if (event.inARow % 10 === 0) cheer = 1.3;
         bar.setLight(model.light);
         bar.setInARow(event.inARow);
@@ -328,6 +340,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     bar.setVisible(true);
     bar.setHint(laps === 0);
     phraseIndex = -1;
+    toSound.length = 0;
     // The first bar is already on paper while the heart counts in.
     shownPhrase = model.course.phrases[0]?.written ?? null;
     shownBar = 0;
@@ -440,6 +453,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     if (phase !== 'waiting') {
       pilot?.steer(model);
       for (const event of model.step(seconds)) react(event);
+      if (toSound.length) inkHeard();
       if (phase === 'running' && model.beats >= stretch.meet) meet();
     }
 
@@ -539,8 +553,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       shark.node.position.addScaledVector(lensOut, GUARDS_NEARER * guarded * (1 - smoothstep(0.2, 1, hero.motion.height)));
     }
     effects.shield = guarding ? 1 : 0;
-    const solid = model.invulnerable > 0.15 ? 0.86 : 1;
-    hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
+    hero.shade += (shadeAfterHit(model.invulnerable, still) - hero.shade) * (1 - Math.exp(-seconds * 16));
     showFound(seconds, still);
 
     notes.spiral = 0;
@@ -675,6 +688,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       };
     },
     dispose() {
+      stage.hero.shade = 1;
       shark.node.position.set(0, 0, 0);
       Object.assign(shark.roof, { bar: 1, paper: 1, left: -1 });
       staff.dispose();
