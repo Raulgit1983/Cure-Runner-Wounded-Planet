@@ -4,8 +4,8 @@ import type { Disposer } from '../../render/disposer';
 import type { WorldUniforms } from '../../render/worldUniforms';
 
 export const DOME = 220;
-/** Low on the right of the last shot: where the dark gathers. */
-export const DARK_POINT = new Vector3(0.80, -0.06, -0.10).normalize();
+/** Behind the right shoulder of the world in the last shot, tall or wide: where the dark gathers. */
+export const DARK_POINT = new Vector3(0.98, 0.01, -0.18).normalize();
 
 export interface ForestSky {
   readonly node: Group;
@@ -49,10 +49,13 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
           float hash(float n) { return fract(sin(n * 91.7) * 4375.5); }
           /** Height of a far row of round trees over the horizon. */
           float crowns(float at, float seed) {
-            float cell = floor(at); float x = fract(at) - 0.5;
-            float high = 0.55 + 0.45 * hash(cell + seed);
-            float lumps = sqrt(max(0.0, 1.0 - 3.4 * x * x)) + 0.16 * sin(at * 21.0 + seed);
-            return high * lumps;
+            float top = 0.0;
+            for (int i = -1; i <= 1; i++) {
+              float cell = floor(at) + float(i);
+              float x = (at - cell - 0.5 + 0.3 * (hash(cell * 3.1 + seed) - 0.5)) / (0.66 + 0.3 * hash(cell * 2.3 + seed));
+              top = max(top, (0.42 + 0.58 * hash(cell + seed)) * sqrt(max(0.0, 1.0 - x * x)));
+            }
+            return 0.10 + top * (0.94 + 0.06 * abs(sin(at * 9.0 + seed)));
           }
           void main() {
             vec3 dir = normalize(vDir);
@@ -64,7 +67,10 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             float h = height + (wash - 0.5) * 0.18;
             vec3 colour = mix(uSkyLow, uSkyMid, smoothstep(-0.34, -0.04, h));
             colour = mix(colour, uSkyTop, smoothstep(-0.06, 0.30, h));
-            colour = mix(uSkyGlow, colour, smoothstep(-0.62, -0.24, h));
+            // The warm band of the dawn is thin; below it the night is deep again.
+            colour = mix(colour, uSkyTop, 0.8 * smoothstep(-0.36, -0.52, h));
+            float dawn = (h + 0.35) / 0.055;
+            colour = mix(colour, uSkyGlow, 0.38 * exp(-dawn * dawn));
             colour = mix(colour, uCloud, smoothstep(0.52, 0.86, wisps * 0.62 + wash * 0.42) * smoothstep(0.36, 0.0, abs(height + 0.12)) * 0.34);
             float scribble = texture2D(uDetail, vec2(around * 2.1 + height * 0.9, height * 3.0)).r;
             float other = texture2D(uDetail, vec2(around * 1.5, height * 4.4 - around * 0.8)).g;
@@ -72,7 +78,7 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
 
             for (int row = 0; row < 2; row++) {
               float near = float(row);
-              float at = around * mix(7.0, 4.6, near) + uTravel * mix(0.22, 0.42, near);
+              float at = around * mix(12.0, 8.0, near) + uTravel * mix(0.22, 0.42, near);
               float foot = mix(-0.27, -0.37, near);
               float top = foot + mix(0.17, 0.25, near) * crowns(at, 3.0 + near * 9.0) + (wash - 0.5) * 0.02;
               float inside = smoothstep(0.006, -0.006, height - top) * (1.0 - uAway);
@@ -80,13 +86,17 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               shape *= 1.0 + 0.45 * smoothstep(-0.03, 0.0, height - top) * other;
               colour = mix(colour, shape, inside);
               float cell = floor(at); float who = hash(cell * 1.7 + near * 5.0);
-              vec2 seat = vec2((fract(at) - 0.5) / mix(7.0, 4.6, near), height - (foot + mix(0.09, 0.13, near) * (0.5 + 0.8 * hash(cell + 3.0 + near * 9.0))));
+              vec2 seat = vec2((fract(at) - 0.5) / mix(12.0, 8.0, near), height - (foot + mix(0.09, 0.13, near) * (0.5 + 0.8 * hash(cell + 3.0 + near * 9.0))));
               seat.x = abs(seat.x) - 0.0125;
               float awake = smoothstep(who, who + 0.25, uProgress * 1.35 + 0.18);
               float beat = fract(uTime * 0.11 * uTwinkle + who * 7.0);
               float lids = awake * (1.0 - smoothstep(0.0, 0.01, beat) * smoothstep(0.035, 0.018, beat));
-              float almond = abs(seat.y) / max(0.0012, 0.0052 * lids) + abs(seat.x) / 0.0092;
-              colour = mix(colour, uSkyGlow * 0.5 + vec3(0.20, 0.42, 0.34), inside * smoothstep(1.1, 0.75, almond) * step(0.04, lids) * step(0.45, who));
+              // Two arcs that meet in a point, with a pupil: eyes, not lozenges.
+              float wide = seat.x / 0.0100;
+              float almond = abs(seat.y) / max(0.0010, 0.0062 * lids * max(0.0, 1.0 - wide * wide));
+              float pupil = smoothstep(0.0022, 0.0030, length(seat));
+              vec3 eyeshine = (uSkyGlow * 0.25 + vec3(0.30, 0.46, 0.34)) * (0.12 + 0.88 * pupil);
+              colour = mix(colour, eyeshine, inside * smoothstep(1.1, 0.8, almond) * step(abs(wide), 1.0) * step(0.08, lids) * step(0.62, who));
             }
 
             float away = acos(clamp(dot(dir, uDarkDir), -1.0, 1.0));

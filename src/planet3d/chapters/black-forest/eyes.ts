@@ -11,9 +11,9 @@ import type { ForestUniforms } from './forestMaterial';
  * A copy's numbers: x how open (0..1), y its kind, z its own phase, w light.
  * Kinds: 0 the great eye with the blue iris, 1 small ones in the leaves, 2 bulbs.
  */
-const ACROSS = 14;
-const BALL_ROWS = 5;
-const LID_ROWS = 4;
+const ACROSS = 13;
+const BALL_ROWS = 4;
+const LID_ROWS = 3;
 
 /** position = (across 0..1, from the front edge 0..1, part: 0 ball, 1 upper lid, 2 lower lid). */
 export const createEyeGeometry = () => {
@@ -64,14 +64,16 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
         float open = aTrait.x * (1.0 - 0.96 * blink);
         float part = position.z;
         float across = position.x * 3.14159265;
-        float upper = mix(-0.16, 0.66, open);
-        float lower = mix(-0.17, -0.52, open);
+        // A bulb shuts its eye higher up: low on the face, a shut eye would be a mouth.
+        float shut = aTrait.y > 1.5 ? 0.10 : -0.14;
+        float upper = mix(shut - 0.03, aTrait.y < 0.5 ? 0.54 : 0.66, open);
+        float lower = mix(shut + 0.01, aTrait.y < 0.5 ? -0.46 : -0.52, open);
         float angle = part < 0.5 ? mix(-1.0, 1.0, position.y)
           : part < 1.5 ? mix(upper, 1.75, position.y)
           : mix(lower, -1.75, position.y);
         vec3 p = vec3(-cos(across), sin(across) * sin(angle), sin(across) * cos(angle));
         float reach = part < 0.5 ? 1.0 : 1.03 + 0.10 * smoothstep(0.0, 0.25, position.y);
-        vLocal = p; vPart = part; vEdge = position.y; vTrait = aTrait;
+        vLocal = p; vPart = part; vEdge = position.y; vTrait = vec4(open, aTrait.yzw);
         vec4 world = place * vec4(p * reach, 1.0);
         vWorld = world.xyz;
         vNormalW = normalize(mat3(place) * p);
@@ -79,7 +81,12 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
         vec3 look = vec3(to.xy * 1.35, max(to.z, 0.2));
         look.x = clamp(look.x, -0.55 * look.z, 0.55 * look.z);
         look.y = clamp(look.y, -0.38 * look.z, 0.42 * look.z);
-        vLook = normalize(look);
+        look = normalize(look);
+        // Half asleep it still looks at him: the iris stays between the lids.
+        float room = 0.5 * (upper - lower) * 0.45;
+        float middle = 0.5 * (upper + lower);
+        float tall = clamp(atan(look.y, look.z), middle - room, middle + room);
+        vLook = vec3(look.x, sqrt(max(0.0, 1.0 - look.x * look.x)) * vec2(sin(tall), cos(tall)));
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
@@ -113,9 +120,15 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
         } else {
           vec3 lid = kind < 0.5 ? vec3(0.040, 0.142, 0.128) : kind < 1.5 ? vec3(0.060, 0.170, 0.150) : vec3(0.120, 0.300, 0.250);
           lid *= 1.08 - marks.x * 0.45;
-          colour = mix(pencilLight(lid, n, view, marks), lid, 0.2);
-          colour = mix(vec3(0.090, 0.038, 0.026), colour, smoothstep(0.17, 0.23, vEdge));
-          colour = mix(ink, colour, smoothstep(0.07, 0.13, vEdge));
+          vec3 lidColour = mix(pencilLight(lid, n, view, marks), lid, 0.2);
+          colour = lidColour;
+          colour = mix(vec3(0.090, 0.038, 0.026), colour, smoothstep(kind > 0.5 && kind < 1.5 ? 0.08 : 0.17, kind > 0.5 && kind < 1.5 ? 0.12 : 0.23, vEdge));
+          // Shut: one soft line and a few lashes under it.
+          float asleep = smoothstep(0.35, 0.05, vTrait.x) * step(1.5, kind);
+          colour = mix(colour, lidColour, asleep * smoothstep(0.05, 0.07, vEdge));
+          float lash = abs(fract(vLocal.x * 3.2 + 0.5) - 0.5) + 0.22 * smoothstep(0.62, 0.72, abs(vLocal.x));
+          colour = mix(colour, ink, asleep * step(1.5, vPart) * smoothstep(0.11, 0.07, lash) * smoothstep(0.17, 0.14, vEdge));
+          colour = mix(ink, colour, smoothstep(mix(0.07, 0.03, asleep), mix(0.13, 0.06, asleep), vEdge));
         }
         colour *= 1.0 + gloryPassed(vWorld) * 0.25;
         float far = clamp((distance(cameraPosition, vWorld) - 13.0) / 17.0, 0.0, 1.0);

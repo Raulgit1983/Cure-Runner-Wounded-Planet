@@ -16,13 +16,13 @@ const addFungus = (builder: ToyBuilder, x: number, z: number, height: number, wi
   const top = V(x + lean, height, z);
   builder.glow = 0.12;
   builder.loft({
-    path: bow(V(x, -0.12, z), V(x - lean * 0.3, height * 0.55, z), top, 4),
+    path: bow(V(x, -0.12, z), V(x - lean * 0.3, height * 0.55, z), top, 3),
     profile: (t) => [wide * (0.34 - 0.12 * t), wide * (0.34 - 0.12 * t)],
     sides: 5,
-    paint: (t) => mixInk('#5c6d70', '#c3cdb8', t)
+    paint: (t) => mixInk('#5c6d70', '#d2d8bd', t)
   });
   // From the rim underneath, over the edge, to the top.
-  const rings = [[0.34, -0.1], [0.98, -0.06], [1.06, 0.08], [0.86, 0.34], [0.46, 0.52], [0, 0.58]] as const;
+  const rings = [[0.3, 0.02], [0.96, -0.12], [1.05, 0.02], [0.93, 0.36], [0.55, 0.7], [0, 0.82]] as const;
   const ids = rings.map(([out, up], ring) =>
     Array.from({ length: sides + 1 }, (_, k) => {
       const theta = (k / sides) * Math.PI * 2;
@@ -30,9 +30,13 @@ const addFungus = (builder: ToyBuilder, x: number, z: number, height: number, wi
       const p = V(top.x + cos * out * wide, top.y + up * wide, top.z + sin * out * wide);
       const normal = ring < 2 ? V(cos * 0.4, -1, sin * 0.4) : ring === 5 ? V(0, 1, 0) : V(cos * out, 0.25 + up * 1.5, sin * out);
       builder.glow = ring < 2 ? 1 : ring === 2 ? 0.75 : 0.34;
-      return builder.vertex(p, normal.normalize(), mixInk('#24505a', '#6fb0a0', ring / 5), [p.x * 1.4, p.z * 1.4 + p.y]);
+      // Seen from above, the cap is a disc of radius 1: there the spots are drawn.
+      const far = ring < 2 ? 3 : [0, 0, 1.15, 0.88, 0.5, 0][ring];
+      builder.light = [ring < 2 ? 0 : 1, 0];
+      return builder.vertex(p, normal.normalize(), mixInk('#1d4a58', '#5fa79c', ring / 5), [cos * far, sin * far]);
     })
   );
+  builder.light = [0, 0];
   for (let ring = 0; ring < rings.length - 1; ring += 1) {
     for (let k = 0; k < sides; k += 1) {
       const [a, b, c, d] = [ids[ring][k], ids[ring][k + 1], ids[ring + 1][k], ids[ring + 1][k + 1]];
@@ -46,7 +50,7 @@ const addFungus = (builder: ToyBuilder, x: number, z: number, height: number, wi
 export const createFungi = () => {
   const builder = new ToyBuilder();
   for (const [x, z, height, wide, lean, sides] of [
-    [0, 0, 0.46, 0.27, 0.05, 14], [-0.36, 0.14, 0.28, 0.19, -0.07, 12], [0.33, 0.2, 0.24, 0.17, 0.08, 11], [0.1, -0.34, 0.3, 0.16, 0.02, 11]
+    [0, 0, 0.56, 0.3, 0.06, 16], [-0.42, 0.12, 0.34, 0.21, -0.1, 11], [0.4, 0.2, 0.26, 0.17, 0.09, 10], [0.16, -0.36, 0.42, 0.17, 0.05, 10]
   ] as const) {
     addFungus(builder, x, z, height, wide, lean, sides);
   }
@@ -82,7 +86,7 @@ export const createSprout = () => {
   // A little crown of leaf tips.
   for (const lean of [-0.5, 0, 0.5]) {
     builder.loft({
-      path: [V(lean * 0.16, y + size * 0.8, -0.03), V(lean * 0.34, y + size * 1.5 - Math.abs(lean) * 0.1, -0.04)],
+      path: [V(lean * 0.16, y + size * 0.8, -0.03), V(lean * 0.34, y + size * 1.95 - Math.abs(lean) * 0.12, -0.05)],
       profile: (t) => [0.055 * (1 - t) + 0.003, 0.03 * (1 - t) + 0.003],
       sides: 4,
       paint: (t) => mixInk('#3f7f72', '#a5cfa8', t)
@@ -140,26 +144,26 @@ export const createRoot = () => {
   const builder = new ToyBuilder();
   const main = Array.from({ length: 9 }, (_, i) => {
     const t = i / 8;
-    return onGround(V(t * 4.2 - 1.6, 0.02 + 0.1 * Math.sin(t * Math.PI * 2.4) - t * 0.04 - 0.3 * Math.max(0, 0.25 - t), 0.42 * Math.sin(t * 5.2)));
+    return onGround(V(t * 4.2 - 1.6, -0.16 + (0.19 + 0.08 * Math.sin(t * Math.PI * 2.4)) * Math.sin(Math.PI * Math.min(0.97, 0.03 + t)) ** 0.5, 0.42 * Math.sin(t * 5.2)));
   });
   builder.loft({
     path: main,
-    // Thin at both ends: it comes out of the earth and goes back in.
+    // Both ends go down into the earth: a tip in the air would look like a thorn.
     profile: (t) => {
-      const w = Math.min(1, t * 4 + 0.05) ** 0.6 * (1 - t) ** 0.8;
-      return [0.012 + 0.21 * w, 0.012 + 0.17 * w];
+      const w = Math.min(1, t * 4 + 0.2) ** 0.6 * (1 - t) ** 0.6;
+      return [0.05 + 0.16 * w, 0.05 + 0.13 * w];
     },
     sides: 7,
-    paint: (t, theta) => mixInk('#2b2426', '#6b5650', 0.4 + 0.35 * Math.sin(theta * 3 + t * 5) + t * 0.1),
+    paint: (t, theta) => mixInk('#25282f', '#5d6062', 0.4 + 0.35 * Math.sin(theta * 3 + t * 5) + t * 0.1),
     depth: V(0, 1, 0)
   });
   for (const [from, x, z] of [[3, 0.9, -0.9], [5, 1.0, 0.8]] as const) {
     const start = main[from];
     builder.loft({
-      path: [0, 0.35, 0.7, 1].map((t) => onGround(V(start.x + x * t, 0.04 - 0.05 * t, start.z + z * t ** 1.4))),
+      path: [0, 0.35, 0.7, 1].map((t) => onGround(V(start.x + x * t, start.y * (1 - t) - 0.17 * t, start.z + z * t ** 1.4))),
       profile: (t) => [0.09 * (1 - t) + 0.01, 0.08 * (1 - t) + 0.01],
       sides: 5,
-      paint: () => new Color('#5a4741'),
+      paint: () => new Color('#4b4f54'),
       depth: V(0, 1, 0)
     });
   }

@@ -64,7 +64,7 @@ export const createYawn = (random: Random): Yawn => {
       if (waiting <= 0 && hazardInSeconds > YAWN_SECONDS + QUIET_SECONDS) into = 0;
     },
     meet() {
-      if (into < 0 && random() < 0.75) waiting = 0.45 + random() * 0.5;
+      if (into < 0 && random() < 0.8) waiting = 0.05 + random() * 0.2;
     },
     rest() {
       into = -1;

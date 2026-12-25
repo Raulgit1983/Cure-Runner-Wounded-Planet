@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { createRandom } from '../../core/random';
-import { createForestPlan, LOW_GROWTH, PATH_CLEARANCE, shiftForGoal } from './plan';
+import { createForestPlan, FUNGI_HEIGHT, LOW_GROWTH, PATH_CLEARANCE, shiftForGoal } from './plan';
 import { createYawn, LONG_YAWN, longYawn, YAWN_SECONDS } from './yawns';
 
 describe('the plan of the forest', () => {
@@ -23,7 +23,7 @@ describe('the plan of the forest', () => {
   });
 
   it('grows only low things between the path and us', () => {
-    for (const spot of plan.glades) if (spot.latitude > 0 && spot.latitude < 0.3) expect(spot.size * 0.55).toBeLessThan(LOW_GROWTH);
+    for (const spot of plan.glades) if (spot.latitude > 0 && spot.latitude < 0.3) expect(spot.size * FUNGI_HEIGHT).toBeLessThan(LOW_GROWTH);
   });
 
   it('brings a great tree to where the run ends', () => {

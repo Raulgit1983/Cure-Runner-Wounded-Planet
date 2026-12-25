@@ -21,6 +21,22 @@ export interface Puff {
 export const fromSheet = (points: readonly Point[], [cx, cy]: Point, pixels: number): Point[] =>
   points.map(([x, y]) => [(x - cx) / pixels, (cy - y) / pixels]);
 
+/** How high the front of a puff stands over x, y (from its centre); below 0 outside the outline. */
+export const puffFront = (outline: readonly Point[], depth: number, x: number, y: number) => {
+  let edge = Infinity;
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length];
+    // Where the ray from the centre through x, y crosses this side.
+    const det = x * (by - ay) - y * (bx - ax);
+    if (Math.abs(det) < 1e-9) return;
+    const reach = (ax * (by - ay) - ay * (bx - ax)) / det;
+    const along = (ax * y - ay * x) / det;
+    if (reach > 0 && along >= 0 && along <= 1) edge = Math.min(edge, reach);
+  });
+  const share = 1 / edge;
+  return share < 1 ? depth * (1 - share ** 2.7) ** (1 / 2.1) : -1;
+};
+
 export const addPuff = (builder: ToyBuilder, { outline, depth, back = depth * 0.8, around, rings, at, paint }: Puff) => {
   const curve = new CatmullRomCurve3(outline.map(([x, y]) => new Vector3(x, y, 0)), true, 'centripetal');
   const edge = curve.getSpacedPoints(around).slice(0, around);

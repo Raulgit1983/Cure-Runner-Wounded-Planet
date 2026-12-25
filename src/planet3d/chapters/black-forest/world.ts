@@ -35,9 +35,11 @@ export interface ForestWorld extends World {
  * tree is then the one waiting on the horizon while he arrives.
  */
 const GOAL_AHEAD = -0.8;
-/** Radians ahead at which a great tree notices him. */
-const MEETING = 0.72;
+/** Radians ahead at which a great tree notices him: early, so its yawn is whole while its mouth is in the picture. */
+const MEETING = 0.83;
 const WAVE_SPEED = 1.5;
+/** How far the small plants stretch towards the top of the picture, 0..1. */
+const LIFT = 0.62;
 const TREE_KINDS: readonly TreeKind[] = ['great', 'eye', 'mushroom'];
 const DEGREE = Math.PI / 180;
 
@@ -187,8 +189,13 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   const eyes = createFlock(node, disposer, { body: createEyeGeometry() }, eyeCount, disposer.add(createEyeMaterial(uniforms, forest)), null);
   const eyeSeats = TREE_KINDS.reduce(
     (made, kind) => {
-      made[kind] = shapes[kind].eyes.map(({ at, size, tilt }) =>
-        new Matrix4().compose(at, new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt), new Vector3().setScalar(size))
+      made[kind] = shapes[kind].eyes.map(({ at, size, tilt, out }) =>
+        new Matrix4().compose(
+          at,
+          new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), out ?? new Vector3(0, 0, 1)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt)),
+          // The great one is a long almond, as he drew it; the small ones lie flat.
+          kind === 'eye' ? new Vector3(size * 1.22, size, size) : new Vector3(size * 1.25, size, size * 0.6)
+        )
       );
       return made;
     },
@@ -239,6 +246,8 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   const eyePlace = new Matrix4();
   const hero = new Vector3(0, PLANET_RADIUS + 1, 0);
   const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
+  const lifted = new Vector3();
+  let lift = 0;
   let cos = 1;
   let sin = 0;
   /** The ground turns about z, so its things are turned by hand to be judged. */
@@ -295,9 +304,25 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     forest.uWarm.value.set(air.mouth.x, air.mouth.y, air.mouth.z, warm);
   };
 
-  const placeGrowth = (pulse: number, away: number) => {
+  /**
+   * Seen from above a mushroom is only a ball, so the small ones stretch a
+   * little towards the top of the picture, as plants do towards the light.
+   */
+  const stretch = (from: Matrix4) => {
+    const e = matrix.copy(from).elements;
+    const long = Math.hypot(e[4], e[5], e[6]);
+    basis.y.set(e[4], e[5], e[6]).multiplyScalar((1 - lift) / long).addScaledVector(lifted, lift).setLength(long);
+    basis.y.toArray(e, 4);
+    return matrix;
+  };
+
+  const placeGrowth = (pulse: number, away: number, camera: Matrix4) => {
+    // The top of the picture, as the turning ground sees it.
+    lifted.setFromMatrixColumn(camera, 1);
+    lifted.set(lifted.x * cos + lifted.y * sin, lifted.y * cos - lifted.x * sin, lifted.z);
+    lift = LIFT * (1 - away);
     // From far away their outlines would only be noise.
-    for (const flock of small) flock.setInk(detail < 1 && away < 0.5);
+    for (const flock of small) flock.setInk(detail < 1 && away < 0.3);
     for (const flock of small) flock.begin();
     threads.begin();
     leafFlock.begin();
@@ -305,7 +330,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       const glade = glades[i];
       if (!seen(glade)) continue;
       const light = lights[i];
-      fungi.push(glade.place, springy(light), 0, glade.phase, 0);
+      fungi.push(stretch(glade.place), springy(light), 0, glade.phase, 0);
       if (light > 0.01) threads.push(glade.place, light, glade.phase, 0, 0);
     }
     for (let i = 0; i < sprouts.length; i += 1) {
@@ -313,7 +338,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       if (!seen(sprout)) continue;
       const wide = Math.max(0, open[i]);
       // Asleep it hangs its head; it lifts it when it wakes.
-      matrix.copy(sprout.place).multiply(droop.makeRotationX((1 - Math.min(1.2, wide)) * 0.42));
+      stretch(sprout.place).multiply(droop.makeRotationX((1 - Math.min(1.2, wide)) * 0.24));
       (sprout.kind === 0 ? bulbs : lanterns).push(matrix, wide, nod[i], sprout.phase, 0);
       if (sprout.kind === 0) {
         const tall = (0.55 + 0.45 * wide) * (1 + 0.1 * nod[i]);
@@ -464,7 +489,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       eyes.begin();
       air.breath = -1;
       placeTrees(beats, calm, away, cues.finale, camera.position);
-      placeGrowth(pulse, away);
+      placeGrowth(pulse, away, camera.matrixWorld);
       eyes.end();
       air.update(time, travel, cues.finale, calm, detail < 2 ? particles : 0, away);
       earthArc.show(travel + spin, away > 0 || spin !== 0);

@@ -1,6 +1,6 @@
 import { Color, Vector3 } from 'three';
 import { bow, mixInk, ToyBuilder, type Point } from '../../render/toy';
-import { addPuff, fromSheet } from './puff';
+import { addPuff, fromSheet, puffFront } from './puff';
 
 /**
  * The three trees of Mateo's sheet. The outlines are traced from it, in its own
@@ -20,6 +20,8 @@ export interface EyeSeat {
   at: Vector3;
   size: number;
   tilt: number;
+  /** Which way the leaves face there; straight ahead if it is missing. */
+  out?: Vector3;
   /** 0 = the great eye with the blue iris, 1 = one of the small ones in the leaves. */
   kind: 0 | 1;
 }
@@ -36,15 +38,15 @@ export interface TreeShape {
 
 /** Pencil hues of his canopies: teal, moss on the lit shoulder, blue below. */
 const leaves = (height: number) => {
-  const [low, teal, moss, blue] = ['#143540', '#3c7c74', '#5a8a62', '#23577a'].map((hex) => new Color(hex));
+  const [low, teal, moss, blue] = ['#113340', '#357a76', '#6f9a52', '#1f5c94'].map((hex) => new Color(hex));
   return (x: number, y: number) => {
     const up = Math.min(1, Math.max(0, y / height + 0.5));
-    const patch = 0.5 + 0.5 * Math.sin(x * 1.9 + 0.7) * Math.cos(y * 2.3 - x * 0.8 + 1);
+    const patch = 0.5 + 0.5 * Math.sin(x * 1.5 + 0.9) * Math.cos(y * 1.9 - x * 0.7 + 1);
     return low
       .clone()
       .lerp(teal, 0.18 + up * 0.92)
-      .lerp(moss, up * patch * 0.62)
-      .lerp(blue, (1 - up) * (1 - patch) * 0.6);
+      .lerp(moss, up * patch * 0.85)
+      .lerp(blue, (1 - up) * (1 - patch) * 0.85);
   };
 };
 
@@ -53,9 +55,16 @@ const bark = (light = 0) => (t: number, theta: number) =>
 
 const newBuilder = () => {
   const builder = new ToyBuilder();
-  // [how much this point follows the mouth, spare]. Nothing does unless it says so.
+  // [how much this point follows the mouth, 1 = bark]. On the mouth the second is the tooth's own length.
   builder.light = [0, 0];
   return builder;
+};
+
+/** A small eye lies in the leaves and looks out the way they do. */
+const onLeaves = (outline: readonly Point[], depth: number, centre: Vector3, x: number, y: number, size: number) => {
+  const z = (dx: number, dy: number) => puffFront(outline, depth, x + dx, y + dy);
+  const out = V((z(-0.1, 0) - z(0.1, 0)) / 0.2, (z(0, -0.1) - z(0, 0.1)) / 0.2, 1.5).normalize();
+  return { at: V(x, y, z(0, 0)).addScaledVector(out, -size * 0.28).add(centre), out };
 };
 
 /** A dark splintered hole in the bark, like the ones on his two smaller trees. */
@@ -110,8 +119,8 @@ const addMouth = (builder: ToyBuilder) => {
   const front = (x: number) => trunkFront(Math.min(1, Math.abs(x) / 1.0) * 0.98 * Math.sign(x), y);
   // Soft corners: closer to a pressed block than to a circle.
   const corner = (v: number) => Math.sign(v) * Math.abs(v) ** 0.74;
-  const place = (x: number, follow: number, lift: number, up = 0) => {
-    builder.light = [follow, 0];
+  const place = (x: number, follow: number, lift: number, up = 0, own = 0) => {
+    builder.light = [follow, own];
     return V(x, y + up, front(x) + lift);
   };
 
@@ -147,14 +156,14 @@ const addMouth = (builder: ToyBuilder) => {
     const [ivory, shade] = [new Color('#ece0c2'), new Color('#b49a78')];
     const ids = ([[-half, 0], [half, 0], [0, -length * side]] as const).map(([dx, dy], i) =>
       builder.vertex(
-        place(x + dx, root + dy, i === 2 ? 0.16 : 0.09),
+        place(x + dx, root, i === 2 ? 0.16 : 0.09, 0, dy),
         V(dx * 2, 0, 1).normalize(),
         i === 2 ? ivory : shade,
         [x + dx, root + dy],
         V(0, 0, 0.01)
       )
     );
-    const middle = builder.vertex(place(x, root - length * side * 0.2, 0.2), V(0, 0, 1), ivory, [x, root], V(0, 0, 0.01));
+    const middle = builder.vertex(place(x, root, 0.2, 0, -length * side * 0.2), V(0, 0, 1), ivory, [x, root], V(0, 0, 0.01));
     const turn = up ? [ids[0], ids[2], ids[1]] : [ids[0], ids[1], ids[2]];
     for (let i = 0; i < 3; i += 1) builder.triangle(turn[i], turn[(i + 1) % 3], middle);
   };
@@ -193,16 +202,25 @@ const addMouth = (builder: ToyBuilder) => {
   builder.bone = PART.still;
 };
 
+/** Bark that goes up into the leaves and turns into leaf at the end, like veins. */
+const vein = (t: number, theta: number) => bark(0.08)(t * 0.4, theta).lerp(new Color('#2f6d68'), Math.max(0, t * 1.5 - 0.62));
+
 export const createGreatTree = (): TreeShape => {
   const builder = newBuilder();
   const { wide, y, deep } = TRUNK;
+  const canopyY = 5.35;
+  const canopy = fromSheet(GREAT_CANOPY, GREAT_CENTRE, PIXELS);
+  const depth = 1.75;
+  builder.light = [0, 1];
+  // It ends inside the leaves, narrower again, so no cut edge is ever seen.
+  const rings = [...wide, 1.5];
   builder.loft({
-    path: y.map((height, i) => V([0.12, 0.04, 0, 0, 0.04, 0.1][i], height, 0)),
+    path: [...y, 5.1].map((height, i) => V([0.12, 0.04, 0, 0, 0.04, 0.1, 0.1][i], height, 0)),
     profile: (t) => {
-      const w = wide[Math.round(t * 5)];
-      return [w, w * deep];
+      const i = Math.round(t * 6);
+      return [rings[i], rings[i] * (i === 6 ? 0.5 : i === 5 ? 0.78 : deep)];
     },
-    sides: 13,
+    sides: 15,
     paint: bark()
   });
   // Two roots that hold the ground, so the trunk grows out of it.
@@ -214,43 +232,52 @@ export const createGreatTree = (): TreeShape => {
       paint: bark(0.05)
     });
   }
-  const canopyY = 5.35;
   builder.bone = PART.canopy;
   builder.sway = 1;
-  addPuff(builder, {
-    outline: fromSheet(GREAT_CANOPY, GREAT_CENTRE, PIXELS),
-    depth: 1.75,
-    around: 44,
-    rings: 5,
-    at: V(0, canopyY, -0.1),
-    paint: leaves(3.7)
-  });
+  // Their ink is thinner than the one round the tree; see `createForestInk`.
+  builder.light = [-1, 1];
+  // The branches fan out over the leaves like a vase, some of them in two, and
+  // sink into them: they are veins of the crown, not spikes in front of it.
+  const branch = (from: Point, over: Point, to: Point, wideAt: number) => {
+    const count = 9;
+    builder.loft({
+      path: Array.from({ length: count }, (_, i) => {
+        const t = i / (count - 1);
+        const [x, up] = [0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * over[k] + t * t * to[k]);
+        const leaf = puffFront(canopy, depth, x, up - canopyY);
+        const trunk = up < 4.5 ? trunkFront(x, up) : -1;
+        return V(x, up, Math.max(leaf, trunk) - 0.03 * t - wideAt * 0.9 * Math.max(0, 1 - t * 4));
+      }),
+      profile: (t) => [wideAt * (1 - t) ** 0.85 + 0.008, wideAt * 0.6 * (1 - t) ** 0.85 + 0.012],
+      sides: 6,
+      paint: vein
+    });
+  };
+  for (const [from, over, to, w] of [
+    [[-0.9, 3.3], [-1.5, 4.7], [-2.45, 5.2], 0.2], [[-0.7, 3.35], [-1.05, 5.0], [-1.95, 5.95], 0.2], [[-0.5, 3.4], [-0.55, 5.1], [-1.15, 6.3], 0.19],
+    [[-0.17, 3.4], [-0.1, 5.1], [-0.42, 6.5], 0.18], [[0.17, 3.4], [0.15, 5.0], [0.4, 6.35], 0.18], [[0.5, 3.4], [0.6, 5.1], [1.2, 6.3], 0.19],
+    [[0.7, 3.35], [1.1, 4.9], [2.0, 5.75], 0.2], [[0.9, 3.3], [1.55, 4.6], [2.55, 5.0], 0.2],
+    // The forks.
+    [[-1.3, 5.02], [-1.42, 5.6], [-1.6, 6.35], 0.09], [[-0.52, 5.0], [-0.72, 5.5], [-0.8, 6.0], 0.08], [[0.1, 5.0], [0.0, 5.5], [0.02, 6.1], 0.08],
+    [[0.72, 5.15], [0.72, 5.7], [0.8, 6.45], 0.09], [[1.35, 5.0], [1.6, 5.2], [2.1, 5.3], 0.09]
+  ] as ReadonlyArray<[Point, Point, Point, number]>) {
+    branch(from, over, to, w);
+  }
+  builder.light = [0, 0];
+  addPuff(builder, { outline: canopy, depth, around: 44, rings: 5, at: V(0, canopyY, 0), paint: leaves(3.7) });
   builder.sway = 0;
   builder.bone = PART.still;
-  // The branches that fan out under the leaves, like veins.
-  for (const [x, up, z, r] of [
-    [-1.7, 5.5, 1.62, 0.2], [-0.95, 6.05, 1.72, 0.17], [-0.2, 6.2, 1.76, 0.18], [0.6, 6.15, 1.74, 0.17], [1.35, 5.75, 1.66, 0.19], [2.0, 5.25, 1.45, 0.16]
-  ] as const) {
-    builder.loft({
-      path: bow(V(x * 0.42, 3.55, 0.82), V(x * 0.55, 4.5, 1.7), V(x, up, z), 5),
-      profile: (t) => [r * (1 - t) ** 0.7 + 0.01, r * 0.8 * (1 - t) ** 0.7 + 0.01],
-      sides: 5,
-      paint: bark(0.02)
-    });
-  }
   addMouth(builder);
-  const seat = (px: number, py: number, z: number, size: number, tilt: number): EyeSeat => ({
-    at: V((px - GREAT_CENTRE[0]) / PIXELS, canopyY + (GREAT_CENTRE[1] - py) / PIXELS, z),
-    size,
-    tilt,
-    kind: 1
-  });
+  const seat = (px: number, py: number, size: number, tilt: number): EyeSeat => {
+    const [[x, up]] = fromSheet([[px, py]], GREAT_CENTRE, PIXELS);
+    return { ...onLeaves(canopy, depth, V(0, canopyY, 0), x, up, size), size, tilt, kind: 1 };
+  };
   return {
     builder,
     // His five small eyes in the leaves, where he drew them.
     eyes: [
-      seat(140, 145, 0.95, 0.21, 0.5), seat(300, 292, 0.86, 0.23, 0.1), seat(414, 70, 1.05, 0.22, 0.45),
-      seat(690, 150, 1.1, 0.24, 0.12), seat(765, 262, 0.72, 0.19, -0.1)
+      seat(148, 155, 0.2, 0.6), seat(300, 284, 0.23, 0.12), seat(418, 86, 0.22, 0.45),
+      seat(690, 150, 0.25, 0.12), seat(755, 258, 0.2, -0.08)
     ],
     mouth: V(0, MOUTH.y, trunkFront(0, MOUTH.y) + 0.15),
     middle: 4.2,
@@ -272,6 +299,7 @@ export const createEyeTree = (): TreeShape => {
   const at = (px: number, py: number, z = 0) => V((px - 860) / PIXELS, (640 - py) / PIXELS, z);
   const path = [at(752, 700), at(772, 625), at(812, 545), at(852, 470), at(872, 405), at(846, 345), at(884, 262)];
   const half = [0.86, 0.72, 0.5, 0.42, 0.42, 0.36, 0.26];
+  builder.light = [0, 1];
   builder.loft({ path, profile: (t) => [half[Math.round(t * 6)], half[Math.round(t * 6)] * 0.82], sides: 9, paint: bark(0.02) });
   // The broken branch that sticks out at the neck.
   builder.loft({
@@ -280,6 +308,7 @@ export const createEyeTree = (): TreeShape => {
     sides: 6,
     paint: bark(0.1)
   });
+  builder.light = [0, 0];
   const wound = ([[852, 384], [866, 402], [874, 386], [884, 410], [898, 404], [876, 446], [862, 470], [856, 496], [848, 480], [840, 492], [836, 474], [846, 440]] as const).map(
     ([x, y]): Point => {
       const p = at(x, y);
@@ -300,7 +329,7 @@ export const createEyeTree = (): TreeShape => {
   });
   return {
     builder,
-    eyes: [{ at: V(centre.x + 0.2, centre.y - 0.36, 0.76), size: 0.66, tilt: 0.14, kind: 0 }],
+    eyes: [{ at: V(centre.x + 0.1, centre.y - 0.34, 0.7), size: 0.63, tilt: 0.14, kind: 0 }],
     middle: 3.4,
     reach: 3.4,
     ink: 0.032
@@ -318,12 +347,14 @@ export const createMushroomTree = (): TreeShape => {
   const builder = newBuilder();
   const at = (px: number, py: number, z = 0) => V((px - 190) / PIXELS, (640 - py) / PIXELS, z);
   const half = [0.74, 0.52, 0.34, 0.3, 0.32];
+  builder.light = [0, 1];
   builder.loft({
     path: [at(268, 700), at(240, 610), at(205, 520), at(176, 440), at(150, 385)],
     profile: (t) => [half[Math.round(t * 4)], half[Math.round(t * 4)] * 0.85],
     sides: 8,
     paint: bark(0.04)
   });
+  builder.light = [0, 0];
   const wound = ([[156, 480], [172, 488], [180, 466], [190, 482], [206, 484], [204, 498], [212, 512], [192, 504], [180, 514], [172, 502], [160, 498]] as const).map(
     ([x, y]): Point => {
       const p = at(x, y);
@@ -334,8 +365,9 @@ export const createMushroomTree = (): TreeShape => {
   const centre = at(...(MUSHROOM_CENTRE as [number, number]));
   builder.bone = PART.canopy;
   builder.sway = 1;
+  const canopy = fromSheet(MUSHROOM_CANOPY, MUSHROOM_CENTRE, PIXELS);
   addPuff(builder, {
-    outline: fromSheet(MUSHROOM_CANOPY, MUSHROOM_CENTRE, PIXELS),
+    outline: canopy,
     depth: 0.92,
     around: 28,
     rings: 4,
@@ -344,7 +376,7 @@ export const createMushroomTree = (): TreeShape => {
   });
   return {
     builder,
-    eyes: [{ at: V(centre.x - 0.62, centre.y + 0.12, 0.7), size: 0.2, tilt: 0.1, kind: 1 }],
+    eyes: [{ ...onLeaves(canopy, 0.92, centre, -0.6, 0.18, 0.2), size: 0.2, tilt: 0.1, kind: 1 }],
     middle: 2.2,
     reach: 2.4,
     ink: 0.03

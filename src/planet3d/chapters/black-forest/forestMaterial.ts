@@ -33,12 +33,13 @@ export const EMBER = '#ff7a22';
 export type ForestKind = 'tree' | 'plant' | 'spear' | 'still' | 'thorn';
 
 const moves: Record<ForestKind, string> = {
-  // Shut, the mouth is a soft line of teeth; open, the whole drawing.
+  // Shut, the mouth is an almond of small teeth, as he drew it; open, the whole drawing.
   tree: /* glsl */ `
     vec3 moved(vec3 p) {
       if (aBone > 1.5) {
-        float open = mix(0.19, 1.0, aTrait.x);
-        p.y += aLight.x * open;
+        float across = min(1.0, abs(p.x) / 0.92);
+        float slit = 0.30 * sqrt(1.0 - across * across);
+        p.y += aLight.x * mix(slit, 1.0, aTrait.x) + aLight.y * mix(0.50, 1.0, aTrait.x);
         p.x *= mix(1.10, 1.0, aTrait.x);
       } else if (aBone > 0.5) {
         p.xy *= 1.0 + 0.016 * aTrait.y;
@@ -94,7 +95,8 @@ export const placeGlsl = (kind: ForestKind) => /* glsl */ `
 
 // In the shader, from top to bottom:
 // - Two pencils, as in his coloured sheet: dark strokes, and light ones over them.
-// - His trees are scribbled over and over, until no paper is left.
+// - His trees are scribbled over and over, until no paper is left; blue lines run up the bark.
+// - The caps of the fungi have pale spots, so that they are mushrooms from above too.
 // - The ember at the bottom of the mouth breathes; it is never a flash.
 export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUniforms, kind: ForestKind, markScale = 0.5) =>
   new ShaderMaterial({
@@ -105,12 +107,14 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
     vertexShader: /* glsl */ `
       ${placeGlsl(kind)}
       attribute vec2 aMark; attribute float aGlow;
-      varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vTrait; varying float vPart;
+      varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vTrait; varying float vPart; varying vec2 vSkin;
       void main() {
         mat4 place = modelMatrix * instanceMatrix;
         vec4 world = place * vec4(moved(position), 1.0);
         world.xyz = windy(world.xyz);
         vWorld = world.xyz; vColour = color; vMark = aMark; vGlow = aGlow; vTrait = aTrait; vPart = aBone;
+        vSkin = aLight;
+        ${kind === 'tree' ? 'vSkin.x = 0.0; if (aBone > 1.5) vSkin.y = 0.0; if (vSkin.y > 0.5) vMark = position.xy * vec2(1.5, 0.55) + position.z * 0.6;' : ''}
         vNormalW = normalize(mat3(place) * normal);
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
@@ -118,7 +122,7 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
       ${lightingGlsl}
       uniform sampler2D uDetail; uniform sampler2D uPatina;
       uniform float uMarkScale; uniform vec3 uGlowTone; uniform vec3 uEmber; uniform vec4 uWarm; uniform float uFog; uniform vec3 uSkyLow;
-      varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vTrait; varying float vPart;
+      varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vTrait; varying float vPart; varying vec2 vSkin;
       void main() {
         vec3 n = normalize(vNormalW);
         vec3 view = normalize(cameraPosition - vWorld);
@@ -134,6 +138,9 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
           albedo *= 1.26 - over.x * 0.62;
           albedo *= 0.88 + dense.x * 0.50;
           albedo += vec3(0.010, 0.026, 0.060) * smoothstep(0.35, 0.75, dense.y);
+          float vein = texture2D(uPatina, vec2(vMark.x * 0.30 + vTrait.w, vMark.y * 0.10)).g;
+          vein = abs(fract(vMark.x * 1.1 + vein * 1.7) - 0.5);
+          albedo = mix(albedo, vec3(0.016, 0.050, 0.150), vSkin.y * smoothstep(0.10, 0.03, vein) * (0.45 + 0.5 * dense.x));
           albedo *= 0.86 + 0.26 * texture2D(uPatina, vMark * 0.11 + vTrait.w).r;`
             : ''
         }
@@ -150,6 +157,14 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
             : kind === 'plant'
               ? /* glsl */ `
           float open = clamp(vTrait.x, 0.0, 1.0);
+          if (vSkin.x > 0.5) {
+            float spot = smoothstep(0.27, 0.22, distance(vMark, vec2(0.10, 0.06)));
+            for (int i = 0; i < 5; i++) {
+              float turn = float(i) * 1.2566 + 0.5;
+              spot = max(spot, smoothstep(0.20, 0.15, distance(vMark, vec2(cos(turn), sin(turn)) * 0.66) + 0.05 * sin(float(i) * 4.0)));
+            }
+            lit = mix(lit, vec3(0.66, 0.80, 0.64) * (0.34 + 0.40 * uKey) * mix(0.42, 1.0, open), spot * 0.85);
+          }
           lit *= mix(0.72, 1.12, open);
           float front = clamp(dot(n, view), 0.0, 1.0);
           emission += mix(uGlowTone, vec3(1.0, 1.0, 0.86), 0.30 * front) * vGlow * open * (0.62 + 0.20 * uPulse + 0.6 * vTrait.y + 0.7 * vTrait.w);
@@ -187,7 +202,9 @@ export const createForestInk = (uniforms: WorldUniforms, forest: ForestUniforms,
         vec4 world = place * vec4(moved(position), 1.0);
         world.xyz = windy(world.xyz);
         vAway = distance(cameraPosition, world.xyz);
-        world.xyz += normalize(mat3(place) * aHull) * (uThickness + vAway * 0.0011);
+        float line = uThickness + vAway * 0.0011;
+        ${kind === 'tree' ? 'if (aLight.x < -0.5) line *= 0.55 * (1.0 - aAlong) * smoothstep(0.1, 0.35, aAlong);' : ''}
+        world.xyz += normalize(mat3(place) * aHull) * line;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `

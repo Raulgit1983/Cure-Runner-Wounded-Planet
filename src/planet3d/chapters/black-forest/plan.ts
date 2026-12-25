@@ -28,6 +28,9 @@ export const PATH_CLEARANCE = 1.6;
 /** Beside the path, on the player's side, nothing may be taller than this. */
 export const LOW_GROWTH = 0.95;
 
+/** A group of fungi of size 1 is this tall. */
+export const FUNGI_HEIGHT = 0.81;
+
 export const directionOf = ({ angle, latitude }: Pick<Spot, 'angle' | 'latitude'>): Direction => [
   Math.sin(angle) * Math.cos(latitude),
   Math.cos(angle) * Math.cos(latitude),
