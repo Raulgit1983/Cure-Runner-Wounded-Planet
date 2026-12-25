@@ -166,8 +166,8 @@ export const bowed = (hz: number, below: number, bow = 9.3) =>
  * How hard it is played, 0..1, from how loud it is asked to be and how much it
  * leans. It changes the colour, never the peak.
  */
-export const forceOf = ({ level, accent = 0.6 }: Pick<Note, 'level' | 'accent'>) =>
-  Math.max(0, Math.min(1, 0.1 + 0.5 * Math.min(1.2, level / 0.32) + 0.35 * accent));
+export const forceOf = ({ level, accent = 0.6, force }: Pick<Note, 'level' | 'accent' | 'force'>) =>
+  force ?? Math.max(0, Math.min(1, 0.1 + 0.5 * Math.min(1.2, level / 0.32) + 0.35 * accent));
 
 /** The last moment of a note: 12% of it, never more than a breath. */
 export const releaseOf = (seconds: number) => Math.min(0.045, seconds * 0.12);

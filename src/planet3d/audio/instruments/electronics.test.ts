@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { airTable, BED_RATE, DUST_EACH_SECOND, dustTable, padOpening, subPartials } from './electronics';
-import { midiToHz } from './kit';
+import { airTable, BED_RATE, DUST_EACH_SECOND, dustTable, PAD_TONE, subPartials } from './electronics';
+import { midiToHz, openingOf } from './kit';
 
 describe('the sub', () => {
   it('is a round tone that also says something a phone can say', () => {
@@ -17,11 +17,11 @@ describe('the sub', () => {
 
 describe('the pad', () => {
   it('opens with the light and stays inside the first version of itself', () => {
-    expect(padOpening(-1)).toBe(padOpening(0));
-    expect(padOpening(2)).toBe(padOpening(1));
-    for (let light = 0.1; light <= 1; light += 0.1) expect(padOpening(light)).toBeGreaterThan(padOpening(light - 0.1));
-    expect(padOpening(0)).toBeGreaterThan(240);
-    expect(padOpening(1)).toBeLessThan(2500);
+    expect(openingOf(PAD_TONE, -1)).toBe(openingOf(PAD_TONE, 0));
+    expect(openingOf(PAD_TONE, 2)).toBe(openingOf(PAD_TONE, 1));
+    for (let light = 0.1; light <= 1; light += 0.1) expect(openingOf(PAD_TONE, light)).toBeGreaterThan(openingOf(PAD_TONE, light - 0.1));
+    expect(openingOf(PAD_TONE, 0)).toBeGreaterThan(240);
+    expect(openingOf(PAD_TONE, 1)).toBeLessThan(2500);
   });
 });
 

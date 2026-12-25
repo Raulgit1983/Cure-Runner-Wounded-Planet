@@ -1,4 +1,4 @@
-import { midiToHz, type Instrument, type InstrumentKit } from './kit';
+import { midiToHz, openingOf, type Instrument, type InstrumentKit, type Manner } from './kit';
 import { finish, onePole, seeded, toBuffer } from './seeded';
 
 /**
@@ -13,6 +13,8 @@ import { finish, onePole, seeded, toBuffer } from './seeded';
 export interface Bed {
   /** How present it is, moving there over about `seconds`. Near its peak, as with any note; 0 stops its work. */
   level(at: number, level: number, seconds?: number): void;
+  /** Computes its table now, instead of when it is first heard. */
+  prepare?(): void;
   dispose(): void;
 }
 export interface Pad extends Bed {
@@ -58,19 +60,20 @@ const workshop = (context: BaseAudioContext) => {
   };
 };
 
-/** Where the lowpass of the pad stands for a light between 0 and 1, in Hz. */
-export const padOpening = (light: number) => 340 + 2000 * Math.min(1, Math.max(0, light)) ** 1.3;
+/** Where the lowpass of the pad stands in the dark and in full light, in Hz. */
+export const PAD_TONE = [340, 2340, 1.3] as const;
 const PAD_VOICES = 4;
 /** Makes a chord of three voices, half open, peak near the level it is asked for. */
 const PAD_SCALE = 1.05;
 
-export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1): Pad => {
+export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, manner: Manner = {}): Pad => {
+  const { opens = 0.12, closes = 0.02, tone = PAD_TONE, seats } = manner;
   const { context } = kit;
   const shop = workshop(context);
   const volume = shop.gain(loudness * PAD_SCALE, to);
   // Two gentle filters in a row: the edge of the saw goes and the wood stays.
-  const near = shop.filter('lowpass', padOpening(0), 0.7, volume);
-  const far = shop.filter('lowpass', padOpening(0) * 2.6, 0.5, near);
+  const near = shop.filter('lowpass', tone[0], 0.7, volume);
+  const far = shop.filter('lowpass', tone[0] * 2.6, 0.5, near);
   const gate = shop.gain(0, far);
 
   const sources: OscillatorNode[] = [];
@@ -94,8 +97,18 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1): Pa
   breath.connect(near.detune);
   breath.connect(far.detune);
 
+  const sides = seats && shop.keep(context.createChannelMerger(2));
+  sides?.connect(gate);
   const voices = Array.from({ length: PAD_VOICES }, (_, index) => {
-    const share = shop.gain(index < 3 ? 1 : 0, gate);
+    const share = shop.gain(index < 3 ? 1 : 0, sides ? undefined : gate);
+    if (sides) {
+      const turn = (((seats[index] ?? 0) + 1) * Math.PI) / 4;
+      [Math.cos(turn), Math.sin(turn)].forEach((side, ear) => {
+        const seat = shop.gain(side * Math.SQRT2);
+        share.connect(seat);
+        seat.connect(sides, 0, ear);
+      });
+    }
     const pair = [-5, 6].map((cents, side) => {
       const voice = oscillator(index === 0 ? 'triangle' : 'sawtooth', 110);
       voice.detune.value = cents + (index - 1.5) * 0.8;
@@ -123,16 +136,16 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1): Pa
       begun = true;
     },
     open(at) {
-      gate.gain.setTargetAtTime(1, kit.soon(at), 0.12);
+      gate.gain.setTargetAtTime(1, kit.soon(at), opens);
     },
     close(at, ringing) {
-      gate.gain.setTargetAtTime(0, kit.soon(at), ringing ? 0.55 : 0.02);
+      gate.gain.setTargetAtTime(0, kit.soon(at), ringing ? 0.55 : closes);
     },
     brightness(at, next) {
       if (Math.abs(next - light) < 0.01) return;
       light = next;
-      near.frequency.setTargetAtTime(padOpening(light), at, 0.5);
-      far.frequency.setTargetAtTime(padOpening(light) * 2.6, at, 0.5);
+      near.frequency.setTargetAtTime(openingOf(tone, light), at, 0.5);
+      far.frequency.setTargetAtTime(openingOf(tone, light) * 2.6, at, 0.5);
     },
     level(at, level, seconds = 0.6) {
       volume.gain.setTargetAtTime(level * PAD_SCALE, at, seconds / 3);
@@ -251,10 +264,15 @@ const rounds = (kit: InstrumentKit, table: () => AudioBuffer, speeds: readonly n
   };
 };
 
-/** Something a table is computed for only when a world wants it. */
-const once = <T>(make: () => T) => {
-  let made: T | null = null;
-  return () => (made ??= make());
+/** Tables that are computed only when a world wants them. */
+const beds = new WeakMap<InstrumentKit, Map<string, AudioBuffer>>();
+/** One table for a whole band, however many worlds use it. */
+const once = (kit: InstrumentKit, name: string, make: () => Float32Array) => () => {
+  const made = beds.get(kit) ?? new Map<string, AudioBuffer>();
+  beds.set(kit, made);
+  let table = made.get(name);
+  if (!table) made.set(name, (table = toBuffer(kit.context, [make()], BED_RATE)));
+  return table;
 };
 
 /** A bed of dust. Meant for a level of about 0.01 to 0.03. */
@@ -263,10 +281,11 @@ export const createDust = (kit: InstrumentKit, to: AudioNode): Bed => {
   const volume = shop.gain(0, to);
   const tone = shop.filter('lowpass', 5200, 0.4, volume);
   const far = shop.gain(0.6, tone);
-  const table = once(() => toBuffer(kit.context, [dustTable(BED_RATE, BED_SECONDS)], BED_RATE));
+  const table = once(kit, 'dust', () => dustTable(BED_RATE, BED_SECONDS));
   const bed = rounds(kit, table, [1, 0.79], [tone, far], volume, 1);
   return {
     level: bed.level,
+    prepare: table,
     dispose() {
       bed.stop(kit.context.currentTime);
       shop.dispose();
@@ -314,10 +333,11 @@ export const createAir = (kit: InstrumentKit, to: AudioNode, kind: keyof typeof 
     slow.push(tide);
     return pipe;
   });
-  const table = once(() => toBuffer(context, [airTable(BED_RATE, BED_SECONDS)], BED_RATE));
+  const table = once(kit, 'air', () => airTable(BED_RATE, BED_SECONDS));
   const bed = rounds(kit, table, [1, 0.83], inputs, volume, weather.scale);
   return {
     level: bed.level,
+    prepare: table,
     tune(at, midi) {
       voices.forEach((pipe, index) => pipe.frequency.setTargetAtTime(midiToHz(midi + 7 * index), kit.soon(at), 0.8));
     },

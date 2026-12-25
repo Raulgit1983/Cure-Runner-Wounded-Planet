@@ -190,7 +190,7 @@ export const strokesAt = ({ score, phrase, at, answering, open }: Place, players
 export const pitchesOf = (score: WrittenScore) => {
   const phrases = Object.values(score.phrases);
   const tune = phrases.flatMap(({ notes }) => notes.map(({ step }) => midiOf(score, step)));
-  const band = { bass: [] as number[], figure: [] as number[], bell: [0, 2, 4, 7].map((step) => midiOf(score, step) + 12) };
+  const band = { bass: [] as number[], figure: [] as number[], pad: [] as number[], bell: [0, 2, 4, 7].map((step) => midiOf(score, step) + 12) };
   for (const phrase of phrases) {
     for (let at = 0; at < phraseBeats(score); at += 1 / STEPS_PER_BEAT) {
       const place = { score, phrase, at, entry: 0, answering: false, open: false };
@@ -200,6 +200,7 @@ export const pitchesOf = (score: WrittenScore) => {
     for (const degree of phrase.chords.flat()) {
       band.bass.push(voicingOf(score, degree).bass);
       band.figure.push(...voicingOf(score, degree).figure);
+      band.pad.push(...voicingOf(score, degree).pad);
     }
   }
   const each = (midis: readonly number[]) => [...new Set(midis)].sort((a, b) => a - b);
@@ -208,6 +209,7 @@ export const pitchesOf = (score: WrittenScore) => {
     memory: each(tune.flatMap((midi) => [midi - 12, midi])),
     bass: each(band.bass),
     figure: each(band.figure),
-    bell: each(band.bell)
+    bell: each(band.bell),
+    pad: each(band.pad)
   };
 };

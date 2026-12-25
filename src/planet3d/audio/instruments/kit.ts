@@ -43,6 +43,19 @@ export interface Body {
   trembles?: number;
 }
 
+/** How something that holds chords comes, goes and opens. What is missing is as its maker left it. */
+export interface Manner {
+  /** Time constants, in seconds: of its entry, and of its end in a written silence. */
+  opens?: number;
+  closes?: number;
+  /** Its lowpass in Hz in the dark and in full light, and how the light bends between them (1: straight). */
+  tone?: readonly [dark: number, lit: number, bend: number];
+  /** Where each voice sits, from the lowest, -1 left to 1 right. Strings have seats of their own. */
+  seats?: readonly number[];
+}
+export const openingOf = ([dark, lit, bend]: NonNullable<Manner['tone']>, light: number) =>
+  dark + (lit - dark) * Math.min(1, Math.max(0, light)) ** bend;
+
 export type Instrument = (to: AudioNode, note: Note) => void;
 /**
  * A struck or plucked instrument may play from tables it computes itself.

@@ -250,7 +250,12 @@ const ASIDE = 0.25;
 /** A tempo has to stay this long before the echo follows it: a stumble is over sooner. */
 const BELIEVES = 1.1;
 
-export const createSpace = (context: BaseAudioContext, destination: AudioNode = context.destination): Space => {
+/** `later` takes the work of each room, to do it when there is time: until then that room is silent. */
+export const createSpace = (
+  context: BaseAudioContext,
+  destination: AudioNode = context.destination,
+  later: (work: () => void) => void = (work) => work()
+): Space => {
   const nodes: AudioNode[] = [];
   const keep = <T extends AudioNode>(node: T) => {
     nodes.push(node);
@@ -317,7 +322,9 @@ export const createSpace = (context: BaseAudioContext, destination: AudioNode = 
     const convolver = keep(context.createConvolver());
     // The tables already have their right strength.
     convolver.normalize = false;
-    convolver.buffer = toBuffer(context, answerOf(place, context.sampleRate));
+    later(() => {
+      convolver.buffer = toBuffer(context, answerOf(place, context.sampleRate));
+    });
     convolver.connect(returns);
     const input = channels(gain(1), 2);
     input.connect(channels(filter('highpass', place.mud, 0.6, convolver), 2));

@@ -388,9 +388,9 @@ const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
     return hand / 32768 - 1;
   };
 
-  const play: Instrument = (to, { at, seconds, midi, level, accent }) => {
+  const play: Instrument = (to, { at, seconds, midi, level, accent, force }) => {
     const strike = strikeFor(midi);
-    const touch = Math.min(1, Math.max(0, accent ?? level / 0.6));
+    const touch = Math.min(1, Math.max(0, force ?? accent ?? level / 0.6));
     const start = kit.soon(at);
     const end = Math.max(start + 0.06, at + seconds);
     const release = Math.min(LET_GO, seconds * 0.12);

@@ -1,4 +1,4 @@
-import { midiToHz, type Instrument, type InstrumentKit, type Note, type Prepared } from './kit';
+import { midiToHz, openingOf, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
 import {
   addModes,
   addPuff,
@@ -212,18 +212,21 @@ export interface StringEnsemble {
 const FOR_BARS = 3600;
 /** The hands slide this far, in semitones; for more they lift the bow. */
 const SLIDE = 5;
+/** Its lowpass, in Hz: dark, lit, and the bend between them. */
+export const SECTION_TONE = [650, 5250, 1.4] as const;
 
 /**
  * The pad of the band. A voice is one source that goes round its table (five
  * players in it) and a volume; it is there only while its note is held.
  */
-export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 0.3): StringEnsemble => {
+export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 0.3, manner: Manner = {}): StringEnsemble => {
   const { context } = kit;
+  const { opens = 0.06, closes = 0.02, tone: law = SECTION_TONE } = manner;
   const tone = context.createBiquadFilter();
   const loud = context.createGain();
   tone.type = 'lowpass';
   tone.Q.value = -2;
-  tone.frequency.value = 650;
+  tone.frequency.value = law[0];
   loud.gain.value = 0.62;
   tone.connect(loud).connect(to);
 
@@ -277,7 +280,7 @@ export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 
     // The old bows let go only when the new ones can be heard.
     for (const voice of leaving) lift(voice, start + 0.05, 0.11);
     voices = staying;
-    for (const midi of coming) begin(midi, start, 0.06);
+    for (const midi of coming) begin(midi, start, opens);
   };
 
   return {
@@ -293,13 +296,13 @@ export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 
     close(at, ringing) {
       opened = false;
       const start = kit.soon(at);
-      for (const voice of voices) lift(voice, start, ringing ? 0.55 : 0.02);
+      for (const voice of voices) lift(voice, start, ringing ? 0.55 : closes);
       voices = [];
     },
     light(now, light) {
       if (Math.abs(light - lit) < 0.01) return;
       lit = light;
-      tone.frequency.setTargetAtTime(650 + 4600 * light ** 1.4, now, 0.5);
+      tone.frequency.setTargetAtTime(openingOf(law, light), now, 0.5);
       loud.gain.setTargetAtTime(0.62 + 0.38 * light, now, 0.6);
     },
     prepare: sectionTables(kit).prepare,
@@ -346,7 +349,7 @@ export const createCello = (kit: InstrumentKit): Instrument => {
     if (known) return known;
     let next = to;
     for (const { type, hz, Q, gain = 0 } of [...CELLO_BOX].reverse()) {
-      const filter = context.createBiquadFilter();
+      const filter = kit.keep(context.createBiquadFilter());
       filter.type = type;
       filter.frequency.value = hz;
       filter.Q.value = Q;

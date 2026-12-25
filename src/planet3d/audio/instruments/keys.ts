@@ -63,6 +63,14 @@ export const createFeltPiano = (kit: InstrumentKit): Prepared => {
   const { context } = kit;
   const tables = tablesFor(kit, PIANO_EVERY, PIANO_RATE, (midi) => [pianoTable(midi)]);
   let damper: AudioBuffer | null = null;
+  const damperOf = () => {
+    if (!damper) {
+      const samples = damperTable();
+      damper = context.createBuffer(1, samples.length, PIANO_RATE);
+      damper.getChannelData(0).set(samples);
+    }
+    return damper;
+  };
   const play: Prepared = (to, note) => {
     const { seconds, midi, level } = note;
     const start = kit.soon(note.at);
@@ -81,18 +89,16 @@ export const createFeltPiano = (kit: InstrumentKit): Prepared => {
     kit.run(source, start, end, [felt, envelope]);
 
     if (seconds < DAMPER_FROM || rings <= seconds) return;
-    if (!damper) {
-      const samples = damperTable();
-      damper = context.createBuffer(1, samples.length, PIANO_RATE);
-      damper.getChannelData(0).set(samples);
-    }
     const lands = context.createBufferSource();
     const quiet = context.createGain();
-    lands.buffer = damper;
+    lands.buffer = damperOf();
     quiet.gain.value = level * 0.012;
     lands.connect(quiet).connect(to);
     kit.run(lands, start + seconds - releaseOf(seconds), start + seconds + 0.04, [quiet]);
   };
-  play.prepare = tables.prepare;
+  play.prepare = (midis) => {
+    tables.prepare(midis);
+    damperOf();
+  };
   return play;
 };

@@ -10,7 +10,7 @@ import { createSongMemory } from '../../scores/songMemory';
 import { songs } from '../../scores/songs';
 import { midiToHz } from '../arrangement';
 import { createChapterMusic } from '../chapterMusic';
-import type { Mix, Part } from '../voices';
+import { PARTS, type Mix, type Part } from '../voices';
 
 /**
  * Nobody here can listen, so the songs are rendered as fast as the machine can
@@ -168,7 +168,7 @@ export const render = async (id: ChapterId, { only, trips = false, phone = false
   const mix: Mix = {};
   if (only) for (const part of PARTS) mix[part] = part === only ? 1 : 0;
   const perform = (context: BaseAudioContext, to: AudioNode) => {
-    const music = createChapterMusic(songs[id], context, to, mix);
+    const music = createChapterMusic(songs[id], context, to, { mix, atOnce: true });
     return id === 'chomper' ? encounterOf(music) : runOf(id, music, trips);
   };
   // Once on paper, to know how long it lasts.
@@ -199,7 +199,7 @@ export const render = async (id: ChapterId, { only, trips = false, phone = false
   return { data, lead: played.lead, finaleAt: played.finaleAt, seconds: plan.seconds };
 };
 
-export const PARTS: readonly Part[] = ['lead', 'memory', 'heart', 'tap', 'bass', 'pad', 'figure', 'bell', 'cue'];
+export { PARTS };
 const decibels = (value: number) => 20 * Math.log10(Math.max(1e-6, value));
 
 /** Peak, samples at full scale, and the level while it sounds. */

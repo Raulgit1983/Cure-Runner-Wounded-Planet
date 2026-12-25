@@ -38,10 +38,10 @@ interface Performance {
 }
 
 /** A whole song played by the autopilot at `fps`, with the ending after it. */
-const perform = (id: ChapterId, fps = 60, jitter = 0, takes = true): Performance => {
+const perform = (id: ChapterId, fps = 60, jitter = 0, takes = true, variant?: string): Performance => {
   const score = songs[id];
   const context = new FakeContext();
-  const music: ChapterMusic = createChapterMusic(score, context.asContext, context.out);
+  const music: ChapterMusic = createChapterMusic(score, context.asContext, context.out, { variant });
   const memory = createSongMemory(score);
   const model = createRunModel({ score, lights });
   const pilot = createAutopilot();
@@ -88,10 +88,13 @@ const inOrder = (asked: Asked[]) => [...asked].sort((a, b) => a.at - b.at);
 /** How loud a sound is at that time: its loudest source. */
 const heard = ({ sources }: Asked, time: number) => Math.max(...sources.map((source) => loudness(source, time)));
 
-const runs = ['wounded-planet', 'moonlight-mountain', 'black-forest'] as const;
+/** Every band that plays a run: three of them want the first planet. */
+const runs = [
+  ['wounded-planet', 'a'], ['wounded-planet', 'b'], ['wounded-planet', 'c'], ['moonlight-mountain', ''], ['black-forest', '']
+] as const;
 
-describe.each(runs)('the sound of %s', (id) => {
-  const { context, taken, secondsOf, start } = perform(id);
+describe.each(runs)('the sound of %s %s', (id, variant) => {
+  const { context, taken, secondsOf, start } = perform(id, 60, 0, true, variant || undefined);
 
   it('gives every head its own sound on its beat, for exactly its value', () => {
     const lead = inOrder(all(context, 'lead'));
@@ -103,11 +106,21 @@ describe.each(runs)('the sound of %s', (id) => {
       expect(Math.abs(sound.at - from)).toBeLessThan(0.001);
       expect(sound.seconds).toBeCloseTo(to - from, 6);
       expect(sound.midi).toBe(midi);
-      // And that is what the instrument does with it: it is there at once, sings
-      // until just before the end, and is gone when the next one starts.
-      expect(Math.abs(Math.min(...sound.sources.map(({ startsAt }) => startsAt)) - from)).toBeLessThan(0.001);
+      // And that is what the instruments do with it: they are there at once, fall
+      // back to a plateau, keep it until just before the end, and are gone when
+      // the next one starts.
+      const starts = sound.sources.map(({ startsAt }) => startsAt);
+      expect(Math.min(...starts.map((time) => Math.abs(time - from)))).toBeLessThan(0.001);
+      // Only the breath of the player goes before the note.
+      expect(Math.min(...starts)).toBeGreaterThan(from - 0.0065);
+      expect(Math.max(...starts)).toBeLessThan(from + 0.001);
       const peak = Math.max(...[0.01, 0.02, 0.04, 0.06].map((after) => heard(sound, from + after)));
-      expect(heard(sound, to - Math.min(0.037, (to - from) * 0.13))).toBeGreaterThan(peak * 0.5);
+      const last = heard(sound, to - Math.min(0.045, (to - from) * 0.13));
+      expect(last).toBeGreaterThan(peak * 0.1);
+      if (to - from > 0.9) {
+        expect(heard(sound, from + 0.4)).toBeLessThan(peak * 0.7);
+        expect(last).toBeGreaterThan(heard(sound, from + (to - from) * 0.7) * 0.8);
+      }
       expect(heard(sound, to)).toBeLessThan(peak * 0.05);
     });
   });
@@ -128,11 +141,14 @@ describe.each(runs)('the sound of %s', (id) => {
       for (const rest of score.phrases[name]?.rests ?? []) {
         const from = secondsOf(start + entry * bar + rest);
         const to = secondsOf(start + entry * bar + rest + 1);
-        const begin = context.asked.filter(({ at }) => at > from - 0.001 && at < to - 0.001);
+        const begin = context.asked.filter(({ role, at }) => role !== 'rest' && at > from - 0.001 && at < to - 0.001);
         expect(new Set(begin.map(({ role, kind }) => kind ?? role))).toEqual(new Set(['cut', 'heart']));
-        for (const sound of all(context, 'lead', 'memory', 'bass')) {
+        for (const sound of all(context, 'lead', 'memory', 'bass', 'figure', 'bell')) {
           if (sound.at < from && sound.at > from - 4) expect(heard(sound, from + 0.005)).toBeLessThan(0.02);
         }
+        // What rings in the room steps aside for as long as the silence lasts.
+        const hushed = all(context, 'rest').filter(({ at, seconds = 0 }) => at < from + 0.001 && at + seconds > to - 0.001);
+        expect(hushed).toHaveLength(1);
       }
     });
   });
@@ -184,6 +200,63 @@ describe.each(runs)('the sound of %s', (id) => {
   it('lets go of every sound it made', () => {
     context.goTo(1e6);
     expect(context.sources.filter((node) => node.connected)).toHaveLength(0);
+  });
+});
+
+describe('a band that is ready', () => {
+  it.each(['a', 'b', 'c'])('makes nothing in the middle of a run: %s', (variant) => {
+    for (const id of ['wounded-planet', 'moonlight-mountain', 'black-forest', 'chomper'] as const) {
+      if (id !== 'wounded-planet' && variant !== 'a') continue;
+      const score = songs[id];
+      const context = new FakeContext();
+      const music = createChapterMusic(score, context.asContext, context.out, { variant, atOnce: true });
+      const [tables, fixed] = [context.buffers.length, context.nodes.length];
+      const memory = createSongMemory(score);
+      for (const phrase of Object.values(score.phrases)) phrase.notes.forEach((_, index) => memory.caught(phrase, index));
+      let beat = 7.9;
+      const frame = (to: number, light: number) => {
+        for (; beat < to; beat += 0.1) {
+          context.goTo(((beat - 7.9) * 60) / score.bpm);
+          music.frame({ time: ((beat - 7.9) * 60) / score.bpm, beats: beat, tempo: score.bpm, light });
+        }
+      };
+      music.begin(8, memory);
+      score.form.forEach((_, index) => {
+        music.phrase(index, 8 + index * 2 * score.meter);
+        frame(8 + (index + 1) * 2 * score.meter - 0.1, index / score.form.length);
+      });
+      for (const kind of ['stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
+      const finale = Math.ceil(beat / 4 + 1) * 4;
+      music.finale(finale, memory.ending());
+      frame(finale + 48, 1);
+      expect(all(context, 'lead', 'memory', 'bass', 'figure', 'bell', 'cue').length).toBeGreaterThan(60);
+      expect(context.buffers.length).toBe(tables);
+      // Whatever was built for a note has been taken apart; only the air of a world goes round.
+      music.quiet();
+      context.goTo(1e6);
+      const loose = context.nodes.slice(fixed).filter((node) => context.sources.includes(node) && node.connected && !(node.loop && node.endsAt === Number.POSITIVE_INFINITY));
+      expect(loose).toHaveLength(0);
+      music.dispose();
+      context.goTo(2e6);
+      expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
+    }
+  });
+
+  it('gets ready in small pieces while nobody plays, and stops if the world is left', () => {
+    vi.useFakeTimers();
+    try {
+      const context = new FakeContext();
+      const music = createChapterMusic(songs['wounded-planet'], context.asContext, context.out);
+      const before = context.buffers.length;
+      vi.advanceTimersByTime(3000);
+      expect(context.buffers.length).toBeGreaterThan(before + 20);
+      expect(vi.getTimerCount()).toBe(0);
+      music.dispose();
+      createChapterMusic(songs['wounded-planet'], context.asContext, context.out).dispose();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

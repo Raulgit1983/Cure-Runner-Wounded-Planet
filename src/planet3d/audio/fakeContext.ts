@@ -109,16 +109,19 @@ export class FakeNode {
 
 /** Something the music asked its band for. */
 export interface Asked {
-  role: 'lead' | 'memory' | 'heart' | 'tap' | 'bass' | 'figure' | 'bell' | 'slide' | 'brush' | 'pad' | 'palette';
+  role: 'lead' | 'memory' | 'heart' | 'bass' | 'figure' | 'bell' | 'cue' | 'brush' | 'pad' | 'palette' | 'rest';
   at: number;
   seconds?: number;
   midi?: number;
   midis?: readonly number[];
-  /** Brush, movement of the pad, or world. */
+  /** Brush, cue, movement of the pad, or world. */
   kind?: string;
   level?: number;
   far?: boolean;
-  /** What began to sound for it. */
+  /** The first of a bar, or the last of a phrase. */
+  first?: boolean;
+  ends?: boolean;
+  /** What began to sound for it, and knows when it ends: not what stays for the whole song. */
   sources: readonly FakeNode[];
 }
 
@@ -210,24 +213,24 @@ export const recordVoices = (voices: Voices, context: FakeContext): Voices => {
     (...given: A) => {
       const before = context.sources.length;
       play(...given);
-      context.asked.push({ ...note(...given), sources: context.sources.slice(before) });
+      context.asked.push({ ...note(...given), sources: context.sources.slice(before).filter(({ endsAt }) => endsAt < Number.POSITIVE_INFINITY) });
     };
   const { pad } = voices;
   return {
     ...voices,
-    lead: listen(voices.lead, (at, seconds, midi, level) => ({ role: 'lead', at, seconds, midi, level })),
-    memory: listen(voices.memory, (at, seconds, midi, level) => ({ role: 'memory', at, seconds, midi, level })),
+    lead: listen(voices.lead, ({ at, seconds, midi, accent, ends }) => ({ role: 'lead', at, seconds, midi, level: accent, ends })),
+    memory: listen(voices.memory, ({ at, seconds, midi, ends }, share) => ({ role: 'memory', at, seconds, midi, level: share, ends })),
     heart: listen(voices.heart, (at, level) => ({ role: 'heart', at, level })),
-    tap: listen(voices.tap, (at) => ({ role: 'tap', at })),
-    bass: listen(voices.bass, (at, seconds, midi) => ({ role: 'bass', at, seconds, midi })),
+    bass: listen(voices.bass, (at, seconds, midi, first) => ({ role: 'bass', at, seconds, midi, first })),
     figure: listen(voices.figure, (at, midi) => ({ role: 'figure', at, midi })),
-    bell: listen(voices.bell, (at, midi, level, seconds, far) => ({ role: 'bell', at, midi, level, seconds, far })),
-    slide: listen(voices.slide, (at) => ({ role: 'slide', at })),
+    bell: listen(voices.bell, (at, midi, level, far) => ({ role: 'bell', at, midi, level, far })),
+    cue: listen(voices.cue, (at, kind, midi, level) => ({ role: 'cue', at, kind, midi, level })),
+    rest: listen(voices.rest, (at, seconds) => ({ role: 'rest', at, seconds })),
     brush: listen(voices.brush, (at, kind, level) => ({ role: 'brush', at, kind, level })),
     palette: listen(voices.palette, (kind) => ({ role: 'palette', at: context.currentTime, kind })),
     pad: {
       ...pad,
-      chord: listen(pad.chord, (at, midis) => ({ role: 'pad', at, kind: 'chord', midis })),
+      chord: listen(pad.chord, (at, midis, seconds) => ({ role: 'pad', at, kind: 'chord', midis, seconds })),
       open: listen(pad.open, (at) => ({ role: 'pad', at, kind: 'open' })),
       close: listen(pad.close, (at, ringing) => ({ role: 'pad', at, kind: ringing ? 'ring' : 'cut' }))
     }
