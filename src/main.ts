@@ -1,4 +1,5 @@
 import '@/styles/global.css';
+import '@/app/welcome.css';
 
 import { importWithRecovery } from '@/app/importWithRecovery';
 import { quickHelpContent } from '@/game/content/helpContent';

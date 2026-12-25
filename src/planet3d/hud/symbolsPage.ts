@@ -150,7 +150,7 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     const beat = strip.wide / 4;
 
     const middle = (strip.top - 8) / 2 + 2;
-    const size = Math.min(40, (strip.top - 30) / 3.1);
+    const size = Math.min(50, width / 7.5, (strip.top - 30) / 3.1);
     if (shown === 'r') {
       // A silence is only heard next to a sound: negra, silence.
       drawCentred(pen, 'q', width / 2 - size * 1.9, middle, size, playing && sounding >= 0 ? 0 : -1);

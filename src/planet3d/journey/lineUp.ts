@@ -40,7 +40,7 @@ const SIDE = { scale: 0.72, shade: 0.55 };
 const GLIDE_SECONDS = 0.55;
 const LEAVE_SECONDS = 0.85;
 /** Tiburoncín flies higher and further right in a run; here, behind the three. */
-const SHARK_SHIFT = new Vector3(-1.95, -0.62, 0);
+const SHARK_SHIFT = { tall: new Vector3(-1.72, -0.68, 0), wide: new Vector3(-1.5, -1.3, 0) };
 const MOST_TURN = 0.6;
 const THIRD = (Math.PI * 2) / 3;
 
@@ -194,7 +194,9 @@ export const createLineUp = async (
         actor.node.visible = chief ? covering : actor.opacity > 0.02;
       }
       sharkHere += ((leaving < 0 ? 1 - rig.opening : 0) - sharkHere) * (1 - Math.exp(-seconds * 3.2));
-      shark.node.position.copy(SHARK_SHIFT).multiplyScalar(sharkHere);
+      shark.node.position
+        .lerpVectors(SHARK_SHIFT.tall, SHARK_SHIFT.wide, smoothstep(0.8, 1.5, rig.camera.aspect))
+        .multiplyScalar(sharkHere);
       gone = leaving >= 0 && share === 1 && !covering && sharkHere < 0.004;
     },
     place(seconds) {
