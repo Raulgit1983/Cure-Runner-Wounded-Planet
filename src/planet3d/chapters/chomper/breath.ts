@@ -30,7 +30,7 @@ export interface Breath {
   update(snapshot: ChomperSnapshot, from: Vector3, time: number, calm: boolean): void;
 }
 
-const DROPS = 26;
+const DROPS = 46;
 const START = aheadOf(R.projectileStartX);
 const END = aheadOf(R.projectileEndX);
 const LOW = heightOf(R.lowY);
@@ -47,8 +47,10 @@ const createLane = ({ uniforms, disposer }: Kit) => {
     uFill: { value: 0 },
     uPale: { value: 0 },
     uAlpha: { value: 0 },
-    /** 0: drawn on the ground, 1: hung in the air, facing us. */
-    uHung: { value: 0 },
+    /** 0: lying on the ground, 1: standing upright, facing us. */
+    uStand: { value: 0 },
+    /** 1: its height counts from the round ground, 0: from the hero's feet. */
+    uFollow: { value: 1 },
     /** 0: a line with arrow heads. 1: two rows of teeth. 2: a quiet band. */
     uKind: { value: 0 }
   };
@@ -62,14 +64,15 @@ const createLane = ({ uniforms, disposer }: Kit) => {
         side: DoubleSide,
         uniforms: { ...own, uDetail: uniforms.uDetail, uTime: uniforms.uTime },
         vertexShader: /* glsl */ `
-          uniform float uLane[4]; uniform float uHung;
+          uniform float uLane[4]; uniform float uStand; uniform float uFollow;
           varying vec2 vAt; varying float vAhead;
           void main() {
             float share = position.x + 0.5;
             float x = mix(uLane[0], uLane[1], share);
             float across = position.y * uLane[3];
-            float ground = sqrt(${(PLANET_RADIUS * PLANET_RADIUS).toFixed(1)} - x * x);
-            vec3 p = mix(vec3(x, sqrt(ground * ground - across * across) + uLane[2], -across), vec3(x, ${PLANET_RADIUS.toFixed(1)} + uLane[2] + across, 0.0), uHung);
+            float depth = -across * sqrt(1.0 - uStand * uStand);
+            float ground = sqrt(${(PLANET_RADIUS * PLANET_RADIUS).toFixed(1)} - x * x - depth * depth);
+            vec3 p = vec3(x, mix(${PLANET_RADIUS.toFixed(1)}, ground, uFollow) + uLane[2] + across * uStand, depth);
             vAt = vec2(share, position.y); vAhead = x;
             gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           }`,
@@ -79,14 +82,15 @@ const createLane = ({ uniforms, disposer }: Kit) => {
           void main() {
             float marks = texture2D(uDetail, vec2(vAhead * 0.35, vAt.y * 0.09)).r;
             float side = abs(vAt.y);
-            float cell = fract(vAhead * 1.9 + side * 0.42);
-            // Arrow heads that point the way it will come.
+            // Arrow heads that point the way it will fly: from Chomper to the hero.
+            float cell = fract(vAhead * 1.9 - side * 0.42);
             float arrow = smoothstep(0.62, 0.68, cell) * step(side, 0.96);
             float line = 1.0 - smoothstep(0.30, 0.38, side);
             float shape = max(line * 0.75, arrow);
             if (uKind > 0.5) {
-              float tooth = abs(fract(vAhead * 2.2) - 0.5) * 2.0;
-              shape = smoothstep(0.0, 0.08, side - tooth * 0.72) * smoothstep(1.0, 0.94, side);
+              // Two rows of teeth, the upper between the lower: a mouth that will pass.
+              float tooth = 1.0 - abs(fract(vAhead * 2.1 + step(0.0, vAt.y) * 0.5) - 0.5) * 2.0;
+              shape = smoothstep(0.0, 0.07, side - 1.0 + tooth * 0.86);
             }
             // A drawn ring on the ground: here he may stay.
             float round = length(vec2(vAt.x * 2.0 - 1.0, side));
@@ -142,13 +146,13 @@ export const createBreath = (kit: Kit): Breath => {
       return [w, w];
     },
     sides: 6,
-    paint: (t) => mixInk(VIOLET_LIGHT, VIOLET, t * 1.4),
+    paint: (t) => mixInk(VIOLET_LIGHT, VIOLET, t * 0.9),
     depth: new Vector3(0, 0, 1),
     cap: true
   });
   const shape = builder.build();
   const drops = new InstancedMesh(disposer.add(shape.body), disposer.add(createToonMaterial(uniforms, { glow: 'crystal', markScale: 1.2 })), DROPS);
-  const dropInk = new InstancedMesh(disposer.add(shape.hull), disposer.add(createInkHullMaterial(uniforms, { thickness: 0.016, colour: '#0a0614' })), DROPS);
+  const dropInk = new InstancedMesh(disposer.add(shape.hull), disposer.add(createInkHullMaterial(uniforms, { thickness: -0.004, colour: '#2b1246' })), DROPS);
   dropInk.instanceMatrix = drops.instanceMatrix.setUsage(DynamicDrawUsage);
   for (const mesh of [drops, dropInk]) {
     mesh.frustumCulled = false;
@@ -197,12 +201,15 @@ export const createBreath = (kit: Kit): Breath => {
         const { own } = lane;
         const at = own.uLane.value;
         at[0] = START + 0.35;
-        at[1] = high ? END : -0.5;
-        at[2] = high ? HIGH : 0.05;
-        // «¡Ahora!»: twice as wide and pale, once, for whoever has the sound off.
-        const wide = (high ? 0.17 : bite ? 0.42 : 0.24) * (high ? 1 : 1 + cue);
+        // What comes low stops at his feet; what comes high goes on over him.
+        at[1] = high ? END : 0.7;
+        // «¡Ahora!»: larger and pale, once, for whoever has the sound off.
+        const wide = (high ? 0.17 : bite ? 0.4 : 0.2) * (high ? 1 : 1 + cue * 0.6);
         at[3] = wide;
-        own.uHung.value = high ? 1 : 0;
+        // Same sign at two heights: at his feet, or over his head.
+        at[2] = high ? HIGH : wide * 0.9 + 0.05;
+        own.uStand.value = high ? 1 : 0.9;
+        own.uFollow.value = high ? 0 : 1;
         own.uKind.value = bite ? 1 : 0;
         own.uFill.value = warning ? 0.02 + 1.02 * clamp01(s.phaseProgress * 1.1) : 1.1;
         own.uPale.value = high ? 0 : smoothstep(0, 1, cue);
@@ -272,13 +279,16 @@ export const createBreath = (kit: Kit): Breath => {
         const ends = smoothstep(0, 0.08, s.phaseProgress) * smoothstep(1, 0.9, s.phaseProgress);
         for (let i = 0; i < DROPS; i += 1) {
           const trait = traits[i];
-          const own = x + trait.back * 0.95;
-          const flown = START + 0.5 - own;
+          // Loose drops fly in front, as on his sheet; the strokes follow.
+          const loose = i % 6 === 0;
+          const own = loose ? x - 0.25 - trait.up * 0.5 : x + 0.1 + trait.back * 0.8;
+          const flown = START + 0.75 - own;
           if (flown < 0) continue;
-          // A fan, as he drew it: it opens upwards on the way, never down.
-          const climb = trait.up * 0.3;
-          const y = HIGH + 0.07 + trait.up * 0.18 + climb * flown * 0.75;
-          drop(own, y, trait.side * (0.5 + flown * 0.35), (0.7 + 0.5 * trait.size) * ends, 0.8 * trait.size * ends, climb * 0.75);
+          // A fan of marker strokes from one point: it opens upwards, never down.
+          const climb = ((i * 7) % DROPS) / DROPS * 0.38;
+          const y = HIGH + 0.05 + climb * (flown + 0.25);
+          const long = loose ? 0.3 * trait.size : 0.95 + 0.6 * trait.size;
+          drop(own, y, trait.side * (0.25 + flown * 0.3), long * ends, (loose ? 0.55 : 0.42 * trait.size) * ends, climb);
         }
       }
       drops.count = dropInk.count = shown;

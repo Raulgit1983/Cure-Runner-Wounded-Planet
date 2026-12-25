@@ -44,6 +44,11 @@ const NOTE_COMES_SECONDS = 0.4;
 const NOTE_GOES_SECONDS = 0.25;
 /** The top of the hero's head, where a caught note meets him. */
 const HEAD_TOP = 1.55;
+/**
+ * Where the shark goes, added to his own flight: across, up. He never covers a
+ * sign, the note or Chomper's face.
+ */
+const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.3], rest: [-0.9, -0.1] } as const;
 
 export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const { stage, kit, chapter, layer, calm } = host;
@@ -315,6 +320,15 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     // By the hero while the danger is low, higher when the ink passes over him
     // or a note needs the room.
     const near = !begun ? 0 : over === 'won' ? 0.3 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
+    const place = !begun || settingOff > 0
+      ? (rig.entry > 0.4 && rig.opening < 0.2 ? 'entry' : 'free')
+      : over === 'won' ? 'rest'
+      // Out of the way before the jaws come back and the note comes out.
+      : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
+    const drift = 1 - Math.exp(-seconds * 3.5);
+    const { position } = shark.node;
+    position.x += (SHARK_PLACES[place][0] - position.x) * drift;
+    position.y += (SHARK_PLACES[place][1] - position.y) * drift;
     shark.closeness += (near * (1 - rig.opening) - shark.closeness) * (1 - Math.exp(-seconds * 5));
   };
 
@@ -395,6 +409,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     },
     dispose() {
       staff.dispose();
+      shark.node.position.set(0, 0, 0);
       layer.replaceChildren();
       delete layer.dataset.bar;
     }

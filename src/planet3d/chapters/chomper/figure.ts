@@ -56,15 +56,15 @@ interface Act {
 const head = (open: number, aim: number, pitch = 0, roll = 0, glow = 0, shade = 1): HeadAct => ({ open, aim, pitch, roll, glow, shade });
 /** The other head while one acts: lower, half shut, a little in the dark. */
 const goldWaits = head(0.85, 1.1, 0.02, 0, 0, 0.94);
-const redWaits = head(0.35, 0.35, 0.3, 0.1, 0, 0.78);
+const redWaits = head(0.8, 0.45, 0.3, 0.1, 0, 0.74);
 
 const acts = {
   rest: { pose: poses.rest, rate: 4.5, red: head(0.86, 0.3, 0.02), gold: head(1, 1.12, -0.1) },
   curious: { pose: poses.curious, rate: 4, red: head(0.72, 0.5, 0.05), gold: head(0.9, 1, -0.1) },
-  lowWarn: { pose: poses.goldDrawn, rate: 7, red: redWaits, gold: head(0.12, 1.1, 0.1, 0, 0.35) },
+  lowWarn: { pose: poses.goldDrawn, rate: 7, red: redWaits, gold: head(0.3, 1.1, 0.1, 0, 0.35) },
   lowStrike: { pose: poses.goldSwept, rate: 15, red: redWaits, gold: head(1.15, 1.1, 0.02, 0, 0.35) },
   lowSpent: { pose: poses.goldSpent, rate: 5, red: head(0.75, 0.3, 0.05), gold: head(0.85, 1, 0.42, 0.15) },
-  highWarn: { pose: poses.redReared, rate: 7, red: head(0.05, 0.62, -0.18, 0, 0.35), gold: goldWaits },
+  highWarn: { pose: poses.redReared, rate: 7, red: head(0.05, 0.98, -0.3, 0, 0.35), gold: goldWaits },
   highStrike: { pose: poses.redPouring, rate: 14, red: head(1.06, 0.72, 0.02, 0, 0.35), gold: goldWaits },
   highSpent: { pose: poses.redSpent, rate: 5, red: head(0.62, 0.35, 0.4, 0.12), gold: head(0.85, 1.05, 0.05) },
   biteWarn: { pose: poses.redFlower, rate: 7.5, red: head(1.1, 0.12, 0.02, 0, 0.35), gold: goldWaits },
@@ -72,12 +72,14 @@ const acts = {
   biteReach: { pose: poses.redBitten, rate: 15, red: head(0.7, 0.92, 0, 0, 0.35), gold: goldWaits },
   biteSpent: { pose: poses.redSpent, rate: 5.5, red: head(0.55, 0.35, 0.45, -0.2), gold: head(0.85, 1.05, 0.05) },
   /** Won. First both turn to us; then they lie down. */
-  still: { pose: poses.rest, rate: 3, red: head(0.6, 0.02, 0.1), gold: head(0.6, 0.12, 0.05) },
-  asleep: { pose: poses.asleep, rate: 1.7, red: head(-0.08, 0.55, 0.12, 0.5, 0, 0.92), gold: head(0.05, 0.6, 0.15, -1.25, 0, 0.92) }
+  still: { pose: poses.rest, rate: 3, red: head(0.9, 0.05, 0.1), gold: head(0.9, 1, 0.05) },
+  asleep: { pose: poses.asleep, rate: 1.7, red: head(0, 0.95, 0, 0, 0, 0.96), gold: head(0.3, 0.95, 0.55, 0, 0, 0.96) }
 } satisfies Record<string, Act>;
 
 /** The jaws reach this far in front of the ball: they, not it, are the danger. */
 const JAW_REACH = 0.92;
+/** As far aside as the picture reaches; the rule's point is beyond it only at first. */
+const BITE_FROM = 3.75;
 /** The head skims the ground instead of going into it. */
 const BITE_LIFT = 0.34;
 /** Reduced motion: he leans towards the hero, he does not cross the picture. */
@@ -214,7 +216,7 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
         const grip = smoothstep(0.18, CHOMPER_BITE_PATH.stageProgress, p) * smoothstep(0.86, 0.66, p);
         const point = resolveChomperBitePoint(p);
         const x = aheadOf(point.x);
-        const ahead = (calm ? mix(2.5, x, CALM_REACH) : x) + JAW_REACH;
+        const ahead = Math.min(BITE_FROM, (calm ? mix(2.5, x, CALM_REACH) : x) + JAW_REACH);
         pull(0, (ahead - shown[0]) * grip, (Math.max(0.4, heightOf(point.y)) + BITE_LIFT - shown[1]) * grip, -shown[2] * grip);
       }
       for (const entry of heads) poseHead(entry, act, s, view);
@@ -223,6 +225,7 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
       body.throat = s.attack === 'high-burst' && s.phase === 'warning' ? clamp01(s.phaseProgress / 0.8) : 0;
       body.redShade = heads[0].value[SHADE] + heads[0].value[GLOW] * 0.5;
       body.goldShade = heads[1].value[SHADE] + heads[1].value[GLOW] * 0.5;
+      body.sleep = smoothstep(2, 5, view.resting);
       body.place(shown, time, calm);
       breath.update(s, s.attack === 'low-wave' ? mouthOf(gold, 0.75) : mouthOf(red, 0.55), time, calm);
     }

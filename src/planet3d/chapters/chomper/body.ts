@@ -31,6 +31,8 @@ export interface ChomperBody {
   /** How bright each neck is: the one that will act stands out. */
   redShade: number;
   goldShade: number;
+  /** 0 awake, 1 asleep: one deep slow breath instead of a wave along him. */
+  sleep: number;
   place(points: BodyPose, time: number, calm: boolean): void;
 }
 
@@ -147,6 +149,7 @@ export const createBody = ({ uniforms, disposer }: Kit): ChomperBody => {
     throat: 0,
     redShade: 1,
     goldShade: 1,
+    sleep: 0,
     place(points, time, calm) {
       sampler.measure(points);
       const half = (sampler.length / VERTEBRAE) * 0.5;
@@ -166,7 +169,8 @@ export const createBody = ({ uniforms, disposer }: Kit): ChomperBody => {
         // The crest points from each head to the coil, so the gold neck runs the other way.
         if (gold) along.negate();
         front.crossVectors(inner, along);
-        const breath = 1 + (calm ? 0.012 : 0.032) * Math.sin(time * 2.4 - i * 0.42);
+        const breath = 1 + (1 - this.sleep) * (calm ? 0.012 : 0.032) * Math.sin(time * 2.4 - i * 0.42)
+          + this.sleep * (calm ? 0.02 : 0.06) * Math.sin(time * 1.6 - i * 0.05);
         const radius = RADIUS * (0.74 + 0.34 * Math.sin(Math.PI * Math.min(1, share * 1.02))) * breath;
         const e = matrix.elements;
         e[0] = inner.x * radius; e[1] = inner.y * radius; e[2] = inner.z * radius;
