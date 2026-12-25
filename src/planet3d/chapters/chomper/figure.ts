@@ -73,7 +73,9 @@ const acts = {
   biteSpent: { pose: poses.redSpent, rate: 5.5, red: head(0.55, 0.35, 0.45, -0.2), gold: head(0.85, 1.05, 0.05) },
   /** Won. First both turn to us; then they lie down. */
   still: { pose: poses.rest, rate: 3, red: head(0.9, 0.05, 0.1), gold: head(0.9, 1, 0.05) },
-  asleep: { pose: poses.asleep, rate: 1.7, red: head(0, 0.95, 0, 0, 0, 0.96), gold: head(0.3, 0.95, 0.55, 0, 0, 0.96) }
+  /** The red neck bows forward and the gold one makes room, so the red head covers it for a moment only on the way down. */
+  settling: { pose: poses.redPouring, rate: 3, red: head(0.4, 0.75, 0.15), gold: head(0.6, 1, 0.3) },
+  asleep: { pose: poses.asleep, rate: 1.8, red: head(0, 0.95, 0, 0, 0, 0.96), gold: head(0.3, 0.95, 0.55, 0, 0, 0.96) }
 } satisfies Record<string, Act>;
 
 /** The jaws reach this far in front of the ball: they, not it, are the danger. */
@@ -86,7 +88,7 @@ const BITE_LIFT = 0.34;
 const CALM_REACH = 0.32;
 
 const choose = (s: ChomperSnapshot, { entry, resting }: FigureView): Act => {
-  if (resting >= 0) return resting < 1.1 ? acts.still : acts.asleep;
+  if (resting >= 0) return resting < 0.7 ? acts.still : resting < 1.6 ? acts.settling : acts.asleep;
   if (s.phase === 'warning') return s.attack === 'low-wave' ? acts.lowWarn : s.attack === 'high-burst' ? (s.phaseProgress < 0.8 ? acts.highWarn : acts.highStrike) : acts.biteWarn;
   if (s.phase === 'attack') {
     if (s.attack === 'low-wave') return s.phaseProgress < 0.72 ? acts.lowStrike : acts.lowSpent;

@@ -105,8 +105,16 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
   const own: Kit = { ...kit, disposer };
   const state = createGatheringState();
 
-  let beads: { bead: Bead; glow: ReturnType<typeof createGlow>; index: number }[] = [];
+  let beads: { bead: Bead; index: number }[] = [];
   const friends: (HeroActor | undefined)[] = [undefined, undefined];
+  // Light things, and the only ones with a shader of their own: here from the start,
+  // so that it is compiled with the rest of the shore, behind the veil.
+  const plane = own.disposer.add(new PlaneGeometry(2, 2));
+  const glows = beadWorlds.map(() => createGlow(own, plane));
+  for (const { mesh } of glows) {
+    mesh.visible = false;
+    arena.node.add(mesh);
+  }
   /** Of the two friends and, last, of the hero. */
   const backs: (Toy | null)[] = [null, null, null];
   const HERO = 2;
@@ -146,11 +154,10 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
     () => {
       addBack(HERO, stage.hero);
       const made = createBeads(own);
-      const plane = own.disposer.add(new PlaneGeometry(2, 2));
-      beads = beadWorlds.map((world, index) => ({ bead: made[chapterOrder.indexOf(world)], glow: createGlow(own, plane), index }));
-      for (const { bead, glow } of beads) {
-        bead.node.visible = glow.mesh.visible = false;
-        arena.node.add(bead.node, glow.mesh);
+      beads = beadWorlds.map((world, index) => ({ bead: made[chapterOrder.indexOf(world)], index }));
+      for (const { bead } of beads) {
+        bead.node.visible = false;
+        arena.node.add(bead.node);
       }
     }
   ];
@@ -258,7 +265,8 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
       const sideways = sidewaysOf(camera);
       const radius = mix(UPRIGHT.radius, SIDEWAYS.radius, sideways) * room.wide;
       const facing = Math.atan2(FROM.x, FROM.z) - BEAD_LENS;
-      for (const { bead, glow, index } of beads) {
+      for (const { bead, index } of beads) {
+        const glow = glows[index];
         const { up: risen, light, ring } = state.beads[index];
         bead.node.visible = glow.mesh.visible = risen > 0;
         if (!bead.node.visible) continue;
@@ -282,7 +290,8 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
       gatheringAt(-100, false, state);
       for (const actor of friends) if (actor) actor.node.visible = false;
       for (const back of backs) if (back) back.node.visible = false;
-      for (const { bead, glow } of beads) bead.node.visible = glow.mesh.visible = false;
+      for (const { bead } of beads) bead.node.visible = false;
+      for (const { mesh } of glows) mesh.visible = false;
     }
   };
 };
