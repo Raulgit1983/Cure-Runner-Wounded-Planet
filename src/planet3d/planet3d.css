@@ -524,6 +524,11 @@ body.planet3d-open .app-shell * {
     font-size: 24px;
   }
 
+  .planet3d__staff,
+  .planet3d__instruction {
+    top: max(12px, env(safe-area-inset-top));
+  }
+
   .planet3d__entry {
     left: auto;
     width: min(340px, 46vw);
@@ -607,6 +612,7 @@ body.planet3d-open .app-shell * {
 }
 
 .planet3d__back,
+.planet3d__other,
 .planet3d__retry {
   min-width: 160px;
 }

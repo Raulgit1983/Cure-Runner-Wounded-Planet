@@ -16,7 +16,7 @@ export const chapter: ChapterModule = {
   createMode: createEncounterMode,
   /** More from the side than the run, so the distance ahead can be judged. */
   shot: {
-    portrait: { position: [-3.4, PLANET_RADIUS + 3.4, 12.6], target: [1.35, PLANET_RADIUS + 2.55, 0], fov: 46 },
+    portrait: { position: [-3.0, PLANET_RADIUS + 3.0, 13.6], target: [1.45, PLANET_RADIUS + 1.7, 0], fov: 47 },
     landscape: { position: [-2.4, PLANET_RADIUS + 3.4, 13.2], target: [1.6, PLANET_RADIUS + 3, 0], fov: 34 }
   }
 };

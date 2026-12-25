@@ -56,7 +56,7 @@ declare global {
 
 const MOMENTS_OF_THE_FLOW = ['opening', 'entry'];
 /** These are what happens to someone who does nothing. */
-const WITHOUT_PLAYER = ['hit', 'lost'];
+const WITHOUT_PLAYER = ['hit', 'bubble', 'lost'];
 
 export const attachDebugHandle = (
   runtime: JourneyRuntime,
