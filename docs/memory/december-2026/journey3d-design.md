@@ -45,6 +45,12 @@ sentence there still says otherwise, this list wins.
 | 15 | A phrase without notes (`R`) | The world answers with the last phrase caught whole. No hazards in it |
 | 16 | Difficulty adapts? | Only downwards, silently: three hits in 18 s remove the hazards of the next phrase, never its notes |
 | 17 | 3D code does not download | A message with three buttons, not an automatic jump to 2D. A device that cannot do WebGL2 goes to 2D by itself |
+| 18 | Blocks, horns, cut-outs, ink, pivots | Built and shared: `render/toy/` (B1.1). Nobody writes a second kit. Only **a** changes it, and only by adding |
+| 19 | The symbols page (A6) | It is built, by **g**, on `drawSymbol` (b) and `createSymbolPlayer` (c). The first semicorcheas are in world 3; this page is where a child can hear one on the first day |
+| 20 | Staff in answers and in Chomper | Hidden in answers. In Chomper one bar of the motif, under the instruction line, only if it stays clear of the red head |
+| 21 | The song that closes the journey | "The four songs" (A4). **c** returns it from `createSongMemory(songs.chomper).ending()`; the encounter already plays whatever that returns, waits until it ends and lets one tap hurry it. **f** draws the light for it. No other file changes |
+| 22 | Song tables in A4 against `scores/songs.ts` | The code. It has crowns the tables lack, and no hazard at the foot of a ledge |
+| 23 | Alfredito | Not in 3D (B2.7). Asked in section 9 |
 
 ## 2. What is built
 
@@ -92,502 +98,73 @@ change needed elsewhere goes into your hand-over note as an exact diff.
 
 | Builder | Owns | Must keep exporting | Placeholder there now |
 | --- | --- | --- | --- |
-| **a. characters** | `characters/`, `chapters/wounded-planet/hazards/` | `createHero: CreateHero`, `createShark: CreateShark` from `characters/index.ts`; `createHazards(kit, world): HazardField` from `hazards/index.ts` | The drawings as billboards (`HeroBillboard.ts`, `SharkBillboard.ts`); thorns, snag, hanging crown |
-| **b. notation** | `notation/`, `chapters/wounded-planet/found/` | `createNoteField: CreateNoteField`, `createStaffHud: CreateStaffHud` from `notation/index.ts`; `createFound(kit): FoundObject` | Real symbols, first version; the Nota Sol is a flat cut-out |
-| **c. music** | `audio/`, `scores/` | `createChapterMusic(score, context, destination): ChapterMusic`; `songs: Record<ChapterId, WrittenScore>`; `createSongMemory(score): SongMemory` | All songs, answers and endings sound; voices are a first version |
+| **a. characters** | `characters/`, `render/toy/`, `chapters/wounded-planet/hazards/` | `createHero: CreateHero`, `createShark: CreateShark` from `characters/index.ts`; `createHazards(kit, world): HazardField` from `hazards/index.ts` | The drawings as billboards (`HeroBillboard.ts`, `SharkBillboard.ts`); thorns, snag, hanging crown |
+| **b. notation** | `notation/`, `chapters/wounded-planet/found/` | `createNoteField: CreateNoteField`, `createStaffHud: CreateStaffHud` from `notation/index.ts`; `drawSymbol: DrawSymbol` from `notation/drawSymbol.ts`; `createFound(kit): FoundObject` | Real symbols, first version; the Nota Sol is a flat cut-out |
+| **c. music** | `audio/`, `scores/` | `createChapterMusic(score, context, destination): ChapterMusic`; `songs: Record<ChapterId, WrittenScore>`; `createSongMemory(score): SongMemory`; `createSymbolPlayer: CreateSymbolPlayer` from `audio/symbolPlayer.ts` | All songs, answers and endings sound; voices are a first version |
 | **d. mountain** | `chapters/moonlight-mountain/` | `chapter: ChapterModule` from `index.ts` | World 1's ball in slate and moonlight; final mood tables in `skin.ts` |
 | **e. forest** | `chapters/black-forest/` | `chapter: ChapterModule` | World 1's ball in earth and pine; final mood tables in `skin.ts`; pale ring as found object |
 | **f. Chomper** | `chapters/chomper/` | `chapter: ChapterModule` with `createMode` and `shot` | Real rules, song, cues, panels, bot; the figure is boxes (`figure.ts`) |
-| **g. flow** (integrator) | everything else: `journey/`, `hud/`, `run/`, `game/`, `play/`, `world/`, `render/`, `camera/`, `core/`, `content/`, `shell/`, `planet3d.css`, `contracts.ts`, `runtime.ts`, `index.ts`, `debugHandle.ts`, `chapters/registry.ts`, `chapters/wounded-planet/index.ts`, `src/main.ts`, `src/app/`, `src/ui/`, `src/game/`, `docs/` | | Entry card names the three heroes but does not show them together yet |
+| **g. flow** (integrator) | everything else: `journey/`, `hud/`, `run/`, `game/`, `play/`, `world/`, `render/` except `render/toy/`, `camera/`, `core/`, `content/`, `shell/`, `planet3d.css`, `contracts.ts`, `runtime.ts`, `index.ts`, `debugHandle.ts`, `chapters/registry.ts`, `chapters/wounded-planet/index.ts`, `src/main.ts`, `src/app/`, `src/ui/`, `src/game/`, `docs/` | | Entry card names the three heroes but does not show them together yet |
+
+**Styles.** `planet3d.css` is g's and travels with the page. The staff has
+`notation/staff.css` (b) and the encounter `chapters/chomper/encounter.css` (f), each
+imported by the code that needs it.
+
+**Tests of the rules** in `game/` belong to g and stay as they are: a song or a hazard that
+fails them is wrong, not the test. **Words**: nobody but g needs a new one. If you think you
+do, write it in your note.
 
 Files each builder will want to create (names are suggestions, directories are not):
 
-- **a** `characters/rig/` (block, loft, patch, stroke, gem, bone uniform; part B1.1, B3.1),
-  `characters/hero/{devi,lovu,divu}.ts`, `characters/shark/`, `characters/poses.test.ts`;
+- **a** `characters/springs.ts`, `characters/hero/{devi,lovu,divu}.ts`, `characters/shark/`, `characters/poses.test.ts`;
   `hazards/{sludge,hound,warden}.ts`.
 - **b** `notation/engrave.ts` (pure layout) and `engrave.test.ts`, `found/notaSol.ts`.
-- **c** `audio/voices.ts`, `audio/chapterMusic.test.ts` with a fake context, and the
-  symbols page's sounds if that page is built.
+- **c** `audio/voices.ts`, `audio/chapterMusic.test.ts` with a fake context,
+  `scores/fourSongs.ts` (ruling 21).
 - **d**, **e** `world.ts` (a `World`), `ground.ts`, `landmarks.ts`, `props.ts`,
   `hazards/`, `found/`.
 - **f** `figure.ts` or `model/`, `arena.ts`.
 
 Shared code d, e, f may import but not edit: `world/planetWorld.ts` (`createPlanetWorld(kit, skin)`),
-`world/sky.ts`, `world/drift.ts`, `render/*` (`createToonMaterial`, `GeometryBuilder`,
+`world/sky.ts`, `world/drift.ts`, `render/toy` and `render/*` (`createToonMaterial`, `GeometryBuilder`,
 `windowed` arc window, `createMoodBlender`), `characters/groundShadow.ts`, `play/effects.ts`.
 
 ## 4. Interfaces
 
-`src/planet3d/contracts.ts`, as committed with this file:
+**`src/planet3d/contracts.ts` is the interface. Read it whole before writing.** It is not
+copied here, so that there is only one version. What its comments are too short to say:
 
-```ts
-import type { Group, Object3D, PerspectiveCamera, Texture, Vector3 } from 'three';
-import type { PlayableCharacterId } from '@/game/content/playableCharacters';
-import type { CharacterPoseState } from '@/game/systems/character/characterPoseState';
-import type { CameraRig } from './camera/cameraRig';
-import type { Mood } from './content/worldConfig';
-import type { BeatClock } from './core/beatClock';
-import type { Disposer } from './render/disposer';
-import type { WorldUniforms } from './render/worldUniforms';
+- `WorldFrame.beats` and `.meter`: a downbeat is `beats % meter === 0`. Moons, mirrors and
+  breathing hang on it. In Chomper the clock is `8 + songBeat`, also a multiple of the bar.
+- `WorldFrame.cues.finale`: seconds into the ending. **The world's own gesture (B7.2: the
+  mirrors and the peak, the yawn and the embers) starts from here**, inside `place()`. It
+  jumps ahead when the player hurries, so derive the picture from the value; do not count
+  time yourself. `again()` puts it back to -1: go back to the sleeping state.
+- `cues.hazardIn`: beats until the next hazard. The tree starts no yawn that would be open
+  below 2. `cues.inARow`: the grass that leans in. `heroId`: his colour in the crystals.
+- `HazardField` draws ledges too, and gets the hero's `beats` and `calm` for paws, wobble
+  and swing. `retreat` is above 0 only in the ending.
+- `HeroMotion.floor`: his shadow lies on the ledge, not on the ground below it. `jumps`:
+  Divu's roll. `beats` moves between two fixed steps too, so the bounce is smooth at 120 Hz.
+  The landing's strength is the last `velocityY` before `grounded`.
+- `HeroMotion.energy`: Chomper only, 1 = all three. Eyes and gem dim one step per hit.
+- `HeroActor.node` may be moved, turned, scaled and dimmed (`shade`) from outside: on the
+  entry card three stand together. With `createToy`, put both
+  the root pivot and `toy.node` inside `node`: the shader reads only the pivots' world
+  matrices, so it follows whatever moves `node`. Call `toy.pose()` at the end of `update`.
+- `SharkActor`: the air nibble is the rising edge of `cheer`; there is no other signal.
+- `StaffHud.show` paints one bar. In an answer (`R`) the staff is hidden.
 
-/**
- * Every boundary of the 3D journey, types only. The rules behind them are in
- * docs/memory/december-2026/journey3d-design.md. Only the integrator edits this.
- */
+Placeholders already export every name another builder needs, so nobody waits for anybody:
 
-// ---------------------------------------------------------------- chapters
-export type ChapterId = 'wounded-planet' | 'moonlight-mountain' | 'black-forest' | 'chomper';
-export type Direction = readonly [number, number, number];
-
-/** Light: imported by the flow. The heavy part hides behind `load`. */
-export interface ChapterDefinition {
-  readonly id: ChapterId;
-  readonly kind: 'run' | 'encounter';
-  readonly next: ChapterId | 'poster';
-  load(): Promise<ChapterModule>;
-}
-
-/** What `chapters/<id>/index.ts` exports as `chapter`. */
-export interface ChapterModule {
-  /** Drawings to download before anything is built. Usually none. */
-  readonly drawings: readonly string[];
-  readonly music: ChapterMusicModule;
-  createWorld(kit: Kit): World | Promise<World>;
-  /** Runs only. */
-  readonly run?: {
-    createHazards(kit: Kit, world: World): HazardField;
-    createFound(kit: Kit): FoundObject;
-  };
-  /** Encounters only: replaces the shared run mode. */
-  createMode?(host: ModeHost): ChapterMode;
-  /** Replaces the two chase framings while this chapter is on. */
-  readonly shot?: CameraShot;
-}
-
-/** What a builder of GPU things receives. `disposer` dies with its owner. */
-export interface Kit {
-  readonly uniforms: WorldUniforms;
-  readonly disposer: Disposer;
-  readonly anisotropy: number;
-  /** 'light' on phones with little memory: about half the segments. */
-  readonly detail: 'full' | 'light';
-  loadTexture(url: string): Promise<Texture>;
-}
-
-export interface Framing {
-  position: readonly [number, number, number];
-  target: readonly [number, number, number];
-  fov: number;
-}
-export interface CameraShot {
-  portrait: Framing;
-  landscape: Framing;
-}
-
-// ------------------------------------------------------------------- world
-export interface MoodTrack {
-  readonly moods: Readonly<Record<string, Mood>>;
-  /** Light of the world at which each mood is complete, ascending from 0 to 1. */
-  readonly stops: ReadonlyArray<readonly [number, string]>;
-}
-
-export interface WorldFrame {
-  time: number;
-  /** 0 between two fixed steps. */
-  seconds: number;
-  pulse: number;
-  /** Reduced motion. */
-  calm: boolean;
-  /** 0..1 share of particles the ladder allows. */
-  particles: number;
-  heroHeight: number;
-  rig: CameraRig;
-}
-
-/** Things beside the path that answer a note when no light is in sight. */
-export interface Answers {
-  readonly sites: ReadonlyArray<{ direction: Direction; angle: number; latitude: number }>;
-  claim(travel: number): number | null;
-  wake(index: number): void;
-  wakeAll(): void;
-  sleep(): void;
-}
-
-export interface World {
-  /** Everything: ground, sky, drift. The runtime adds and removes only this. */
-  readonly node: Group;
-  /** Turns under the hero. Hazards and ledges are parented here. */
-  readonly ground: Group;
-  /** At most LIGHT_SLOTS (96), in the ground's own frame. */
-  readonly lights: readonly Direction[];
-  /** The light that breathes in the opening shot. */
-  readonly heart: number;
-  readonly moods: MoodTrack;
-  readonly answers: Answers;
-  /** Radians run so far. The hero stands on this track angle. */
-  travel: number;
-  /** Opening only: radians added to the turn, so the shot can be composed. */
-  spin: number;
-  /** Mean light, 0..1. */
-  readonly awake: number;
-  setLight(index: number, value: number, immediate?: boolean): void;
-  setProgress(progress: number, immediate?: boolean): void;
-  emitWave(angle: number, lateral?: number, power?: number): void;
-  placeOnTrack(object: Object3D, angle: number, height?: number, lateral?: number): void;
-  /** Fixed step: eases lights and waves. */
-  update(seconds: number): void;
-  /** Every picture, after the camera has moved: sky, drift, draw windows. */
-  place(frame: WorldFrame): void;
-  /** Quality ladder, 0 = everything. 1 drops far ink, 2 drops extras. */
-  setDetail(level: 0 | 1 | 2): void;
-}
-
-// ------------------------------------------------------- written music, pure
-export type NoteValue = 'whole' | 'dotted-half' | 'half' | 'quarter' | 'eighth' | 'sixteenth';
-/** One written symbol. See `game/notation.ts` for what each one is worth. */
-export type SymbolId = 'q' | 'h' | 'H' | 'w' | 'e' | 'ee' | 'ssss' | 'ess' | 'sse' | 'r';
-export type Meter = 3 | 4;
-
-export interface Mark {
-  symbol: SymbolId;
-  /** Beats from the start of the phrase. */
-  at: number;
-  /** One scale step per head; empty for a rest. */
-  steps: readonly number[];
-}
-export interface WrittenNote {
-  /** Beats from the start of the phrase; always a multiple of 0.25. */
-  at: number;
-  beats: number;
-  value: NoteValue;
-  /** Step of the world's scale, 0 = its home note. Pitch AND height. */
-  step: number;
-  /** Index in `marks`, and of this head inside that mark. */
-  mark: number;
-  head: number;
-}
-export interface PlannedLeap {
-  /** Beat of the highest point. */
-  top: number;
-  /** What is under it, if anything. */
-  hazard?: 'thorns' | 'snag';
-}
-export interface WrittenPhrase {
-  id: string;
-  /** 'A1' for both A1 and its variation a1. */
-  slot: string;
-  marks: readonly Mark[];
-  notes: readonly WrittenNote[];
-  /** Beats of the quarter rests. */
-  rests: readonly number[];
-  /** Triad degrees per bar (0 = home), one or two of them. */
-  chords: readonly (readonly number[])[];
-  leaps: readonly PlannedLeap[];
-  /** Beats where something hangs overhead: stay on the ground. */
-  crowns: readonly number[];
-  /** An optional upper route: from, to. */
-  ledge?: readonly [number, number];
-}
-export interface WrittenScore {
-  readonly chapter: ChapterId;
-  readonly meter: Meter;
-  readonly bpm: number;
-  readonly beatsPerLap: number;
-  /** White-key mode: 0 ionian, 1 dorian, 2 phrygian, 3 lydian. */
-  readonly mode: 0 | 1 | 2 | 3;
-  /** MIDI number of the home note. */
-  readonly root: number;
-  readonly phrases: Readonly<Record<string, WrittenPhrase>>;
-  /** The whole chapter in order. 'R' is an answer: two bars without notes. */
-  readonly form: readonly string[];
-  /** The tune that plays whole at the end. */
-  readonly theme: readonly string[];
-}
-
-// --------------------------------------------------------------- the course
-export interface CourseNote {
-  id: number;
-  /** Absolute beat of the head. */
-  beat: number;
-  beats: number;
-  value: NoteValue;
-  symbol: SymbolId;
-  step: number;
-  midi: number;
-  /** Centre of the head above the ground. */
-  height: number;
-  /** Index in `form`, in that phrase's `notes`, in its `marks`, in that mark. */
-  phrase: number;
-  index: number;
-  mark: number;
-  head: number;
-  /** Comes right after a hazard: it must not outshine it from afar. */
-  quiet: boolean;
-  state: 'waiting' | 'collected' | 'missed';
-}
-export interface CourseRest {
-  id: number;
-  beat: number;
-}
-export type HazardForm = 'low' | 'high';
-export interface CourseHazard {
-  id: number;
-  beat: number;
-  form: HazardForm;
-  /** Low: 0 narrow, 1 wide. A skin with more drawings uses `id` to alternate. */
-  variant: number;
-  state: 'waiting' | 'cleared' | 'touched';
-}
-export interface CourseLedge {
-  id: number;
-  from: number;
-  to: number;
-  height: number;
-  /** `folded`: the hero came by on the ground, so it lies down before him. */
-  state: 'waiting' | 'mounted' | 'folded';
-}
-/** What the fields that draw the course may read. Lists reach the horizon only. */
-export interface CourseView {
-  readonly notes: readonly CourseNote[];
-  readonly rests: readonly CourseRest[];
-  readonly hazards: readonly CourseHazard[];
-  readonly ledges: readonly CourseLedge[];
-  /** Radians of ground per beat in this chapter. */
-  readonly beatAngle: number;
-  /** Beat of the first bar line, and of the last one. */
-  readonly start: number;
-  readonly end: number;
-}
-
-export interface HazardField {
-  /** `retreat` 0..1: the finale sends everything home. */
-  update(course: CourseView, seconds: number, retreat: number): void;
-}
-
-/** Nota Sol, mountain fragment, neutral light. Origin at its centre. */
-export interface FoundObject {
-  readonly node: Group;
-  /** 0 = not there, 1 = there. Eased by whoever drives it. */
-  shown: number;
-  glow: number;
-  update(time: number, seconds: number, camera: PerspectiveCamera, calm: boolean): void;
-}
-
-// --------------------------------------------------------------- the notes
-export interface NoteField {
-  readonly node: Group;
-  /** 0..1: the spiral of notes around the world, for opening and finale. */
-  spiral: number;
-  spiralCount: number;
-  update(
-    course: CourseView,
-    travel: number,
-    time: number,
-    pulse: number,
-    camera: PerspectiveCamera,
-    calm: boolean
-  ): void;
-  /** Where the head of a note is drawn right now. */
-  locate(note: CourseNote, travel: number, out: Vector3): Vector3;
-}
-export type CreateNoteField = (kit: Kit) => NoteField;
-
-export interface StaffHud {
-  readonly node: HTMLElement;
-  /** Shows one bar of a phrase. `caught` holds indices into its `notes`. */
-  show(score: WrittenScore, phrase: WrittenPhrase | null, bar: 0 | 1, caught: ReadonlySet<number>): void;
-  setVisible(visible: boolean): void;
-  dispose(): void;
-}
-export type CreateStaffHud = () => StaffHud;
-
-// --------------------------------------------------------------- the music
-/** A sound on the grid. `beat` is absolute; it may be up to a lookahead away. */
-export interface Sounding {
-  beat: number;
-  beats: number;
-  midi: number;
-}
-export interface EndingNote extends Sounding {
-  /** False where the memory voice sings what was never collected. */
-  lead: boolean;
-}
-export interface SongMemory {
-  caught(phrase: WrittenPhrase, index: number): void;
-  /** That pass of the phrase is over; the next one starts from nothing. */
-  passed(phrase: WrittenPhrase): void;
-  isKept(slot: string): boolean;
-  readonly keptCount: number;
-  /** Most recent kept phrase since the last answer, or null. */
-  takeAnswer(): WrittenPhrase | null;
-  /** The home theme from beat 0, always complete. */
-  ending(): readonly EndingNote[];
-}
-
-export interface MusicFrame {
-  /** Simulated seconds, only used to steady the audio clock. */
-  time: number;
-  beats: number;
-  tempo: number;
-  light: number;
-}
-export interface ChapterMusic {
-  /** Once per live picture. */
-  frame(frame: MusicFrame): void;
-  /** The song starts on `start`; before it only the heart is heard. */
-  begin(start: number, memory: SongMemory): void;
-  /** Sounds on its beat for its value. The mode has already passed `soundingOf`. */
-  note(sound: Sounding, inARow: number): void;
-  /** Entry `index` of the form is about to start: answers and kept phrases. */
-  phrase(index: number, start: number): void;
-  cue(kind: 'stumble' | 'shield-ready' | 'shielded' | 'found'): void;
-  /** The home theme starts on `start`. */
-  finale(start: number, notes: readonly EndingNote[]): void;
-  /** Silence within a tenth of a second; `frame` brings the sound back. */
-  quiet(): void;
-  dispose(): void;
-}
-export interface ChapterMusicModule {
-  readonly written: WrittenScore;
-  create(context: BaseAudioContext, destination: AudioNode): ChapterMusic;
-}
-
-// -------------------------------------------------------------- characters
-export interface HeroMotion {
-  height: number;
-  /** The 2D game's pixels per second, negative = rising (shared pose resolver). */
-  velocityY: number;
-  grounded: boolean;
-  hitLockSeconds: number;
-  landingLockSeconds: number;
-  finished: boolean;
-  /** Ground beats: two bounces per beat, so the feet keep time. */
-  beats: number;
-  /** 0 = standing and breathing, 1 = running. */
-  pace: number;
-}
-export interface HeroActor {
-  readonly id: PlayableCharacterId;
-  /** The runtime places nothing: the actor stands at (0, PLANET_RADIUS, 0). */
-  readonly node: Group;
-  readonly motion: HeroMotion;
-  readonly pose: CharacterPoseState;
-  castShadow: boolean;
-  /** 1 = solid; a little less in the moment after a hit. Never blinking. */
-  opacity: number;
-  /** Seen from far away he is drawn larger, growing from the feet. */
-  scale: number;
-  update(time: number, seconds: number, camera: PerspectiveCamera, calm: boolean): void;
-}
-export type CreateHero = (id: PlayableCharacterId, kit: Kit) => HeroActor | Promise<HeroActor>;
-
-export interface SharkActor {
-  readonly node: Group;
-  /** 0 = free flight, 1 = at the hero's shoulder, guarding him. */
-  closeness: number;
-  cheer: number;
-  /** Finale only: one round trip about the hero, 0..1. */
-  loop: number;
-  scale: number;
-  readonly position: Vector3;
-  update(time: number, seconds: number, heroHeight: number, camera: PerspectiveCamera, calm: boolean): void;
-}
-export type CreateShark = (kit: Kit) => SharkActor | Promise<SharkActor>;
-
-// ------------------------------------------------------- what plays a chapter
-/** How far the ground has turned, in beats, and how fast it goes. */
-export interface GroundDrive {
-  beats: number;
-  perSecond: number;
-}
-/** The part of the runtime a mode may touch. */
-export interface Stage {
-  readonly world: World;
-  /** Can change in the entry screen: read it each time, never keep it. */
-  readonly hero: HeroActor;
-  readonly shark: SharkActor;
-  readonly rig: CameraRig;
-  readonly clock: BeatClock;
-  readonly time: number;
-  readonly running: boolean;
-  readonly particles: number;
-  ground: GroundDrive | null;
-}
-export type ModeMoment = 'finale' | 'line' | 'card';
-export interface ModeHost {
-  readonly stage: Stage;
-  readonly kit: Kit;
-  readonly chapter: ChapterModule;
-  /** Empty DOM layer; the mode fills it and empties it. */
-  readonly layer: HTMLElement;
-  readonly calm: () => boolean;
-  /** The chapter's music, or null while the browser allows no sound. */
-  music(): ChapterMusic | null;
-  audible(): boolean;
-  /** Pauses the game, for a pause button drawn by the mode. */
-  pause(): void;
-  /** Asks and goes out, for a panel drawn by the mode. */
-  leave(): void;
-  /** After a button took the keyboard focus and the game goes on. */
-  refocus(): void;
-  /**
-   * `finale`: the chapter is done (progress is saved). `line`: the lit world may
-   * be named. `card`: the words and buttons may come. Each once per play.
-   */
-  reached(moment: ModeMoment): void;
-}
-export interface ModeState {
-  phase: string;
-  collected: number;
-  [key: string]: unknown;
-}
-export interface ChapterMode {
-  /** The player pressed the button of the entry screen. */
-  begin(): void;
-  /** False on panels of its own and after the end. */
-  readonly canPause: boolean;
-  press(): void;
-  release(): void;
-  /** Fixed step, before anything is placed. */
-  step(seconds: number): void;
-  /** After every placement; `seconds` is 0 between two steps. */
-  place(seconds: number): void;
-  /** Once per live picture: feeds the music. */
-  frame(): void;
-  setPaused(paused: boolean): void;
-  /** The same chapter again without rebuilding the world. */
-  again(): void;
-  autoplay(on: boolean): void;
-  getState(): ModeState;
-  /** DEV: names of the moments the handle can run to. */
-  readonly moments: Readonly<Record<string, (state: ModeState) => boolean>>;
-  dispose(): void;
-}
-```
-
-What the types do not say:
-
-- **Kit.** Everything you allocate goes to `kit.disposer`. A chapter's kit dies with the
-  chapter; the hero's dies when another hero is chosen. `kit.uniforms` is one object shared
-  by reference: write only the uniforms that are yours.
-- **World.** At most 96 lights (`LIGHT_SLOTS`); the runs map notes to lights, so any number
-  works. `heart` is the light that breathes in the opening. `ground` is the group that
-  turns with `travel + spin`; things that must turn with it (hazards, decals) go inside.
-  `place(frame)` is called after the camera has moved, once per picture; `update` once per
-  fixed step. `answers.sites` are places beside the path that react to a light waking out
-  of sight; return an empty list if a world has none.
-- **CourseHazard.** `form` is the rule (`low`: jump; `high`: stay down), `variant` picks
-  the picture, `state` is `waiting`, `cleared` (he got past) or
-  `touched`. A picture must be told by its
-  form alone, in silhouette.
-- **CourseNote.** `beat` and `height` place the centre of the *head*. `quiet` notes glow
-  only when near (they hide behind a hazard). `state`: `waiting`, `collected`, `missed`.
-- **HeroActor.** The mode writes `motion`; the actor only reads it. `motion.beats` drives
-  the run cycle; `motion.pace` is 0 when he stands. `scale` grows from far away.
-- **ModeHost.** `reached('finale')` saves progress, `'line'` shows the sentence, `'card'`
-  shows the card or the poster. Each once, in that order.
-- **ChapterMode.moments.** Every named moment is a test on the state; the DEV handle
-  plays until it holds. Add your own.
+| Name | From | Used by |
+| --- | --- | --- |
+| `ToyBuilder`, `createToy`, `bow`, `mixInk`, `frontOf` | `render/toy` (a) | a, b, d, e, f |
+| `createHero`, `createShark` | `characters` (a) | runtime, entry card (g) |
+| `createNoteField`, `createStaffHud` | `notation` (b) | run mode (g), encounter (f) |
+| `drawSymbol` | `notation/drawSymbol.ts` (b); no three.js, import it by this path | symbols page (g) |
+| `createSymbolPlayer` | `audio/symbolPlayer.ts` (c); no three.js | symbols page (g) |
+| `createChapterMusic`, `songs`, `createSongMemory` | `audio`, `scores` (c) | everybody |
 
 ## 5. Rules for every builder
 
@@ -607,6 +184,20 @@ What the types do not say:
 9. No network, storage, analytics, accounts, chat or scores beyond the two local keys
    (`mateo.journey3d.progress.v1` and the existing character choice).
 
+### Working side by side
+
+Each builder has a worktree and a port of their own. In a new worktree, once:
+`ln -s /home/user/Cure-Runner-Wounded-Planet/node_modules node_modules` (never `git add` it).
+
+| a | b | c | d | e | f | g |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5401 | 5402 | 5403 | 5404 | 5405 | 5406 | 5407 |
+
+`VITE_CACHE_DIR=/tmp/vite-<letter> node node_modules/vite/bin/vite.js --host 127.0.0.1 --port <port> --strictPort`,
+because a shared `node_modules` would otherwise mean a shared cache. The scripts `look.cjs`,
+`walk.cjs`, `doors.cjs` and `calm.cjs` read `PORT` and `OUT` (a folder ending in `/`): set both,
+or your pictures overwrite someone else's. Commit in your own worktree; the integrator merges.
+
 ## 6. Integration order
 
 1. **c** first: it changes what everybody sees on the path. The course tests judge it.
@@ -615,7 +206,9 @@ What the types do not say:
 4. **d**, then **e**.
 5. **f**.
 6. **g** last: the three heroes together on the entry card (B4), the journey seen from
-   outside between worlds (B7.3), further cuts in world 1 (B5.1), the symbols page (A6).
+   outside between worlds (B7.3), further cuts in world 1 (B5.1), the symbols page (A6), the last stretch and the orbit of
+   notes (B7.1, B7.2), the camera test (A1, "The curve hides pitch").
+   g starts at the same time as the others, on the placeholders.
 
 After each merge: `npm run check`, `npm test`, `git diff --check`, a production build,
 then the ledger and the triangle count of the chapters touched. Two builders editing the
@@ -699,7 +292,10 @@ None of these stops the work.
 4. The gathering at the shore after Chomper (B7.4).
 5. New strings: "Jugar en 2D", "El viaje en 3D", "Mundos", "Tu personaje", "Abriendo el
    siguiente mundo…", "No se pudo descargar este mundo."
-6. If the symbols page is wanted, its words (A6).
+6. The words of the symbols page (A6).
+7. Semicorcheas appear on the path from world 3 on, so that worlds 1 and 2 can teach the
+   slower values first. If they should come sooner, one phrase of world 1 changes.
+8. Alfredito in 3D: a sheet exists (B2.7), nothing is built.
 
 ---
 
@@ -795,7 +391,11 @@ On screen a rising line looks flat (visible in `music-symbols.png`). Therefore:
 - notes do not bob one by one. Only a shared pulse of at most 0.04 u is allowed
   (today: 0.045 sine + 0.09 pulse, which is up to half a step of false pitch).
 - **Not adopted** (ruling 12): a camera more to the side and a larger track in worlds 2
-  and 3. Radius 10 and the present chase shot stay; the staff carries pitch.
+  and 3. Radius 10 and the present chase shot stay; the staff carries pitch. The first bar is on
+  the staff from the count-in on.
+- **g tests one thing**: a roll of the running camera, up to 8° against the slope ahead, in
+  portrait. The first bar of world 1 (C, D, G) has to look like it climbs. Compare `first-note`
+  with and without; keep it only if the hero still looks upright.
 
 ### Collected at its place, heard at its time
 
@@ -1077,7 +677,8 @@ plays once and lands on a C major chord. This says nothing about what Chomper me
 "The four songs": negra = 100, no pause. Planet motif (2 bars 4/4), moon motif
 (2 bars 3/4), forest motif (2 bars 4/4), Chomper motif (2 bars 4/4), then W1 `A4`
 with every layer, home in C. 38 beats, 22.8 s. Always skippable. The existing poster
-arrives on the last redonda. With no Chomper played, its 2 bars are omitted.
+arrives on the last redonda. Built as ruling 21 says: written in beats of the encounter's own
+tempo (97.96), so nothing else has to change tempo.
 
 ### A5. How the song assembles itself
 
@@ -1191,9 +792,9 @@ For a 360 x 640 or larger portrait viewport:
 - Written but not collected: contour at 38%. Collected: solid gold #ffbd38 at 100%,
   filled on its beat (not on touch) with a 90 ms swell. Missed: stays at 38%.
 - Changes to the next bar 0.25 beat before the bar line, 120 ms cross-fade (cut with
-  reduced motion). In answers it shows the kept phrase in cream as it sounds.
+  reduced motion). In answers it is hidden (ruling 20).
 - Repaint only on events (head, bar), never every frame.
-- Chomper: shows the motif; its two bars at 23 px per beat, no meter digits.
+- Chomper: one bar of the motif, the one with the next note (ruling 20).
 - **Hidden** if height is under 600 px or in landscape under 520 px high: the path
   matters more. Then collected notes fly to the light meter as today.
 
@@ -1311,7 +912,18 @@ A toy cut from soft foam and coloured with Mateo's pencils. Three ideas make it 
 - **The face is made of cut-outs.** Eyes, mouth, fangs and cheeks are flat drawn shapes laid on the curved body and lifted 0.02–0.05 B, each on a slightly larger ink-coloured shape. They stay sharp at any resolution, cost no texture, take light, and look *applied by hand*.
 - **Gems and blades are cut** (flat-shaded facets, one value per face): forehead diamond, crystals, mountain. Soft = alive, cut = mineral. Keep that rule.
 
-#### B1.1 Kit (one new file, about 200 lines; prototype `kit.ts`)
+#### B1.1 Kit: built, `src/planet3d/render/toy/`
+
+`ToyBuilder` has the five pieces below; `createToy(kit, builder, { bones })` gives the two
+draws, the pencil light of B1.3, `glow`, `opacity` (dither), `shade` and `pose()`. The flaws
+of the prototype at horn tips, open bases and fang borders are fixed. Tested with Lovu in the
+running scene. The prototype of the whole cast, with coordinates that work, is
+`/tmp/claude-0/s/211455478556/scratchpad/j3d/proto/cast.ts` (same calls, older names).
+
+For things that do not move by parts, instanced or not, skip `createToy`: `builder.build()`
+returns `{ body, hull }` with every attribute that `createToonMaterial` and
+`createInkHullMaterial` read; set `builder.light` and `builder.sway`, and a loft fills
+`aAlong` from base to tip. Do not window or merge them by hand.
 
 | Piece | Definition | Use |
 |---|---|---|
@@ -1524,6 +1136,10 @@ Every high hazard **visibly hangs from something rooted on the far side of the p
 | `mirror`/`crown` → **rama** | 3 | pass under | a bent trunk reaching over with four hanging splinters, tips 2.35 | bark `#2f2627`→`#6b5650`, splinters → `#ff8a4a` | 512 |
 | ledge | all | land on | planet: a lifted hexagonal panel; mountain: a flat crystal slab; forest: a shelf mushroom. Bright flat lip `#d4dda6` / `#d8eff1` / `#9fd8c4`, .10 thick; underside dark; a visible stalk to the ground | — | ≤ 300 |
 
+**World 1, which drawing for which rule** (a): low, `variant` 0 → `thorns` on odd `id`, `sludge` on
+even; low, `variant` 1 → `snag` on odd, `hound` on even; high → `warden`. The rule's box does not
+change, so the drawing must fill it (`game/course.ts`).
+
 After a hazard is passed its danger colour drains to the world's accent in .3 s (today's rule for thorns), and it never hurts again.
 
 #### B2.7 ALFREDITO — not in this pass, kept for later
@@ -1536,7 +1152,7 @@ He is the reserve ("El Latido de Alfredito") and stands on the cover; the 3D sce
 
 #### B3.1 Rig
 
-A hierarchy of `Object3D` pivots, **but only two draw calls**: every vertex carries `aBone`; the vertex shader reads `uniform mat4 uBone[16]`, filled with each pivot's `matrixWorld` after the pose is written. One vertex, one bone, no weights. (Separate meshes would cost 12–16 draws per hero.) Divide the normal by the squared column lengths of the bone matrix or squash lights wrong. No allocation: matrices and pose numbers are created once.
+Built in `createToy`. A hierarchy of `Object3D` pivots, **but only two draw calls**: every vertex carries `aBone`; the vertex shader reads `uniform mat4 uBone[16]`, filled with each pivot's `matrixWorld` after the pose is written. One vertex, one bone, no weights. (Separate meshes would cost 12–16 draws per hero.) Divide the normal by the squared column lengths of the bone matrix or squash lights wrong. No allocation: matrices and pose numbers are created once.
 
 ```
 root (track position, yaw)
@@ -1734,7 +1350,10 @@ One grammar in all three worlds, so the child learns to look forward to it. Word
 
 #### B7.2 The payoff (skippable with one tap after 2 s: built)
 
-Built today: the shorter shot of the first world (line at 6.1 s, card at 8.4 s, the song goes on under the card). The table is the target; the constants are at the top of `run/runMode.ts`.
+Built today: the shorter shot of the first world (line at 6.1 s, card at 8.4 s, the song goes on under the card). The table is the target; the constants are at the top of `run/runMode.ts`. **Who:** g does the
+last stretch, the camera, the held breath and the orbit of notes; the object is its owner's
+(`found/`); each world's gesture is that world's builder's, on `cues.finale` (section 4). The
+planet's gesture exists.
 
 | t (s) | picture |
 |---|---|
@@ -1766,7 +1385,7 @@ Reduced motion: same shots as cross-fades, no flight, no orbit, notes appear in 
 
 ### B8. Build order and checks
 
-1. World 1 cuts (5.1), then kit + rig + Devi in the existing lap. Compare on one screen with `devi-run-pass.webp`: covering the horns, you must still know him.
+1. World 1 cuts (5.1), then Devi in the existing lap. Compare on one screen with `devi-run-pass.webp`: covering the horns, you must still know him.
 2. Lovu, Divu, Tiburoncín, choice screen.
 3. Mountain, forest, arena; Chomper last.
 

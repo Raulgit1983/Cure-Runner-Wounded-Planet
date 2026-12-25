@@ -21,6 +21,8 @@ const WORLD_ASSETS_DIR = toPosixPath(
 
 export default defineConfig({
   base: './',
+  // Several checkouts can share one node_modules without sharing its cache.
+  cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   build: {
     // `false` = never inline; `undefined` = leave Vite's default rule alone.
     assetsInlineLimit: (filePath) =>
