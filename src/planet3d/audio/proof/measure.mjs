@@ -44,6 +44,7 @@ for (const id of chapters) {
       const whole = await proof.render(id);
       const mix = proof.levels(whole.data);
       const phone = proof.levels((await proof.render(id, { phone: true })).data);
+      const clumsy = id === 'chomper' ? null : proof.levels((await proof.render(id, { trips: true })).data);
       const parts = {};
       let heads = [];
       let leadPowers = [];
@@ -83,6 +84,7 @@ for (const id of chapters) {
         onsetMs: { first: round(late[0]), middle: round(late[late.length >> 1]), last: round(late[late.length - 1]) },
         lengths,
         mix: { peak: round(mix.peak), level: round(mix.level), clipped: mix.clipped, phone: round(phone.level) },
+        withStumbles: clumsy && { peak: round(clumsy.peak), clipped: clumsy.clipped },
         parts,
         wav
       };

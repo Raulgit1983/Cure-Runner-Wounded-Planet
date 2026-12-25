@@ -32,8 +32,9 @@ const MASTER_LEVEL = 0.42;
 const STEPS_PER_BEAT = 2;
 /** In a rest only the heart goes on, so that the silence can be counted. */
 const HEART_IN_RESTS = true;
-/** How loud the memory sings: under the player, filling a gap at the end, alone. */
+/** How loud the memory sings: under the player, in Chomper's rounds, filling a gap at the end, alone. */
 const UNDER = 1;
+const ROUNDS = 1.7;
 const FILLING = 2;
 const ALONE = 3;
 /** Some phones say a sound this much after it is asked for; heads are touched earlier than that. */
@@ -195,7 +196,7 @@ export const createChapterMusic = (
   const repeatWhatCameBack = (beat: number) => {
     if (Number.isFinite(endingStart)) return;
     const { M } = score.phrases;
-    sing(M, beat, 0, FILLING, (index) => memory?.hasHead?.(M, index) === true);
+    sing(M, beat, 0, ROUNDS, (index) => memory?.hasHead?.(M, index) === true);
   };
 
   /** Hands over what is due soon. Values end on time even if a hitch ate their start. */

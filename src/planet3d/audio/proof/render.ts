@@ -39,16 +39,16 @@ type Music = ReturnType<typeof createChapterMusic>;
 
 const lights = Array.from({ length: 73 }, (_, i) => [Math.sin(i), Math.cos(i), 0] as const);
 
-/** The autopilot runs the song; `misses` leaves out every nth head. */
-const runOf = (id: ChapterId, music: Music, misses: number): Performance => {
+/** The autopilot runs the song, or somebody who never jumps and trips on everything. */
+const runOf = (id: ChapterId, music: Music, trips: boolean): Performance => {
   const score = songs[id];
   const memory = createSongMemory(score);
   const model = createRunModel({ score, lights });
   const pilot = createAutopilot();
-  const secondsOf = (beat: number) => (beat * 60) / score.bpm;
   const lead: Written[] = [];
   let beats = 0;
-  let count = 0;
+  let time = 0;
+  const secondsOf = (beat: number) => time + ((beat - beats) * 60) / score.bpm;
   let begun = false;
   const self: Performance = {
     seconds: Number.POSITIVE_INFINITY,
@@ -60,12 +60,11 @@ const runOf = (id: ChapterId, music: Music, misses: number): Performance => {
         model.begin();
         music.begin(model.course.start, memory);
       }
-      beats += (FIXED_STEP * score.bpm) / 60;
-      pilot.steer(model);
+      time += FIXED_STEP;
+      beats += (FIXED_STEP * (model.phase === 'finale' ? score.bpm : model.tempo)) / 60;
+      if (!trips) pilot.steer(model);
       for (const event of model.step(FIXED_STEP)) {
         if (event.type === 'collect') {
-          count += 1;
-          if (misses && count % misses === 0) continue;
           const { note } = event;
           const phrase = model.course.phrases[note.phrase].written;
           if (phrase) memory.caught(phrase, note.index);
@@ -74,6 +73,8 @@ const runOf = (id: ChapterId, music: Music, misses: number): Performance => {
           music.note({ ...sound, midi: note.midi }, event.inARow);
           lead.push({ ...sound, midi: note.midi, from: secondsOf(sound.beat), value: note.value });
         }
+        if (event.type === 'hit') music.cue('stumble');
+        if (event.type === 'shield-ready' || event.type === 'shielded') music.cue(event.type);
         if (event.type === 'phrase') music.phrase(event.phrase.index, event.phrase.start);
         if (event.type === 'passed' && event.phrase.written) memory.passed(event.phrase.written);
         if (event.type === 'finale') {
@@ -90,8 +91,8 @@ const runOf = (id: ChapterId, music: Music, misses: number): Performance => {
         }
       }
     },
-    frame(time) {
-      music.frame({ time, beats, tempo: score.bpm, light: Number.isFinite(self.seconds) ? 1 : model.light });
+    frame(at) {
+      music.frame({ time: at, beats, tempo: model.phase === 'finale' ? score.bpm : model.tempo, light: Number.isFinite(self.seconds) ? 1 : model.light });
     }
   };
   return self;
@@ -157,17 +158,18 @@ const encounterOf = (music: Music): Performance => {
 
 export interface RenderOptions {
   only?: Part;
-  misses?: number;
+  /** Nobody jumps: every low hazard is a stumble. Only the levels mean something. */
+  trips?: boolean;
   /** What a phone speaker keeps: nothing below 350 Hz. */
   phone?: boolean;
 }
 
-export const render = async (id: ChapterId, { only, misses = 0, phone = false }: RenderOptions = {}) => {
+export const render = async (id: ChapterId, { only, trips = false, phone = false }: RenderOptions = {}) => {
   const mix: Mix = {};
   if (only) for (const part of PARTS) mix[part] = part === only ? 1 : 0;
   const perform = (context: BaseAudioContext, to: AudioNode) => {
     const music = createChapterMusic(songs[id], context, to, mix);
-    return id === 'chomper' ? encounterOf(music) : runOf(id, music, misses);
+    return id === 'chomper' ? encounterOf(music) : runOf(id, music, trips);
   };
   // Once on paper, to know how long it lasts.
   const paper = new OfflineAudioContext(1, 1, RATE);
