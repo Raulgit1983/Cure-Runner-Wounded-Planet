@@ -23,7 +23,7 @@ describe('the far side of a world', () => {
     const many = new InstancedMesh(full, undefined, 2);
     ground.add(body, ink, small, many);
     ground.updateMatrixWorld();
-    const far = createFarSide();
+    const far = createFarSide(0);
     far.update(ground, 'out', [eye]);
     expect(body.geometry).not.toBe(full);
     expect(ink.geometry).toBe(body.geometry);
@@ -44,7 +44,7 @@ describe('the far side of a world', () => {
     ground.add(body);
     ground.updateMatrixWorld();
     ground.rotation.x = Math.PI / 2;
-    const far = createFarSide();
+    const far = createFarSide(0);
     far.update(ground, 'out', [eye]);
     // Turned a quarter, the pole of the sphere is what looks at the lens.
     const { position } = full.attributes;
@@ -62,7 +62,7 @@ describe('the far side of a world', () => {
     const [one, two] = [new Mesh(full), new Mesh(full.clone())];
     ground.add(one, two);
     ground.updateMatrixWorld();
-    const far = createFarSide();
+    const far = createFarSide(0);
     const half = (full.index?.count ?? 0) * 0.65;
     // Already in the first picture, and in the first of the other way.
     far.update(ground, 'out', [eye]);
@@ -85,7 +85,7 @@ describe('the far side of a world', () => {
     ground.add(body);
     ground.updateMatrixWorld();
     arc.show(0, false);
-    const far = createFarSide();
+    const far = createFarSide(0);
     far.prepare(ground, 'near', [eye]);
     expect(body.geometry).toBe(full);
     arc.show(0, true);
@@ -107,7 +107,7 @@ describe('the far side of a world', () => {
     const both = new Mesh(full, new MeshBasicMaterial({ side: DoubleSide }));
     ground.add(body, ink, both);
     ground.updateMatrixWorld();
-    const far = createFarSide();
+    const far = createFarSide(0);
     far.update(ground, 'out', [eye]);
     const all = full.index?.count ?? 0;
     const count = (mesh: Mesh) => mesh.geometry.drawRange.count / all;
@@ -117,5 +117,16 @@ describe('the far side of a world', () => {
     expect(count(ink)).toBeGreaterThan(0.5);
     expect(count(ink)).toBeLessThan(0.7);
     far.clear();
+  });
+
+  it('draws a light world whole', () => {
+    const ground = new Group();
+    const ball = new Mesh(new SphereGeometry(PLANET_RADIUS, 64, 48), new MeshBasicMaterial());
+    const { geometry } = ball;
+    ground.add(ball);
+    createFarSide().update(ground, 'opening', [new Vector3(0, 40, 0)]);
+    expect(ball.geometry).toBe(geometry);
+    createFarSide(0).update(ground, 'opening', [new Vector3(0, 40, 0)]);
+    expect(ball.geometry).not.toBe(geometry);
   });
 });

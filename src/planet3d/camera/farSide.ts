@@ -29,6 +29,12 @@ export type FarShot = 'none' | 'opening' | 'near' | 'far' | 'out';
 
 /** Fewer triangles than this are not worth it. */
 const WORTH = 1500;
+/**
+ * A ground with fewer triangles than this in all is always drawn whole: it is
+ * far inside what a picture may cost. Chomper's shore turns a long way in its
+ * opening, and what is chosen for one stand of it is not right for the next.
+ */
+const LIGHT_WORLD = 60_000;
 /** Of the ball that hides things. Smaller than the ground: a margin at the edge. */
 const HIDES: Readonly<Record<FarShot, number>> = {
   none: 0,
@@ -79,7 +85,7 @@ interface Entry {
   known: Uint8Array;
 }
 
-export const createFarSide = (): FarSide => {
+export const createFarSide = (lightWorld = LIGHT_WORLD): FarSide => {
   let entries: Entry[] | null = null;
   let shot: FarShot = 'none';
   let next = 0;
@@ -102,7 +108,10 @@ export const createFarSide = (): FarSide => {
       entry.meshes.push(object);
       found.set(key, entry);
     });
-    return [...found.values()];
+    const all = [...found.values()];
+    let triangles = 0;
+    for (const { full, meshes } of all) triangles += ((full.index?.count ?? 0) / 3) * meshes.length;
+    return triangles < lightWorld ? [] : all;
   };
   const restore = () => {
     for (const { meshes, full } of entries ?? []) for (const mesh of meshes) mesh.geometry = full;
