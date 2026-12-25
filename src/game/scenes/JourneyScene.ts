@@ -393,7 +393,13 @@ export class JourneyScene extends Phaser.Scene {
           this.scene.start('chomper');
           return true;
         } catch {
+          // The finish panel hides the HUD; show it while the line is up, or
+          // "Seguir" looks dead.
+          this.emitVictoryState(false);
           this.emitGuidanceLine('No se abrió el encuentro. Puedes volver a tocar Seguir.', 4000, this.time.now);
+          this.time.delayedCall(4200, () => {
+            if (this.finishFlow === expectedFinish && !this.returnHomeQueued) this.emitVictoryState(true);
+          });
           return false;
         }
       },
