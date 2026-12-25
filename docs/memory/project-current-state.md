@@ -1,6 +1,6 @@
 ---
 tags: [cure-runner, mateo-game, memory, architecture]
-updated: 2026-09-06
+updated: 2026-12-25
 ---
 
 # Project Current State
@@ -9,7 +9,43 @@ Compact, high-signal snapshot. Source of truth for agents. Update when a slice l
 
 ## Current verified snapshot — 2026-09-05
 
-## Estado vigente — cierre y publicación, 2026-09-06
+## Estado vigente — pase de diciembre, 2026-12-25 (en curso)
+
+Raúl abrió él mismo una sesión de Claude Code y pidió llevar el juego a su mejor
+estado visual y de jugabilidad como sorpresa para Mateo, con una escena 3D
+jugable. **Claude vuelve a estar activo cuando Raúl lo invoca**; Raúl confirmó
+que paga Claude Max, así que el veto a Fable por coste queda retirado. Todo lo
+que más abajo diga «no activar Claude» o «Codex/Astra único escritor» es
+histórico (septiembre).
+
+Rama de trabajo: `claude/keen-keller-vv7m60`, partiendo de `18a4e1f` (main).
+`main` no se toca; fusionar, desplegar y publicar siguen siendo decisión de Raúl.
+
+Qué se está haciendo (encargos completos en
+[december-2026/](december-2026/)):
+
+1. **Escena 3D «Vuelta al planeta»** (`src/planet3d/`, three.js en carga
+   diferida): el personaje elegido, como dibujo de Mateo, corre sobre su planeta
+   llevado a 3D; cada nota despierta un panel. Es un regalo aparte: no entra en
+   la cadena de mundos, no otorga ingrediente, no escribe progreso y no afirma
+   ningún final. Prototipo pendiente de la mirada de Raúl y de Mateo.
+2. **Nitidez (HiDPI)**: el lienzo se pintaba a 360 px y se estiraba; ahora se
+   pinta a la resolución real del móvil para que los dibujos se vean nítidos.
+3. **Jugabilidad y sonido**: se quitan interrupciones y momentos injustos
+   detectados en la auditoría, se da respuesta visual a recoger notas y a
+   aterrizar, y se ordena la mezcla de sonido.
+4. **Acabado visual 2D**: sensación de avance en los mundos 1 y 2, bandas del
+   marco, brillos suaves, transiciones y pequeños defectos.
+
+`three` se añadió con npm 10 desde un directorio limpio; `npm ci --dry-run`
+verificado en linux/x64 y darwin/arm64 (ocho paquetes añadidos, ninguno quitado).
+La nota antigua «esperar 152 paquetes» ya no vale: son 160.
+
+Si la sesión se corta: leer los dos encargos, mirar `git log` de esta rama y de
+las ramas `wt/planet3d` y `wt/polish2d` si existen, y continuar desde el último
+commit verificado. Nada de esto ha pasado por un móvil físico ni por Mateo.
+
+## Histórico — cierre y publicación, 2026-09-06
 
 Raúl autorizó terminar, guardar y publicar para Mateo. Está confirmado el correo
 `lamanigua.ca@gmail.com`: el usuario aportó la recepción del mensaje técnico.

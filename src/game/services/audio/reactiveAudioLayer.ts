@@ -1,5 +1,6 @@
 import { musicalPulse } from './musicalPulse';
 import { audioCueBus, type AudioCueEvent } from '@/game/services/audio/audioCueBus';
+import { registerSharedAudioOutput } from '@/game/services/audio/sharedAudioOutput';
 
 type AudioContextCtor = typeof AudioContext;
 type OscillatorKind = OscillatorType;
@@ -28,6 +29,21 @@ const collectNoteFrequency = (chain: number) => {
 class ReactiveAudioLayer {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
+  private externalBus: GainNode | null = null;
+
+  constructor() {
+    // Lets Phaser-free modules (the 3D scene's music) reuse this context.
+    registerSharedAudioOutput(() => {
+      const audio = this.ensureContext();
+
+      if (!audio || !this.externalBus) {
+        return null;
+      }
+
+      return { context: audio.context, destination: this.externalBus };
+    });
+  }
+
   private readonly offCue = audioCueBus.subscribe((event) => {
     this.handleCue(event);
   });
@@ -38,6 +54,7 @@ class ReactiveAudioLayer {
   destroy() {
     this.offCue();
     this.offUnlock();
+    registerSharedAudioOutput(null);
 
     if (this.context && this.context.state !== 'closed') {
       void this.context.close().catch(() => undefined);
@@ -64,8 +81,14 @@ class ReactiveAudioLayer {
     master.gain.value = 0.11;
     master.connect(context.destination);
 
+    const externalBus = context.createGain();
+
+    externalBus.gain.value = 1;
+    externalBus.connect(context.destination);
+
     this.context = context;
     this.master = master;
+    this.externalBus = externalBus;
 
     return {
       context,
