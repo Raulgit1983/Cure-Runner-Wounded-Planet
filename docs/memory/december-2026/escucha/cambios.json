@@ -1,0 +1,416 @@
+[
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "held.rest",
+    "valor_actual_estimado": 0.6,
+    "valor_propuesto": 0.245,
+    "unidad": "fracción del pico",
+    "motivo": "B. Dejar oír la respuesta tras el ataque y conservar el valor escrito."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "held.settle",
+    "valor_actual_estimado": 80,
+    "valor_propuesto": 49,
+    "unidad": "ms, constante de tiempo",
+    "motivo": "B. Retirar antes el brillo y el cuerpo. Con el resto de B se midieron −10,3 dB a 210 ms."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "held.level / level",
+    "valor_actual_estimado": 1,
+    "valor_propuesto": 1.13,
+    "unidad": "ganancia lineal",
+    "motivo": "B. Sostener la claridad del primer instante al reducir la meseta."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "wave.partials",
+    "valor_actual_estimado": [
+      1,
+      0.52,
+      0.3,
+      0.14,
+      0.08,
+      0.04
+    ],
+    "valor_propuesto": [
+      1,
+      0.13,
+      0.38,
+      0.055,
+      0.145,
+      0.028,
+      0.064,
+      0.012,
+      0.03
+    ],
+    "unidad": "amplitud relativa H1…Hn, antes del filtro",
+    "motivo": "B. Dar relieve a los armónicos impares y separar el cuerpo del golpe."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "bright[0] para accent en [0.76,1]",
+    "valor_actual_estimado": [
+      9,
+      9
+    ],
+    "valor_propuesto": [
+      7,
+      9.88
+    ],
+    "unidad": "múltiplos de f0, interpolación lineal",
+    "motivo": "B. Un toque débil excita menos armónicos. Conservar los límites de frecuencia."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "bright[1]",
+    "valor_actual_estimado": 4.5,
+    "valor_propuesto": 3.3,
+    "unidad": "múltiplos de f0",
+    "motivo": "B. Oscurecer el sonido sostenido."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "struck parciales [ratio, ganancia, ataque, fin]",
+    "valor_actual_estimado": [
+      [
+        4,
+        0.16,
+        2,
+        90
+      ]
+    ],
+    "valor_propuesto": [
+      [
+        2,
+        0.28,
+        3,
+        300
+      ],
+      [
+        5.4,
+        0.095,
+        1,
+        50
+      ]
+    ],
+    "unidad": "[×f0, ×level, ms, ms]",
+    "motivo": "B. Recuperar la octava y el destello de N0. Acotar la octava a la duración escrita."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N1 · lengüeta y nota pulsada",
+    "parámetro": "aire [frecuencia, Q, ganancia, ataque, fin]",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      3100,
+      0.87,
+      0.091,
+      9,
+      280
+    ],
+    "unidad": "[Hz, Q, ×level, ms, ms]",
+    "motivo": "B. Ruido filtrado a la entrada. Fin en el menor de 280 ms y 85 % de la nota. La ganancia del nodo no equivale a nivel RMS."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N2 · lámina",
+    "parámetro": "parcial adicional [ratio, ganancia, ataque, fin]",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      3.98,
+      0.08,
+      2,
+      120
+    ],
+    "unidad": "[×f0, ×level, ms, ms]",
+    "motivo": "Ensayo. Separar el cristal de la montaña del planeta. Respetar los silencios y retirar el martillo genérico en esta variante."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N3 · madera",
+    "parámetro": "ruido de llave [frecuencia, Q, ganancia, ataque, fin]",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      2200,
+      1.1,
+      0.055,
+      2,
+      25
+    ],
+    "unidad": "[Hz, Q, ×level, ms, ms]",
+    "motivo": "Ensayo. Dar definición a las semicorcheas sin añadir otro pulso."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N4 · lengüeta grave",
+    "parámetro": "parciales del cuerpo",
+    "valor_actual_estimado": [
+      1,
+      0.52,
+      0.3,
+      0.14,
+      0.08,
+      0.04
+    ],
+    "valor_propuesto": [
+      1,
+      0.12,
+      0.43,
+      0.045,
+      0.18,
+      0.025,
+      0.085
+    ],
+    "unidad": "amplitud relativa a H1",
+    "motivo": "Ensayo. Diferenciar las seis llamadas sin alterar el registro ni los instantes de captura."
+  },
+  {
+    "papel": "melodía",
+    "instrumento": "N5 · relevo",
+    "parámetro": "cambio de paleta al inicio de cada sección",
+    "valor_actual_estimado": [],
+    "valor_propuesto": [
+      0,
+      8,
+      14,
+      22,
+      30
+    ],
+    "unidad": "negras desde el inicio de N5",
+    "motivo": "Ensayo. Usar los timbres N1, N2, N3, N4 y N1 en las entradas ya escritas. Programar por evento para evitar anticipos del planificador."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "Viento suave",
+    "parámetro": "attack en sombra / en respuesta",
+    "valor_actual_estimado": [
+      20,
+      20
+    ],
+    "valor_propuesto": [
+      42,
+      18
+    ],
+    "unidad": "ms",
+    "motivo": "Ensayo. Retrasar la plenitud de la sombra, manteniendo definida la respuesta que queda sola."
+  },
+  {
+    "papel": "memoria",
+    "instrumento": "Viento suave",
+    "parámetro": "retraso de vibrato de la sombra",
+    "valor_actual_estimado": 320,
+    "valor_propuesto": 410,
+    "unidad": "ms",
+    "motivo": "Ensayo. Desacoplar la sombra de la melodía. Conservar la respuesta y no modular notas cortas."
+  },
+  {
+    "papel": "bajo",
+    "instrumento": "Cuerda pulsada",
+    "parámetro": "held.rest",
+    "valor_actual_estimado": 0.45,
+    "valor_propuesto": 0.32,
+    "unidad": "fracción del pico",
+    "motivo": "Ensayo. Dejar sitio al corazón, conservando los nueve parciales para altavoces pequeños."
+  },
+  {
+    "papel": "bajo",
+    "instrumento": "Cuerda pulsada",
+    "parámetro": "held.settle",
+    "valor_actual_estimado": 320,
+    "valor_propuesto": 185,
+    "unidad": "ms, constante de tiempo",
+    "motivo": "Ensayo. Diferenciar el principio de cada pulsación de la resonancia."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · arpegio",
+    "parámetro": "ganancia de respuestas y cierre",
+    "valor_actual_estimado": 0.1,
+    "valor_propuesto": 0.073,
+    "unidad": "lineal",
+    "motivo": "Ensayo después de B. En B la figura ya queda a −14,6 dB durante coincidencias. Recuperar unos 2,7 dB de margen."
+  },
+  {
+    "papel": "figura",
+    "instrumento": "N1 · arpegio",
+    "parámetro": "ganancia en huecos de melodía antes de las respuestas",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": 0.032,
+    "unidad": "lineal",
+    "motivo": "Ensayo. Reusar la figura propia de N0 solo si hay hueco de al menos media negra, sin invadir silencios escritos ni duplicar ataques."
+  },
+  {
+    "papel": "colchón",
+    "instrumento": "Tres cuerdas dobles",
+    "parámetro": "constante de apertura",
+    "valor_actual_estimado": 90,
+    "valor_propuesto": 145,
+    "unidad": "ms",
+    "motivo": "Ensayo. Reservar el primer plano para el jugador. Mantener el cierre de silencio en 20 ms."
+  },
+  {
+    "papel": "colchón",
+    "instrumento": "Tres cuerdas dobles",
+    "parámetro": "paso bajo con luz mínima / máxima",
+    "valor_actual_estimado": [
+      700,
+      2800
+    ],
+    "valor_propuesto": [
+      420,
+      2200
+    ],
+    "unidad": "Hz",
+    "motivo": "Ensayo. Aumentar el contraste de la apertura y reducir la competencia en presencia. Mantener el exponente 1,3."
+  },
+  {
+    "papel": "colchón",
+    "instrumento": "Tres cuerdas dobles",
+    "parámetro": "panorama de las tres voces",
+    "valor_actual_estimado": [
+      0,
+      0,
+      0
+    ],
+    "valor_propuesto": [
+      -0.18,
+      0.21,
+      -0.06
+    ],
+    "unidad": "pan de −1 a +1",
+    "motivo": "Ensayo estéreo. Ensanchar las voces altas sin desplazar el bajo ni la melodía. Comprobar suma mono."
+  },
+  {
+    "papel": "campanas",
+    "instrumento": "Metal suave",
+    "parámetro": "ganancia del parcial 2,76",
+    "valor_actual_estimado": 0.016,
+    "valor_propuesto": 0.018,
+    "unidad": "×level",
+    "motivo": "Ensayo. Devolver el pequeño borde de N0 antes de aumentar la cantidad de agudos."
+  },
+  {
+    "papel": "campanas",
+    "instrumento": "Metal suave",
+    "parámetro": "parcial efímero [ratio, ganancia, ataque, fin]",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      4.17,
+      0.005,
+      2,
+      105
+    ],
+    "unidad": "[×f0, ×level, ms, ms]",
+    "motivo": "Ensayo. Separar el choque del cuerpo. Omitir el parcial si supera 0,42 veces la frecuencia de muestreo."
+  },
+  {
+    "papel": "corazón",
+    "instrumento": "Golpe de apoyo",
+    "parámetro": "ganancia del componente triangular",
+    "valor_actual_estimado": 0.17,
+    "valor_propuesto": 0.14,
+    "unidad": "×level",
+    "motivo": "Ensayo. Conservar la traducción en móvil y despejar la entrada de la lengüeta."
+  },
+  {
+    "papel": "percusión",
+    "instrumento": "Escobilla",
+    "parámetro": "ruido filtrado [centro, Q, pico, ataque, fin]",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      6800,
+      0.8,
+      0.029,
+      2,
+      48
+    ],
+    "unidad": "[Hz, Q, ganancia lineal, ms, ms]",
+    "motivo": "Ensayo. Instanciar un solo ruido compartido y activar brush en el reloj de acompañamiento, sin añadir ataques a los silencios."
+  },
+  {
+    "papel": "percusión",
+    "instrumento": "Escobilla",
+    "parámetro": "nivel integrado de 5–16 kHz en N1",
+    "valor_actual_estimado": [
+      -49.6,
+      -42.6
+    ],
+    "valor_propuesto": [
+      -36,
+      -32
+    ],
+    "unidad": "dB relativos a 20 Hz–16 kHz, A y B → intervalo",
+    "motivo": "Objetivo de verificación, no ganancia de filtro. Detenerse antes si distrae de la melodía."
+  },
+  {
+    "papel": "ecos",
+    "instrumento": "Retorno propio para el ataque N1",
+    "parámetro": "envío del transitorio de octava",
+    "valor_actual_estimado": 0,
+    "valor_propuesto": 0.105,
+    "unidad": "lineal",
+    "motivo": "Ensayo. Usar solo al final de frase. Separar el retorno de parts.bell y respetar los silencios."
+  },
+  {
+    "papel": "ecos",
+    "instrumento": "Retorno propio para el ataque N1",
+    "parámetro": "tiempo, feedback y filtro",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      0.75,
+      0.22,
+      1800
+    ],
+    "unidad": "[negras, ganancia lineal, Hz]",
+    "motivo": "Ensayo. Acortar la persistencia del eco de N0 al combinarlo con una nota sostenida. Mantener intacta la campana lejana."
+  },
+  {
+    "papel": "sala",
+    "instrumento": "Reflexiones de melodía, memoria y campana",
+    "parámetro": "panorama de las paredes de 31 y 47 ms",
+    "valor_actual_estimado": [
+      0,
+      0
+    ],
+    "valor_propuesto": [
+      -0.34,
+      0.34
+    ],
+    "unidad": "pan de −1 a +1",
+    "motivo": "Ensayo. Abrir únicamente los retornos y verificar la suma mono a igual sonoridad."
+  },
+  {
+    "papel": "sala",
+    "instrumento": "Cola difusa sintética",
+    "parámetro": "RT60 objetivo por banda",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      0.52,
+      0.83,
+      0.43
+    ],
+    "unidad": "s en 60–250, 250–2000 y 2000–8000 Hz",
+    "motivo": "Ensayo. Crear una cola filtrada corta de bajo coste de cálculo. Medir su impulso aislado antes de ajustar el envío."
+  },
+  {
+    "papel": "sala",
+    "instrumento": "Cola difusa sintética",
+    "parámetro": "predelay y retorno",
+    "valor_actual_estimado": null,
+    "valor_propuesto": [
+      18,
+      -23
+    ],
+    "unidad": "[ms, dB RMS respecto al directo activo]",
+    "motivo": "Ensayo. Conservar la punta del ataque y bajar el retorno 12 dB al entrar en un silencio escrito."
+  }
+]
