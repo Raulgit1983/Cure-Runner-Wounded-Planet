@@ -12,7 +12,7 @@ const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** Parts the shader moves; see `forestMaterial.ts`. */
 export const PART = { still: 0, canopy: 1, mouth: 2 } as const;
 
-const BARK = ['#2c2224', '#64504a'] as const;
+const BARK = ['#33251f', '#806250'] as const;
 const LIP = '#80656c';
 
 /** Where eyes sit on a tree, in the tree's own space. */
@@ -270,8 +270,8 @@ export const createEyeTree = (): TreeShape => {
   const builder = newBuilder();
   // Pixels of the sheet, measured from the foot of the trunk.
   const at = (px: number, py: number, z = 0) => V((px - 860) / PIXELS, (640 - py) / PIXELS, z);
-  const path = [at(752, 700), at(772, 625), at(812, 545), at(852, 470), at(872, 405), at(842, 352), at(850, 285)];
-  const half = [0.86, 0.72, 0.5, 0.42, 0.42, 0.34, 0.5];
+  const path = [at(752, 700), at(772, 625), at(812, 545), at(852, 470), at(872, 405), at(846, 345), at(884, 262)];
+  const half = [0.86, 0.72, 0.5, 0.42, 0.42, 0.36, 0.26];
   builder.loft({ path, profile: (t) => [half[Math.round(t * 6)], half[Math.round(t * 6)] * 0.82], sides: 9, paint: bark(0.02) });
   // The broken branch that sticks out at the neck.
   builder.loft({
@@ -300,7 +300,7 @@ export const createEyeTree = (): TreeShape => {
   });
   return {
     builder,
-    eyes: [{ at: V(centre.x + 0.2, centre.y - 0.36, 0.76), size: 0.74, tilt: 0.12, kind: 0 }],
+    eyes: [{ at: V(centre.x + 0.2, centre.y - 0.36, 0.76), size: 0.66, tilt: 0.14, kind: 0 }],
     middle: 3.4,
     reach: 3.4,
     ink: 0.032

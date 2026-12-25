@@ -76,8 +76,9 @@ export const createYawn = (random: Random): Yawn => {
 
 /** The one long yawn of the ending, by seconds into it. */
 export const LONG_YAWN = { from: 4.4, open: 5.3, until: 7.6, closed: 8.6 };
-export const longYawn = (finale: number) =>
-  smoothstep(LONG_YAWN.from, LONG_YAWN.open, finale) * (1 - 0.86 * smoothstep(LONG_YAWN.until, LONG_YAWN.closed, finale));
+export const longYawn = (finale: number, calm = false) =>
+  // In reduced motion the mouth takes its time: its light simply grows.
+  smoothstep(LONG_YAWN.from, calm ? LONG_YAWN.open + 1.4 : LONG_YAWN.open, finale) * (1 - 0.86 * smoothstep(LONG_YAWN.until, LONG_YAWN.closed, finale));
 
 /** Breathing of the whole forest: in for two beats, out for two. */
 export const breathing = (beats: number, phase: number) => Math.sin(((beats / 4 + phase * 0.12) % 1) * Math.PI * 2);

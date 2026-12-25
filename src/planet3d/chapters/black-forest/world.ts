@@ -273,7 +273,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       const around = 0.4 * lights[tree.waits[0]] + 0.6 * awake;
       let mouth = 0;
       if (tree.yawn && shape.mouth) {
-        mouth = finale >= 0 ? (tree === goal ? longYawn(finale) : 0) : tree.yawn.open;
+        mouth = finale >= 0 ? (tree === goal ? longYawn(finale, calm) : 0) : tree.yawn.open;
         const warmth = mouth * (finale >= 0 ? 1.3 : 0.9);
         if (warmth > warm || (warm === 0 && tree.yawn.breath >= 0 && finale < 0) || (finale >= 0 && tree === goal)) {
           warm = warmth;

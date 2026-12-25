@@ -109,11 +109,12 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           colour *= 1.0 - 0.45 * shade;
           colour *= (0.62 + 0.42 * uKey) * (0.86 + 0.28 * vTrait.w);
         } else {
-          vec3 lid = kind < 0.5 ? vec3(0.085, 0.165, 0.160) : kind < 1.5 ? vec3(0.060, 0.170, 0.150) : vec3(0.120, 0.300, 0.250);
+          vec3 lid = kind < 0.5 ? vec3(0.040, 0.142, 0.128) : kind < 1.5 ? vec3(0.060, 0.170, 0.150) : vec3(0.120, 0.300, 0.250);
           lid *= 1.08 - marks.x * 0.45;
           colour = mix(pencilLight(lid, n, view, marks), lid, 0.2);
-          // The dark line his pencil draws along the lashes.
-          colour = mix(ink, colour, smoothstep(0.07, 0.15, vEdge));
+          // The brown and black lines his pencils draw along the lashes.
+          colour = mix(vec3(0.090, 0.038, 0.026), colour, smoothstep(0.17, 0.23, vEdge));
+          colour = mix(ink, colour, smoothstep(0.07, 0.13, vEdge));
         }
         colour *= 1.0 + gloryPassed(vWorld) * 0.25;
         float far = clamp((distance(cameraPosition, vWorld) - 13.0) / 17.0, 0.0, 1.0);

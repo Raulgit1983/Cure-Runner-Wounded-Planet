@@ -122,7 +122,18 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         // Two pencils, as in his coloured sheet: dark strokes, and light ones over them.
         vec3 albedo = vColour * (1.10 - marks.x * 0.52);
         albedo += vColour * fine.x * 0.42;
-        ${kind === 'tree' ? 'albedo *= 0.90 + 0.16 * texture2D(uPatina, vMark * 0.11 + vTrait.w).r;' : ''}
+        ${
+          kind === 'tree'
+            ? /* glsl */ `
+          // His trees are scribbled over and over, until no paper is left.
+          vec3 over = texture2D(uDetail, vMark * vec2(0.62, 0.50) + 0.17).rgb;
+          vec3 dense = texture2D(uDetail, vMark.yx * vec2(0.95, 0.80) + 0.53).rgb;
+          albedo *= 1.26 - over.x * 0.62;
+          albedo *= 0.88 + dense.x * 0.50;
+          albedo += vec3(0.010, 0.026, 0.060) * smoothstep(0.35, 0.75, dense.y);
+          albedo *= 0.86 + 0.26 * texture2D(uPatina, vMark * 0.11 + vTrait.w).r;`
+            : ''
+        }
         vec3 lit = pencilLight(albedo, n, view, marks);
         lit = mix(lit, albedo, 0.16);
         vec3 emission = vec3(0.0);
