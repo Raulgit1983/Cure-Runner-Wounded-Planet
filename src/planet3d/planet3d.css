@@ -262,9 +262,14 @@ body.planet3d-open .app-shell * {
   right: max(18px, env(safe-area-inset-right));
   bottom: max(20px, env(safe-area-inset-bottom));
   display: grid;
-  justify-items: center;
-  gap: 16px;
+  place-items: center;
   text-align: center;
+}
+
+/* The words stand where the card will come, clear of the world. */
+.planet3d__line,
+.planet3d__card {
+  grid-area: 1 / 1;
 }
 
 .planet3d__line {
@@ -468,6 +473,8 @@ body.planet3d-open .app-shell * {
   display: flex;
   gap: 6px;
   min-width: 0;
+  /* On a low screen the card slides as a whole: this row is never squeezed. */
+  min-height: 44px;
   /* It slides out under the edge of the card and fades there, in place of a cut. */
   margin-inline: calc(var(--card-side) * -1);
   padding-inline: var(--card-side);
@@ -607,12 +614,12 @@ body.planet3d-open .app-shell * {
     left: auto;
     right: max(24px, env(safe-area-inset-right));
     bottom: 50%;
-    width: min(300px, 40vw);
-    gap: 12px;
+    width: min(300px, 44vw);
     transform: translateY(50%);
   }
 
   .planet3d__line {
+    max-width: 9.5em;
     font-size: 24px;
   }
 
@@ -623,12 +630,19 @@ body.planet3d-open .app-shell * {
   }
 
   .planet3d__entry-card {
-    width: min(340px, 46vw);
+    /* The third friend stands up to here, also beside a notch. */
+    width: min(340px, calc(44vw - max(14px, env(safe-area-inset-right))));
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
     --card-side: 14px;
-    padding: 14px;
-    gap: 9px;
+    padding: 11px 14px;
+    gap: 7px;
+  }
+
+  /* The longest one still leaves room for the row of worlds. */
+  .planet3d__entry-line {
+    font-size: 15px;
+    line-height: 1.3;
   }
 
   .planet3d__entry-name {
@@ -657,17 +671,6 @@ body.planet3d-open .app-shell * {
   .planet3d__panel-actions {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-  }
-}
-
-/* A tablet held upright shows the world larger: the words go under it, where the card will be. */
-@media (min-width: 600px) and (max-aspect-ratio: 5 / 4) {
-  .planet3d__line {
-    transform: translateY(162px);
-  }
-
-  .planet3d__end[data-end="line"] .planet3d__line {
-    transform: translateY(150px);
   }
 }
 
