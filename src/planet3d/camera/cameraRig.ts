@@ -37,6 +37,9 @@ const ENTRY: { portrait: Placed; landscape: Placed } = {
 const PORTRAIT_ASPECT = 0.56;
 const LANDSCAPE_ASPECT = 1.7;
 
+/** The last stretch: this much lower, and this share closer. */
+const APPROACH = { lower: 0.4, closer: 0.08 };
+
 /** Seconds of the opening shot: hold on the planet, then swoop to the hero. */
 export const INTRO_HOLD = 1.9;
 export const INTRO_SWOOP = 3.1;
@@ -58,6 +61,10 @@ export interface CameraRig {
   speed: number;
   /** 0..1: a small dip after a landing or a stumble. */
   nudge: number;
+  /** 0..1: the last stretch. Lower and closer to the hero. */
+  approach: number;
+  /** Radians the running picture leans against the slope ahead, in portrait. */
+  lean: number;
   /** 0..1: how far out the camera is, in the opening or in the finale. */
   readonly away: number;
   /** 1 in the opening shot, 0 once it has come down to the hero. */
@@ -84,12 +91,16 @@ export const createCameraRig = (): CameraRig => {
   const target = new Vector3();
   const middle = new Vector3();
   let aspect = 1;
+  /** 1 on a tall phone, 0 on a wide screen. */
+  let upright = 1;
   /** Finale only: slides the picture to leave room for the words, in screens. */
-  const room = { x: 0, y: 0, title: 0, width: 1, height: 1 };
+  const room = { x: 0, y: 0, title: 0, farther: 0, width: 1, height: 1 };
   let introTime = INTRO_SECONDS;
   let pullBack = 0;
   let speed = 0;
   let nudge = 0;
+  let approach = 0;
+  let lean = 0;
   let follow = 0;
   let moonSize = 0.14;
   let introMoon = 0.2;
@@ -141,6 +152,18 @@ export const createCameraRig = (): CameraRig => {
     set nudge(value) {
       nudge = value;
     },
+    get approach() {
+      return approach;
+    },
+    set approach(value) {
+      approach = value;
+    },
+    get lean() {
+      return lean;
+    },
+    set lean(value) {
+      lean = value;
+    },
     get away() {
       return away;
     },
@@ -160,7 +183,10 @@ export const createCameraRig = (): CameraRig => {
       room.x = sideways ? 0.16 : 0;
       room.title = sideways ? 0.07 : 0;
       room.y = sideways ? 0 : mix(0.165, 0.03, clamp01((height - 600) / 260));
+      // On a low screen Tiburoncín would fly out of the top: a little farther.
+      room.farther = sideways ? 0.2 : aspect < 1 ? 0.2 * (1 - clamp01((height - 640) / 160)) : 0;
       const t = smoothstep(PORTRAIT_ASPECT, LANDSCAPE_ASPECT, aspect);
+      upright = 1 - t;
       chase.position.lerpVectors(portrait.position, landscape.position, t);
       chase.target.lerpVectors(portrait.target, landscape.target, t);
       chase.fov = mix(portrait.fov, landscape.fov, t);
@@ -192,6 +218,9 @@ export const createCameraRig = (): CameraRig => {
 
       position.copy(chase.position);
       target.copy(chase.target);
+      const nearing = smoothstep(0, 1, approach);
+      position.lerp(target, APPROACH.closer * nearing);
+      position.y -= APPROACH.lower * nearing;
       const close = smoothstep(0, 1, entry);
       position.lerp(near.position, close);
       target.lerp(near.target, close);
@@ -212,10 +241,13 @@ export const createCameraRig = (): CameraRig => {
         const orbit = calm * Math.sin(time * 0.25) * 0.8 * away;
         position.x += orbit * 0.4;
         position.z += orbit;
+        position.multiplyScalar(1 + room.farther * smoothstep(0.2, 1, pullBack));
       }
       camera.position.copy(position);
+      const tilt = lean * (1 - away) * (1 - close) * upright;
       camera.up.set(0, 1, 0);
       camera.lookAt(target);
+      if (tilt !== 0) camera.rotateZ(-tilt);
       camera.fov = mix(chase.fov, near.fov, close * (1 - away)) * (1 + calm * (speed * 0.06 + pulse * 0.0025) * (1 - away));
       const slide = smoothstep(0.2, 1, pullBack);
       if (slide > 0 || (opening > 0 && room.title > 0)) {

@@ -6,6 +6,7 @@ import { FIXED_STEP } from './content/worldConfig';
 import type { ChapterId, ChapterModule, GroundDrive, HeroActor, Kit, Stage, World, WorldCues, WorldFrame } from './contracts';
 import { createBeatClock } from './core/beatClock';
 import { createQualityLadder, type QualityTier } from './core/qualityLadder';
+import { createDissolve } from './play/dissolve';
 import { UNITS_PER_PIXEL } from './game/jumpPhysics';
 import { createDisposer, type Disposer } from './render/disposer';
 import { createPencilTextures } from './render/pencilTextures';
@@ -249,6 +250,15 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       pipeline.render(rig.away);
     };
 
+    const picture = createDissolve(options.canvas);
+    disposer.onDispose(() => picture.dispose());
+    const dissolve = (seconds: number) => {
+      // Only while somebody watches: stepping by hand needs no fades.
+      if (!world || document.hidden) return;
+      draw();
+      picture.from(seconds);
+    };
+
     const advance = (seconds: number) => {
       owed += seconds;
       while (owed >= FIXED_STEP - 1e-9) {
@@ -291,7 +301,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       ground = null;
       Object.assign(cues, { finale: -1, hazardIn: Infinity, inARow: 0 });
       clock.sync(0);
-      rig.pullBack = rig.speed = rig.nudge = rig.entry = 0;
+      rig.pullBack = rig.speed = rig.nudge = rig.entry = rig.approach = 0;
       rig.setShot(null);
       shark.loop = shark.cheer = shark.closeness = 0;
       shark.scale = hero.scale = hero.opacity = 1;
@@ -422,6 +432,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         place(0);
         if (!running) draw();
       },
+      dissolve,
       ledger: () => ({
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,

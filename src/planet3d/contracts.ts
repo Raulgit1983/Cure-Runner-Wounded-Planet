@@ -445,6 +445,11 @@ export interface Stage {
   readonly particles: number;
   readonly cues: WorldCues;
   ground: GroundDrive | null;
+  /**
+   * Call it before changing the shot: what is on screen now fades out over what
+   * comes next. For cuts, above all with reduced motion.
+   */
+  dissolve?(seconds: number): void;
 }
 export type ModeMoment = 'finale' | 'line' | 'card';
 export interface ModeHost {
