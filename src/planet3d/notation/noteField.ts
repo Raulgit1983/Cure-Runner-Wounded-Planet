@@ -40,8 +40,8 @@ const GROWN = 6.5;
 const LEAVES = 2.6;
 /** Beats a caught one takes to sink once its value has been heard. */
 const SINKS = 0.3;
-/** A little shorter than in print, so it stays clear of the head that follows. */
-const FLAG_SIZE = { wide: 0.86, high: 0.84 };
+/** Shorter than in print: touching the head that follows it would read as a beam. */
+const FLAG_SIZE = { wide: 0.76, high: 0.62 };
 /** Single symbols lean this far towards the camera. Groups lie in the track. */
 const YAW = 0.42;
 /** A rest has no pitch: it always hangs at the same height. */
