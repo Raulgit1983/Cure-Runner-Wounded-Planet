@@ -135,7 +135,8 @@ const cut = (outline: readonly Point[], low: number, high: number) => {
 };
 
 export const partGeometry: Record<PartId, () => BufferGeometry> = {
-  headFull: () => pebble('full'),
+  /** Around the whole planet there are fifty of these: a few corners fewer. */
+  headFull: () => pebble('full', 18),
   headOpen: () => pebble('open'),
   headWhole: () => pebble('whole'),
   /** One by one from its lower left corner: stems and beams, stretched. */

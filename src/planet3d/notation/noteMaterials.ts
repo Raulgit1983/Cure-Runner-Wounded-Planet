@@ -44,6 +44,8 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           // Lit from inside: this is what the bloom picks up.
           float own = 0.76 + 0.10 * dawn + 0.12 * uPulse + 0.16 * vTone.x;
           vec3 colour = lit + (gold * own + vec3(0.46, 0.30, 0.10) * pow(front, 6.0)) * (1.0 - (vTone.y > 1.5 ? 0.35 : 0.62) * grey);
+          // At dawn the sky is bright: only what sounds may bloom, and little, or the ink pales.
+          colour = mix(colour, min(colour, mix(vec3(0.98, 0.80, 0.40), vec3(1.10, 1.02, 0.72), vTone.x)), dawn);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })
@@ -89,8 +91,9 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           vPower = aLook.y; vSounding = aLook.z; vFull = aLook.w;
           vec4 view = viewMatrix * vec4(position, 1.0);
           gl_PointSize = min(aLook.x * (1.0 + 0.16 * uPulse) * uPointScale / -view.z, 240.0);
+          // Waiting, it shines from behind the symbol and leaves its ink alone.
           // While it sounds the hero stands on it: its light comes to the front.
-          view.xyz *= 1.0 - 1.5 * min(1.0, vSounding * 4.0) / length(view.xyz);
+          view.xyz *= 1.0 + mix(0.5, -1.5, min(1.0, vSounding * 4.0)) / length(view.xyz);
           gl_Position = projectionMatrix * view;
         }`,
       fragmentShader: /* glsl */ `
@@ -103,7 +106,7 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           float core = exp(-r * r * 26.0) * vFull;
           soft = mix(exp(-pow((r - 0.3) * 4.0, 2.0)) * 0.8, soft, vFull);
           vec3 colour = vec3(1.0, 0.62, 0.20) * soft * 0.42 * vPower * dawn;
-          colour += (vec3(1.0, 0.64, 0.18) * soft * 0.55 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding;
+          colour += (vec3(1.0, 0.64, 0.18) * soft * 0.55 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding * (0.2 + 0.8 * dawn);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })
