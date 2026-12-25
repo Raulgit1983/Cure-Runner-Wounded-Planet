@@ -37,7 +37,7 @@ const HEART_IN_RESTS = true;
 const UNDER = 1;
 const ROUNDS = 1.7;
 const FILLING = 2;
-const SHADOW = 1.4;
+const SHADOW = 1.1;
 const ALONE = 3;
 /** Some phones say a sound this much after it is asked for; heads are touched earlier than that. */
 const MOST_LATENCY = 0.08;
