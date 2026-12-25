@@ -1,3 +1,4 @@
+import type { ChapterId } from '../contracts';
 import { midiToHz } from './arrangement';
 
 /**
@@ -9,6 +10,7 @@ import { midiToHz } from './arrangement';
 export type Part = 'lead' | 'memory' | 'heart' | 'tap' | 'bass' | 'pad' | 'figure' | 'bell' | 'cue';
 /** 1 = as written. Only the proofs change it, to measure one voice alone. */
 export type Mix = Partial<Record<Part, number>>;
+export type Brush = 'shake' | 'knock' | 'swell';
 
 export interface Voices {
   /** What the player takes: attack, the whole value, a short end. `accent` 0..1. */
@@ -32,6 +34,13 @@ export interface Voices {
     light(now: number, light: number): void;
   };
   echoEvery(now: number, seconds: number): void;
+  /**
+   * The band's soft percussion. 'shake' marks the small steps, 'knock' the
+   * backbeat, 'swell' breathes in towards the beat it is given. `level` 0..1.
+   */
+  brush(at: number, kind: Brush, level: number): void;
+  /** Each world has its own instruments; the closing song passes through all four. */
+  palette(id: ChapterId): void;
   /** Ends whatever is still sounding, for a pause. */
   hush(at: number): void;
   dispose(): void;
@@ -47,7 +56,13 @@ const releaseOf = (seconds: number) => Math.min(0.036, seconds * 0.12);
 const VIBRATO_AFTER = 0.32;
 const SILENCE = 0.0001;
 
-export const createVoices = (context: BaseAudioContext, destination: AudioNode, mix: Mix = {}): Voices => {
+export const createVoices = (
+  context: BaseAudioContext,
+  destination: AudioNode,
+  mix: Mix = {},
+  world: ChapterId = 'wounded-planet'
+): Voices => {
+  let band = world;
   const nodes: AudioNode[] = [];
   const keep = <T extends AudioNode>(node: T) => {
     nodes.push(node);
@@ -286,6 +301,18 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
       if (Math.abs(seconds - echoSeconds) < 0.005) return;
       echoSeconds = seconds;
       echo.delayTime.setTargetAtTime(Math.min(1.1, seconds), now, 0.4);
+    },
+    brush(at, kind, level) {
+      // Placeholder until the band has its percussion: a dry tick, a low knock.
+      if (kind === 'swell') return;
+      const high = kind === 'shake';
+      struck(parts.tap, at, {
+        from: high ? 5200 : 310, to: high ? 4600 : 190, glide: 0.03, seconds: high ? 0.04 : 0.09,
+        level: level * (high ? 0.02 : 0.07), type: 'triangle', attack: 0.002
+      });
+    },
+    palette(id) {
+      band = id;
     },
     hush(at) {
       for (const oscillator of playing) oscillator.stop(at);

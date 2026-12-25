@@ -62,7 +62,7 @@ export const createChapterMusic = (
   compressor.attack.value = 0.006;
   compressor.release.value = 0.2;
   master.connect(compressor).connect(destination);
-  const voices = createVoices(context, master, mix);
+  const voices = createVoices(context, master, mix, score.chapter);
 
   interface Waiting extends Sounding {
     voice: 'lead' | 'memory';
