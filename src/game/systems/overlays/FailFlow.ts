@@ -8,6 +8,8 @@ import {
   HOME_BUTTON_LABEL,
   REPLAY_BUTTON_LABEL
 } from '@/game/content/overlayText';
+import { PanelArming } from '@/game/systems/overlays/panelArming';
+import { confirmExit } from '@/ui/confirmExit';
 import { createPanelButton } from '@/ui/panelButton';
 
 /**
@@ -50,6 +52,7 @@ export class FailFlow {
   private readonly stage: Phaser.GameObjects.Container;
   private resolved = false;
   private restartQueued = false;
+  private readonly arming = new PanelArming();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -93,6 +96,7 @@ export class FailFlow {
     this.host.closePause();
     this.resolved = true;
     this.restartQueued = false;
+    this.arming.show(this.scene.time.now);
     this.host.clearHitReaction();
     this.host.hideDiscovery();
     this.host.hideFinishPreview();
@@ -150,6 +154,18 @@ export class FailFlow {
       return;
     }
 
+    this.requestRestart();
+  }
+
+  /** Shared by the scrim and Repetir: armed first, and queued at most once. */
+  private requestRestart() {
+    if (!this.arming.isReady(this.scene.time.now)) {
+      this.logRetryDebug('restart ignored', {
+        reason: 'panel not armed yet'
+      });
+      return;
+    }
+
     if (this.restartQueued) {
       this.logRetryDebug('retry guard active', {
         reason: 'restart already queued'
@@ -159,6 +175,14 @@ export class FailFlow {
 
     this.restartQueued = true;
     this.scene.time.delayedCall(0, this.triggerRestart, undefined, this);
+  }
+
+  private askToLeave() {
+    if (!this.resolved || this.restartQueued || !this.arming.isReady(this.scene.time.now)) {
+      return;
+    }
+
+    confirmExit(this.scene, () => this.host.returnToStart());
   }
 
   private triggerRestart() {
@@ -232,14 +256,14 @@ export class FailFlow {
       this.scene,
       REPLAY_BUTTON_LABEL,
       128,
-      () => this.triggerRestart(),
+      () => this.requestRestart(),
       '11px'
     );
     const homeButton = createPanelButton(
       this.scene,
       HOME_BUTTON_LABEL,
       128,
-      () => this.host.returnToStart(),
+      () => this.askToLeave(),
       '11px'
     );
 

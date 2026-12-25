@@ -1,3 +1,4 @@
+import { confirmExit } from './confirmExit';
 import type Phaser from 'phaser';
 import { openCollaborationMessage } from './CollaborationMessage';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
@@ -51,10 +52,15 @@ export class JourneyPoster {
       return node;
     };
     const follow = (action: () => void) => {
-      if (this.used) return;
-      this.used = true;
-      this.root.hidden = true;
-      action();
+      const go = () => {
+        if (this.used) return;
+        this.used = true;
+        this.root.hidden = true;
+        action();
+      };
+      // The poster stays up behind the question, so cancelling costs nothing.
+      if (action === home) confirmExit(this.scene, go);
+      else go();
     };
     actions.append(button('Contar mi idea', () => openCollaborationMessage('final', this.scene, { label: 'Jugar otra vez', action: () => follow(replay) })),
       button('Jugar otra vez', () => follow(replay), true),

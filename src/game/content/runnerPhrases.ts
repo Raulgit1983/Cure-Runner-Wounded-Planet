@@ -45,7 +45,7 @@ export const runnerPhrases: RunnerPhraseMap = {
     family: 'onboarding',
     spacingAfter: 352,
     items: [
-      { kind: 'collectible', variant: 'spark', x: 92, y: 44 },
+      { kind: 'collectible', variant: 'spark', x: 92, y: 54 },
       { kind: 'collectible', variant: 'note', x: 156, y: 74 },
       { kind: 'collectible', variant: 'brush', x: 228, y: 54 },
       { kind: 'collectible', variant: 'spark', x: 292, y: 82 },

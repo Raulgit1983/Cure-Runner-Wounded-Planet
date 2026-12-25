@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createCollectibleArt, createPlatformArt } from './entityArt';
+import { HINT_LEAD_PX, phraseHintAnchorX } from './phraseHints';
 
 import { journeyStages, type JourneyStageDefinition } from '@/game/content/journeyStages';
 import { runnerConfig } from '@/game/content/runnerConfig';
@@ -15,6 +16,7 @@ import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { runTelemetryStore } from '@/game/services/telemetry/runTelemetryStore';
 import { sessionState } from '@/game/state/sessionState';
 import type { MoodSnapshot } from '@/game/systems/emotion/EmotionController';
+import { prefersReducedMotion } from '@/ui/reducedMotion';
 import {
   collectibleDefinitions,
   hazardDefinitions,
@@ -79,17 +81,33 @@ export interface RunnerLoopSnapshot {
   jumpBufferSeconds: number;
   coyoteSeconds: number;
   currentPhraseId: string;
+  /**
+   * The phrase whose first obstacle has just come on screen, for teaching hints.
+   * `currentPhraseId` is the last phrase SPAWNED, still ~500 px away.
+   */
+  upcomingPhraseId: string;
   currentPhraseLabel: string;
   currentPhraseFamily: PhraseFamily;
   projectedLandingX: number | null;
   runFailed: boolean;
   invulnerabilitySeconds: number;
+  /** Jumps taken since the last landing (0 on the ground, 3 when none are left). */
+  jumpsUsed: number;
+  /** Air jumps taken this run; it only ever grows, so a rise IS an air jump. */
+  airJumpCount: number;
+}
+
+/** What the loop hands over but does not draw itself. */
+export interface RunnerLoopHost {
+  /** Receives a collected note's own art, which it now owns and must destroy. */
+  releaseCollectedNote?(art: Phaser.GameObjects.Container): void;
 }
 
 const collectRadiusSquared = runnerConfig.rewards.collectRadius * runnerConfig.rewards.collectRadius;
 const HERO_SUPPORT_OFFSET_PX = runnerConfig.visual.groundLineY - runnerConfig.hero.runY;
 const PLATFORM_SUPPORT_SNAP_PX = 16;
 const PLATFORM_SUPPORT_CARRY_PX = 12;
+const MISSED_NOTE_ALPHA = 0.35;
 
 export class RunnerLoopSystem {
   private readonly entities: RunnerEntity[] = [];
@@ -105,6 +123,7 @@ export class RunnerLoopSystem {
   private coyoteSeconds: number = runnerConfig.jump.coyoteSeconds;
   private holdJumpSeconds: number = 0;
   private jumpsUsed = 0;
+  private airJumpCount = 0;
   private staggerSeconds: number = 0;
   private invulnerabilitySeconds: number = 0;
   private recoveryQueued = false;
@@ -123,12 +142,15 @@ export class RunnerLoopSystem {
   private currentPhraseId = '';
   private currentPhraseLabel = '';
   private currentPhraseFamily: PhraseFamily = 'onboarding';
+  private upcomingPhraseId = '';
+  private readonly pendingHints: Array<{ id: string; anchorWorldX: number }> = [];
   private failed = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly showDebug = false,
-    private readonly stage: JourneyStageDefinition = journeyStages['wounded-planet']
+    private readonly stage: JourneyStageDefinition = journeyStages['wounded-planet'],
+    private readonly host: RunnerLoopHost = {}
   ) {
     const initialPhrase = this.stage.runner.phrases[this.stage.runner.initialPhraseId]!;
 
@@ -178,6 +200,13 @@ export class RunnerLoopSystem {
       this.spawnPhrase(this.pickNextPhrase(sessionState.snapshot()), mood);
     }
 
+    while (
+      this.pendingHints.length > 0 &&
+      this.pendingHints[0]!.anchorWorldX - this.distanceTravelled <= HINT_LEAD_PX
+    ) {
+      this.upcomingPhraseId = this.pendingHints.shift()!.id;
+    }
+
     this.updateEntities(time, mood);
   }
 
@@ -200,11 +229,14 @@ export class RunnerLoopSystem {
       jumpBufferSeconds: this.jumpBufferSeconds,
       coyoteSeconds: this.coyoteSeconds,
       currentPhraseId: this.currentPhraseId,
+      upcomingPhraseId: this.upcomingPhraseId,
       currentPhraseLabel: this.currentPhraseLabel,
       currentPhraseFamily: this.currentPhraseFamily,
       projectedLandingX: this.showDebug ? this.projectLandingScreenX() : null,
       runFailed: this.failed,
-      invulnerabilitySeconds: this.invulnerabilitySeconds
+      invulnerabilitySeconds: this.invulnerabilitySeconds,
+      jumpsUsed: this.jumpsUsed,
+      airJumpCount: this.airJumpCount
     };
   }
 
@@ -334,8 +366,13 @@ export class RunnerLoopSystem {
     const previousHeroY = this.heroY;
     const previousVelocityY = this.heroVelocityY;
 
-    this.staggerSeconds = Math.max(0, this.staggerSeconds - deltaSeconds);
-    this.invulnerabilitySeconds = Math.max(0, this.invulnerabilitySeconds - deltaSeconds);
+    // The hero still settles onto the floor while a panel is open, but nothing
+    // that protects the player may run out behind it.
+    if (!this.frozen) {
+      this.staggerSeconds = Math.max(0, this.staggerSeconds - deltaSeconds);
+      this.invulnerabilitySeconds = Math.max(0, this.invulnerabilitySeconds - deltaSeconds);
+    }
+
     this.jumpBufferSeconds = Math.max(0, this.jumpBufferSeconds - deltaSeconds);
     this.coyoteSeconds = this.grounded
       ? runnerConfig.jump.coyoteSeconds
@@ -429,6 +466,7 @@ export class RunnerLoopSystem {
     });
 
     if (isAirJump) {
+      this.airJumpCount += 1;
       this.collectBurst = Math.max(this.collectBurst, 0.18);
       this.chainBurst = Math.max(this.chainBurst, 0.06);
     }
@@ -445,6 +483,11 @@ export class RunnerLoopSystem {
     this.currentPhraseId = phrase.id;
     this.currentPhraseLabel = phrase.label;
     this.currentPhraseFamily = phrase.family;
+
+    this.pendingHints.push({
+      id: phrase.id,
+      anchorWorldX: this.nextPhraseWorldX + phraseHintAnchorX(phrase)
+    });
 
     phrase.items.forEach((item) => {
       this.entities.push(this.createEntity(this.nextPhraseWorldX + item.x, item, mood));
@@ -718,6 +761,7 @@ export class RunnerLoopSystem {
             ? Math.sin(time * 0.0037 + entity.worldX * 0.01) * 1.4
             : 0;
       let shouldRemove = false;
+      let collected = false;
 
       entity.screenX = screenX;
       entity.screenY = entity.baseY + wobble;
@@ -734,6 +778,7 @@ export class RunnerLoopSystem {
           if (distanceSquared <= collectRadiusSquared) {
             this.collectEntity(entity);
             shouldRemove = true;
+            collected = true;
           } else if (entity.screenX < missThreshold) {
             const snapshot = sessionState.snapshot();
 
@@ -742,8 +787,8 @@ export class RunnerLoopSystem {
               this.chainBurst = Math.max(0, this.chainBurst - 0.18);
             }
 
+            // Missed, not gone: it dims (see paintCollectible) and scrolls away.
             entity.inactive = true;
-            shouldRemove = true;
           }
         }
       } else if (entity.role === 'hazard') {
@@ -763,7 +808,12 @@ export class RunnerLoopSystem {
       }
 
       if (shouldRemove) {
-        entity.container.destroy(true);
+        if (collected && this.host.releaseCollectedNote) {
+          this.host.releaseCollectedNote(entity.container);
+        } else {
+          entity.container.destroy(true);
+        }
+
         this.entities.splice(index, 1);
       }
     }
@@ -953,6 +1003,12 @@ export class RunnerLoopSystem {
     entity.container.setScale((hoverScale + this.chainBurst * (cool ? 0.05 : 0.032)) * 1.08);
     // The warm, connected silhouette does the work; the halo is just a whisper.
     entity.halo?.setFillStyle(0xf6d58c, mood.sparkHaloAlpha * 0.18 + this.chainBurst * 0.02);
+
+    if (entity.inactive && entity.container.alpha !== MISSED_NOTE_ALPHA) {
+      entity.container.setAlpha(
+        prefersReducedMotion() ? MISSED_NOTE_ALPHA : Math.max(MISSED_NOTE_ALPHA, entity.container.alpha - 0.08)
+      );
+    }
   }
 
   private paintPlatform(entity: RunnerEntity, _mood: MoodSnapshot, _time: number) {

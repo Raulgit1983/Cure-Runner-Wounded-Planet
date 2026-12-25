@@ -12,6 +12,8 @@ import { sessionState } from '@/game/state/sessionState';
 import { ChomperEncounter, CHOMPER_RULES as R, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import { ChomperArtRenderer } from '@/game/systems/boss/ChomperArtRenderer';
 import { CHOMPER_BITE_PATH } from '@/game/systems/boss/chomperBitePath';
+import { PanelArming } from '@/game/systems/overlays/panelArming';
+import { vibrateOnHit } from '@/ui/hitVibration';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
 import { UI_FONT_STACK } from '@/ui/phaserTextStyle';
 
@@ -32,6 +34,7 @@ export class ChomperScene extends Phaser.Scene {
   private lastMode = '';
   private lastWarningCycle = -1;
   private leaving = false;
+  private readonly lostPanel = new PanelArming();
   private heroScale = 1;
   private heroFootOffset = 0;
   private poses!: ReturnType<typeof getCharacter>['poses'];
@@ -118,11 +121,12 @@ export class ChomperScene extends Phaser.Scene {
     this.modalTitle = this.text(180, 176, '', 28, '#f3d779').setOrigin(0.5);
     this.modalBody = this.text(180, 225, '', 17, '#e1e9de').setOrigin(0.5, 0);
     this.modalBody.setWordWrapWidth(272).setAlign('center').setLineSpacing(7);
-    const action = this.button(180, 407, 272, '', () => this.primaryAction());
+    const action = this.button(180, 407, 272, '', () => {
+      if (this.lostPanelArmed()) this.primaryAction();
+    });
     this.modalAction = action.list[1] as Phaser.GameObjects.Text;
     const home = this.button(180, 468, 272, 'Volver al inicio', () => {
-      if (this.encounter.snapshot().paused) confirmExit(this, () => this.goHome());
-      else this.goHome();
+      if (this.lostPanelArmed()) confirmExit(this, () => this.goHome());
     });
     this.modal = this.add.container(0, 0, [scrim, panel, this.modalTitle, this.modalBody, action, home]).setDepth(10);
 
@@ -146,7 +150,14 @@ export class ChomperScene extends Phaser.Scene {
     this.encounter.advance(delta / 1000);
     const after = this.encounter.snapshot();
     if (after.notes > before.notes) audioCueBus.emit({ type: 'spark_collect', intensity: 1, chain: after.notes });
-    if (after.lives < before.lives) audioCueBus.emit({ type: 'pulse_drop', intensity: 1 });
+    if (after.lives < before.lives) {
+      audioCueBus.emit({ type: 'pulse_drop', intensity: 1 });
+      vibrateOnHit();
+    }
+    if (after.phase === 'lost' && before.phase !== 'lost') {
+      this.lostPanel.show(this.time.now);
+      audioCueBus.emit({ type: 'run_failed', intensity: 1 });
+    }
     if (after.phase === 'won' && before.phase !== 'won') audioCueBus.emit({ type: 'victory_win', intensity: 1 });
     this.render(after);
   }
@@ -157,6 +168,11 @@ export class ChomperScene extends Phaser.Scene {
 
   private isRunning() {
     return ['warning', 'attack', 'recovery'].includes(this.encounter.snapshot().phase);
+  }
+
+  /** Only the losing panel appears on its own, under a thumb that is still jumping. */
+  private lostPanelArmed() {
+    return this.encounter.snapshot().phase !== 'lost' || this.lostPanel.isReady(this.time.now);
   }
 
   private togglePause() {

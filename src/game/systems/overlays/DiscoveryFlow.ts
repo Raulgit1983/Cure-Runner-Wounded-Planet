@@ -10,12 +10,14 @@ import {
 } from '@/game/content/overlayText';
 import { scaledZoom } from '@/game/config/renderScale';
 import { journeyConfig } from '@/game/content/journeyConfig';
+import { confirmExit } from '@/ui/confirmExit';
 import { createPanelButton } from '@/ui/panelButton';
 import {
   forgetDiscoveryBeat,
   hasSeenDiscoveryBeat,
   rememberDiscoveryBeat
 } from '@/game/systems/overlays/discoverySessionCache';
+import { PanelArming } from '@/game/systems/overlays/panelArming';
 
 /**
  * Scene state/actions DiscoveryFlow must consult or drive but does not own —
@@ -63,6 +65,7 @@ export class DiscoveryFlow {
   private readonly closingText: Phaser.GameObjects.Text;
   private activeBeatId: DiscoveryBeatId | null = null;
   private queuedBeatId: DiscoveryBeatId | null = null;
+  private readonly arming = new PanelArming();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -171,6 +174,25 @@ export class DiscoveryFlow {
     }
   }
 
+  private dismissFromButton() {
+    if (this.arming.isReady(this.scene.time.now)) {
+      this.dismiss(this.scene.time.now);
+    }
+  }
+
+  /** The run stays frozen behind the question; staying leaves the panel as it was. */
+  private askToLeave() {
+    if (!this.activeBeatId || !this.arming.isReady(this.scene.time.now)) {
+      return;
+    }
+
+    confirmExit(this.scene, () => {
+      if (this.activeBeatId) {
+        this.host.returnToStart();
+      }
+    });
+  }
+
   /**
    * Force-hide without resuming — used when fail/finish begins, and on scene
    * shutdown. Also drops the active beat from the session cache so it can
@@ -223,6 +245,7 @@ export class DiscoveryFlow {
 
     rememberDiscoveryBeat(beatId);
     this.activeBeatId = beatId;
+    this.arming.show(this.scene.time.now);
     this.queuedBeatId = null;
     this.host.markGuidanceMoment(time);
     this.titleText.setText(beat.title);
@@ -305,14 +328,14 @@ export class DiscoveryFlow {
       this.scene,
       CONTINUE_BUTTON_LABEL,
       128,
-      () => this.dismiss(this.scene.time.now),
+      () => this.dismissFromButton(),
       '11px'
     );
     const homeButton = createPanelButton(
       this.scene,
       HOME_BUTTON_LABEL,
       128,
-      () => this.host.returnToStart(),
+      () => this.askToLeave(),
       '11px'
     );
 

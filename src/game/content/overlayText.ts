@@ -119,10 +119,11 @@ export const DISCOVERY_BEATS: Record<DiscoveryBeatId, DiscoveryBeatDefinition> =
     durationMs: 2300
   },
   notes_intro: {
-    mode: 'panel',
-    title: 'Sigue las notas',
-    body: 'Recoge notas para llenar tu reserva.',
-    closing: 'Cien notas: una transformación.'
+    // A line, never a panel: it fires on the very first note, a second and a half
+    // into the run, and a panel there froze the game before it had started.
+    mode: 'guidance',
+    text: 'Sigue las notas.',
+    durationMs: 2000
   },
   hazard_intro: {
     mode: 'panel',

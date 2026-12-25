@@ -5,6 +5,7 @@ export type AudioCueType =
   | 'awakening_gain'
   | 'reserve_fill'
   | 'reserve_spent'
+  | 'run_failed'
   | 'shark_touch'
   | 'awakening_touch'
   | 'victory_win'

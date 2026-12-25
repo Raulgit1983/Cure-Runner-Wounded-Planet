@@ -18,6 +18,8 @@ export const createGameConfig = (parent: string): Phaser.Types.Core.GameConfig =
       width: framebufferSize.width,
       height: framebufferSize.height
     },
+    // The cue layer owns the app's only AudioContext; Phaser's would sit unused.
+    audio: { noAudio: true },
     input: {
       activePointers: 2,
       touch: {

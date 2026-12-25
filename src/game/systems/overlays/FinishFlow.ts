@@ -16,6 +16,9 @@ import {
 } from '@/game/content/overlayText';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import type { RunnerLoopSnapshot } from '@/game/systems/runner/RunnerLoopSystem';
+import type { LightMoteOptions } from '@/game/systems/fx/LightMotes';
+import { PanelArming } from '@/game/systems/overlays/panelArming';
+import { confirmExit } from '@/ui/confirmExit';
 import { createPanelButton } from '@/ui/panelButton';
 
 const FINISH_REWARD_ZONE_X = 236;
@@ -35,15 +38,6 @@ export const FINISH_HERO_REACH_X = FINISH_INGREDIENT_ZONE_X - 40;
 export const FINISH_HERO_REACH_Y = FINISH_REWARD_ZONE_Y + 120;
 export const FINISH_CONTACT_BEAT_AT = 0.58;
 export const FINISH_POST_CONTACT_FLOAT_RISE = 10;
-
-interface LightMoteOptions {
-  count: number;
-  spread: number;
-  color: number;
-  accentColor: number;
-  durationMs: number;
-  depth: number;
-}
 
 /**
  * Scene state/actions FinishFlow must consult or drive but does not own — same
@@ -138,6 +132,8 @@ export class FinishFlow {
   private continueResolved = false;
   private sequence = 0;
   private awakeningBeatShown = false;
+  private panelShown = false;
+  private readonly arming = new PanelArming();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -193,6 +189,11 @@ export class FinishFlow {
 
     this.sequence = Math.min(1, this.sequence + deltaSeconds * FINISH_SEQUENCE_SPEED);
     this.host.freezeRun();
+
+    if (!this.panelShown && this.sequence >= FINISH_PANEL_REVEAL_AT) {
+      this.panelShown = true;
+      this.arming.show(this.scene.time.now);
+    }
   }
 
   /** Step 2: decays unconditionally — the hero aura reads it even before finish. */
@@ -430,6 +431,20 @@ export class FinishFlow {
     this.scene.children.bringToTop(this.continueStage);
   }
 
+  /** Finish buttons answer only once the panel has been readable for a moment. */
+  private whenArmed(action: () => void) {
+    return () => {
+      if (this.arming.isReady(this.scene.time.now)) {
+        action();
+      }
+    };
+  }
+
+  /** Cancelling leaves the finish panel, and the way onward, exactly as they were. */
+  private askToLeave() {
+    confirmExit(this.scene, () => this.host.returnToStart());
+  }
+
   /**
    * Public because the pause panel's Repetir routes here too. Both callers
    * shared one scene method before this extraction, so they keep sharing one
@@ -470,15 +485,15 @@ export class FinishFlow {
     }).setOrigin(0.5);
     const follows = this.stage.nextStage || this.stage.nextEncounter;
     const next = createPanelButton(this.scene, follows ? 'Seguir' : 'Abrir cartel', 132,
-      () => follows ? this.openContinuation() : this.showPoster());
-    const home = createPanelButton(this.scene, HOME_BUTTON_LABEL, 116, () => this.host.returnToStart());
+      this.whenArmed(() => follows ? this.openContinuation() : this.showPoster()));
+    const home = createPanelButton(this.scene, HOME_BUTTON_LABEL, 116, this.whenArmed(() => this.askToLeave()));
     const contribute = createPanelButton(this.scene, 'Contar mi idea', 268,
-      () => openCollaborationMessage(this.stage.key, this.scene, {
+      this.whenArmed(() => openCollaborationMessage(this.stage.key, this.scene, {
         label: this.stage.nextStage === 'moonlight-mountain' ? 'Ir a la montaña'
           : this.stage.nextStage === 'black-forest' ? 'Entrar al bosque'
             : this.stage.nextEncounter ? 'Conocer a Chomper' : 'Ver el final',
         action: () => follows ? this.openContinuation() : this.showPoster()
-      }));
+      })));
     contribute.setPosition(0, 151);
     next.setPosition(-65, 207); home.setPosition(70, 207);
     return this.scene.add.container(x, y, [panel, title, label, body, invitation, contribute, next, home]);
@@ -532,7 +547,7 @@ export class FinishFlow {
       })
       .setOrigin(0.5)
       .setResolution(2);
-    const button = createPanelButton(this.scene, HOME_BUTTON_LABEL, 136, () => this.host.returnToStart());
+    const button = createPanelButton(this.scene, HOME_BUTTON_LABEL, 136, this.whenArmed(() => this.askToLeave()));
 
     button.setPosition(0, 86);
 

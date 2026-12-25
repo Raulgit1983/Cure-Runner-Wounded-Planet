@@ -232,6 +232,19 @@ describe.each(stages.map((stage) => [stage.key, stage] as const))(
       }
     });
 
+    it('puts the first note of the run within reach of a hero who never jumps', () => {
+      // Same numbers as RunnerLoopSystem.updateEntities: the hero's collect point,
+      // the worst phase of a note's wobble, and enough sideways room left over
+      // that no single slow frame can step across it.
+      const heroCollectY = runnerConfig.hero.runY - 26;
+      const wobble = 4.4;
+      const [first] = collectiblesOf(stage.runner.phrases[stage.runner.initialPhraseId]!);
+      const drop = Math.abs(heroCollectY - (runnerConfig.visual.groundLineY - first!.y)) + wobble;
+      const halfWindow = Math.sqrt(Math.max(0, runnerConfig.rewards.collectRadius ** 2 - drop ** 2));
+
+      expect(halfWindow * 2, `${stage.key} opens with a note only some runs can collect`).toBeGreaterThan(24);
+    });
+
     it('never puts a duck-under hazard right after a ledge drop', () => {
       for (const phrase of phrases) {
         for (const platform of platformsOf(phrase)) {

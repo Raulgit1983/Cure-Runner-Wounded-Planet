@@ -1,9 +1,9 @@
 import { musicalPulse } from './musicalPulse';
 import { audioCueBus, type AudioCueEvent } from '@/game/services/audio/audioCueBus';
+import { cueVoices, type CueVoice } from '@/game/services/audio/cueVoices';
 import { registerSharedAudioOutput } from '@/game/services/audio/sharedAudioOutput';
 
 type AudioContextCtor = typeof AudioContext;
-type OscillatorKind = OscillatorType;
 
 const getAudioContextCtor = (): AudioContextCtor | null => {
   const scopedWindow = window as Window & typeof globalThis & { webkitAudioContext?: AudioContextCtor };
@@ -11,19 +11,77 @@ const getAudioContextCtor = (): AudioContextCtor | null => {
   return scopedWindow.AudioContext ?? scopedWindow.webkitAudioContext ?? null;
 };
 
-// Collect cue uses a major-pentatonic run so each chained pickup steps up the
-// scale (C D E G A across ~two octaves). Pentatonic notes stay consonant at any
-// chain length, so the melody is always gentle/hopeful and never shrill. The
-// chain resets to the root when the combo breaks — collecting becomes a small,
-// readable musical phrase that rewards timing and attention.
-const COLLECT_ROOT_HZ = 523.25; // C5
-const COLLECT_SCALE_SEMITONES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+/** Cues carry authored volumes up to 0.07; this puts them at a phone's level. */
+const MASTER_LEVEL = 0.32;
+/** A cue rendered later than this would answer something the player did long ago. */
+const STALE_CUE_MS = 200;
+const UNLOCK_GESTURES = ['pointerup', 'click', 'keydown'] as const;
 
-const collectNoteFrequency = (chain: number) => {
-  const step = Math.max(0, Math.floor(chain) - 1);
-  const semitone = COLLECT_SCALE_SEMITONES[Math.min(step, COLLECT_SCALE_SEMITONES.length - 1)];
+/**
+ * Master gain into a limiter. Note for whoever tunes this: browsers add make-up
+ * gain to a DynamicsCompressor on their own, about +10 dB with these numbers, so
+ * the limiter also lifts quiet cues. The balance between cues does not change.
+ */
+export const createCueOutput = (context: BaseAudioContext): GainNode => {
+  const master = context.createGain();
+  const limiter = context.createDynamicsCompressor();
 
-  return COLLECT_ROOT_HZ * 2 ** (semitone / 12);
+  master.gain.value = MASTER_LEVEL;
+  limiter.threshold.value = -18;
+  limiter.knee.value = 6;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.16;
+  master.connect(limiter);
+  limiter.connect(context.destination);
+
+  return master;
+};
+
+export const playVoice = (context: BaseAudioContext, master: AudioNode, voice: CueVoice) => {
+  const oscillator = context.createOscillator();
+  const envelope = context.createGain();
+  const filter = voice.filterFrequency ? context.createBiquadFilter() : null;
+  const startTime = context.currentTime + (voice.delay ?? 0);
+  const attack = voice.attack ?? 0.012;
+  const releaseTime = startTime + voice.duration;
+  const stopTime = releaseTime + 0.05;
+
+  oscillator.type = voice.type;
+  oscillator.frequency.setValueAtTime(voice.from, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(40, voice.to), releaseTime);
+
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(voice.volume, startTime + attack);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, releaseTime);
+
+  if (filter) {
+    filter.type = 'lowpass';
+    filter.frequency.value = voice.filterFrequency ?? 520;
+    oscillator.connect(filter);
+    filter.connect(envelope);
+  } else {
+    oscillator.connect(envelope);
+  }
+
+  envelope.connect(master);
+
+  if (voice.pulse !== false) {
+    musicalPulse.schedule(
+      context,
+      startTime + ((context as AudioContext).baseLatency || 0),
+      voice.duration,
+      Math.min(1, Math.max(0.45, voice.volume / 0.04))
+    );
+  }
+
+  oscillator.start(startTime);
+  oscillator.stop(stopTime);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    envelope.disconnect();
+    filter?.disconnect();
+  };
 };
 
 class ReactiveAudioLayer {
@@ -42,7 +100,40 @@ class ReactiveAudioLayer {
 
       return { context: audio.context, destination: this.externalBus };
     });
+
+    if (typeof document !== 'undefined') {
+      // Capture phase: panels and dialogs stop these events from bubbling.
+      for (const type of UNLOCK_GESTURES) {
+        document.addEventListener(type, this.handleGesture, { capture: true, passive: true });
+      }
+      document.addEventListener('visibilitychange', this.handleVisibility);
+    }
   }
+
+  /**
+   * Any tap or key may be the one the browser accepts as "the player wants
+   * sound": iOS ignores pointerdown for this, which is what every button here
+   * uses. It also revives a context the phone interrupted (a call, a lock).
+   */
+  private readonly handleGesture = () => {
+    if (this.context?.state !== 'running') {
+      audioCueBus.unlockFromGesture();
+    }
+  };
+
+  /** No sound, and no audio work, behind another tab or a locked screen. */
+  private readonly handleVisibility = () => {
+    if (!this.context || this.context.state === 'closed') {
+      return;
+    }
+
+    if (document.hidden) {
+      void this.context.suspend().catch(() => undefined);
+    } else {
+      // Unconditional: a quick return can find a suspend still in flight.
+      void this.context.resume().catch(() => undefined);
+    }
+  };
 
   private readonly offCue = audioCueBus.subscribe((event) => {
     this.handleCue(event);
@@ -55,6 +146,13 @@ class ReactiveAudioLayer {
     this.offCue();
     this.offUnlock();
     registerSharedAudioOutput(null);
+
+    if (typeof document !== 'undefined') {
+      for (const type of UNLOCK_GESTURES) {
+        document.removeEventListener(type, this.handleGesture, { capture: true });
+      }
+      document.removeEventListener('visibilitychange', this.handleVisibility);
+    }
 
     if (this.context && this.context.state !== 'closed') {
       void this.context.close().catch(() => undefined);
@@ -76,11 +174,7 @@ class ReactiveAudioLayer {
     }
 
     const context = new ContextCtor();
-    const master = context.createGain();
-
-    master.gain.value = 0.11;
-    master.connect(context.destination);
-
+    const master = createCueOutput(context);
     const externalBus = context.createGain();
 
     externalBus.gain.value = 1;
@@ -103,7 +197,8 @@ class ReactiveAudioLayer {
       return;
     }
 
-    if (audio.context.state === 'suspended') {
+    // Not just 'suspended': iOS reports 'interrupted' after a call.
+    if (audio.context.state !== 'running' && audio.context.state !== 'closed') {
       await audio.context.resume().catch(() => undefined);
     }
   }
@@ -120,10 +215,17 @@ class ReactiveAudioLayer {
     }
 
     if (audio.context.state !== 'running') {
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
+
       void audio.context
         .resume()
         .then(() => {
-          this.renderCue(audio.context, audio.master, event);
+          // Cues queued while the context slept would all sound at once now.
+          if (performance.now() - event.timestamp <= STALE_CUE_MS) {
+            this.renderCue(audio.context, audio.master, event);
+          }
         })
         .catch(() => undefined);
       return;
@@ -133,314 +235,9 @@ class ReactiveAudioLayer {
   }
 
   private renderCue(context: AudioContext, master: GainNode, event: AudioCueEvent) {
-    if (event.type === 'chomper_warning_bite') {
-      this.playTone(context, master, {
-        from: 154, to: 76,
-        duration: 0.28, volume: 0.032, type: 'triangle', attack: 0.018,
-        filterFrequency: 380
-      });
-      this.playTone(context, master, {
-        from: 96, to: 58,
-        duration: 0.15, delay: 0.21, volume: 0.018, type: 'square', attack: 0.012,
-        filterFrequency: 270
-      });
-      return;
+    for (const voice of cueVoices(event)) {
+      playVoice(context, master, voice);
     }
-
-    if (event.type === 'chomper_warning_low' || event.type === 'chomper_warning_high') {
-      const low = event.type === 'chomper_warning_low';
-      this.playTone(context, master, {
-        from: low ? 220 : 660, to: low ? 174 : 880,
-        duration: 0.18, volume: 0.026, type: 'triangle', attack: 0.02
-      });
-      this.playTone(context, master, {
-        from: low ? 174 : 880, to: low ? 146 : 990,
-        duration: 0.16, delay: 0.2, volume: 0.022, type: 'sine', attack: 0.02
-      });
-      return;
-    }
-
-    if (event.type === 'spark_collect') {
-      const note = collectNoteFrequency(event.chain ?? 1);
-      this.playTone(context, master, {
-        // Gentle upward ping into the scale note keeps the pluck-like attack
-        // while the landing pitch carries the climbing melody.
-        from: note * 0.94,
-        to: note,
-        duration: 0.1,
-        volume: 0.04 + Math.min(0.018, event.intensity * 0.006),
-        type: 'triangle'
-      });
-      return;
-    }
-
-    if (event.type === 'chain_success') {
-      this.playTone(context, master, {
-        from: 700,
-        to: 1040,
-        duration: 0.12,
-        volume: 0.038,
-        type: 'triangle'
-      });
-      this.playTone(context, master, {
-        from: 960,
-        to: 1240,
-        duration: 0.11,
-        delay: 0.07,
-        volume: 0.03,
-        type: 'sine'
-      });
-      return;
-    }
-
-    if (event.type === 'pulse_drop') {
-      this.playTone(context, master, {
-        from: 190,
-        to: 108,
-        duration: 0.18,
-        volume: 0.05 + Math.min(0.02, event.intensity * 0.004),
-        type: 'square',
-        filterFrequency: 520
-      });
-      return;
-    }
-
-    if (event.type === 'awakening_gain') {
-      this.playTone(context, master, {
-        from: 480,
-        to: 620,
-        duration: 0.18,
-        volume: 0.026,
-        type: 'sine'
-      });
-      this.playTone(context, master, {
-        from: 760,
-        to: 980,
-        duration: 0.15,
-        delay: 0.05,
-        volume: 0.022,
-        type: 'triangle'
-      });
-      return;
-    }
-
-    if (event.type === 'reserve_fill') {
-      this.playTone(context, master, {
-        from: 880,
-        to: 1320,
-        duration: 0.22,
-        volume: 0.06,
-        type: 'triangle'
-      });
-      this.playTone(context, master, {
-        from: 1320,
-        to: 1760,
-        duration: 0.36,
-        volume: 0.04,
-        delay: 0.08,
-        type: 'sine'
-      });
-      return;
-    }
-
-    if (event.type === 'shark_touch') {
-      this.playTone(context, master, {
-        from: 620,
-        to: 920,
-        duration: 0.1,
-        volume: 0.028,
-        type: 'sine',
-        attack: 0.006
-      });
-      this.playTone(context, master, {
-        from: 940,
-        to: 1320,
-        duration: 0.16,
-        delay: 0.03,
-        volume: 0.03,
-        type: 'triangle',
-        attack: 0.007
-      });
-      this.playTone(context, master, {
-        from: 1480,
-        to: 1880,
-        duration: 0.2,
-        delay: 0.07,
-        volume: 0.02,
-        type: 'sine',
-        attack: 0.01
-      });
-      this.playTone(context, master, {
-        from: 1760,
-        to: 2280,
-        duration: 0.22,
-        delay: 0.12,
-        volume: 0.012,
-        type: 'triangle',
-        attack: 0.014
-      });
-      return;
-    }
-
-    if (event.type === 'awakening_touch') {
-      this.playTone(context, master, {
-        from: 460,
-        to: 620,
-        duration: 0.13,
-        volume: 0.026,
-        type: 'sine',
-        attack: 0.008
-      });
-      this.playTone(context, master, {
-        from: 740,
-        to: 1180,
-        duration: 0.24,
-        delay: 0.03,
-        volume: 0.03,
-        type: 'triangle',
-        attack: 0.009
-      });
-      this.playTone(context, master, {
-        from: 1180,
-        to: 1580,
-        duration: 0.32,
-        delay: 0.09,
-        volume: 0.026,
-        type: 'sine',
-        attack: 0.012
-      });
-      this.playTone(context, master, {
-        from: 1580,
-        to: 2120,
-        duration: 0.42,
-        delay: 0.16,
-        volume: 0.016,
-        type: 'triangle',
-        attack: 0.016
-      });
-      return;
-    }
-
-    if (event.type === 'victory_win') {
-      this.playTone(context, master, {
-        from: 392,
-        to: 523,
-        duration: 0.18,
-        volume: 0.032,
-        type: 'sine'
-      });
-      this.playTone(context, master, {
-        from: 523,
-        to: 659,
-        duration: 0.22,
-        delay: 0.08,
-        volume: 0.03,
-        type: 'triangle'
-      });
-      this.playTone(context, master, {
-        from: 659,
-        to: 784,
-        duration: 0.28,
-        delay: 0.16,
-        volume: 0.026,
-        type: 'sine'
-      });
-      this.playTone(context, master, {
-        from: 784,
-        to: 1174,
-        duration: 0.36,
-        delay: 0.22,
-        volume: 0.02,
-        type: 'triangle',
-        attack: 0.014
-      });
-      return;
-    }
-
-    if (event.type === 'jump_player') {
-      const jumpIntensity = Math.max(0.92, Math.min(1.3, event.intensity || 1));
-
-      this.playTone(context, master, {
-        from: 240,
-        to: 180,
-        duration: 0.024,
-        volume: 0.0066 * jumpIntensity,
-        type: 'triangle',
-        attack: 0.003,
-        filterFrequency: 420
-      });
-      this.playTone(context, master, {
-        from: 300,
-        to: 560,
-        duration: 0.082,
-        delay: 0.004,
-        volume: 0.024 * jumpIntensity,
-        type: 'triangle',
-        attack: 0.006,
-        filterFrequency: 1200
-      });
-      this.playTone(context, master, {
-        from: 460,
-        to: 620,
-        duration: 0.042,
-        delay: 0.014,
-        volume: 0.009 * jumpIntensity,
-        type: 'sine',
-        attack: 0.004
-      });
-      return;
-    }
-  }
-
-  private playTone(
-    context: AudioContext,
-    master: GainNode,
-    options: {
-      from: number;
-      to: number;
-      duration: number;
-      volume: number;
-      type: OscillatorKind;
-      delay?: number;
-      filterFrequency?: number;
-      attack?: number;
-    }
-  ) {
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    const filter = options.filterFrequency ? context.createBiquadFilter() : null;
-    const startTime = context.currentTime + (options.delay ?? 0);
-    const attack = options.attack ?? 0.012;
-    const releaseTime = startTime + options.duration;
-    const stopTime = releaseTime + 0.05;
-
-    oscillator.type = options.type;
-    oscillator.frequency.setValueAtTime(options.from, startTime);
-    oscillator.frequency.exponentialRampToValueAtTime(Math.max(40, options.to), releaseTime);
-
-    envelope.gain.setValueAtTime(0.0001, startTime);
-    envelope.gain.exponentialRampToValueAtTime(options.volume, startTime + attack);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, releaseTime);
-
-    if (filter) {
-      filter.type = 'lowpass';
-      filter.frequency.value = options.filterFrequency ?? 520;
-      oscillator.connect(filter);
-      filter.connect(envelope);
-    } else {
-      oscillator.connect(envelope);
-    }
-
-    envelope.connect(master);
-    musicalPulse.schedule(context, startTime + (context.baseLatency || 0), options.duration,
-      Math.min(1, Math.max(.45, options.volume / .04)));
-    oscillator.start(startTime);
-    oscillator.stop(stopTime);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      envelope.disconnect();
-      filter?.disconnect();
-    };
   }
 }
 

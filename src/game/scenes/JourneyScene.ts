@@ -44,6 +44,7 @@ import type { StageBackdrop } from '@/game/systems/backdrop/StageBackdrop';
 import { AlfreditoPower } from '@/game/systems/character/AlfreditoPower';
 import { CharacterAnimator } from '@/game/systems/character/CharacterAnimator';
 import { EmotionController } from '@/game/systems/emotion/EmotionController';
+import { LightMotes } from '@/game/systems/fx/LightMotes';
 import { GuidanceDirector } from '@/game/systems/guidance/GuidanceDirector';
 import { DiscoveryFlow } from '@/game/systems/overlays/DiscoveryFlow';
 import { FailFlow } from '@/game/systems/overlays/FailFlow';
@@ -55,7 +56,9 @@ import {
   FinishFlow
 } from '@/game/systems/overlays/FinishFlow';
 import { PauseFlow } from '@/game/systems/overlays/PauseFlow';
+import { RunnerFx } from '@/game/systems/runner/RunnerFx';
 import { RunnerLoopSystem, type RunnerLoopSnapshot } from '@/game/systems/runner/RunnerLoopSystem';
+import { vibrateOnHit } from '@/ui/hitVibration';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
 
 interface StageTexture {
@@ -114,6 +117,8 @@ const MOONLIGHT_OPPORTUNITY_PULSE = 0.46;
 const FIRST_HIT_REACTION = 'Ay!!';
 const SECOND_HIT_REACTION = 'Ñó!!!';
 const SHARK_PULSE_RESTORE = 0.32;
+/** Every resume gives the player this long to find their footing again. */
+const RESUME_GRACE_SECONDS = 0.8;
 const SUPPORTIVE_LINES = [
   'Sigue subiendo.',
   'Lo va despertando.',
@@ -172,6 +177,8 @@ export class JourneyScene extends Phaser.Scene {
   private failFlow!: FailFlow;
   private finishFlow!: FinishFlow;
   private runnerLoop!: RunnerLoopSystem;
+  private lightMotes!: LightMotes;
+  private runnerFx!: RunnerFx;
   private shark!: Phaser.GameObjects.Container;
   private sharkShadow!: Phaser.GameObjects.Ellipse;
   private debugGraphics?: Phaser.GameObjects.Graphics;
@@ -321,6 +328,8 @@ export class JourneyScene extends Phaser.Scene {
     this.heroRenderScaleX = this.baseHeroScale;
     this.heroRenderScaleY = this.baseHeroScale;
     this.hero.setScale(this.baseHeroScale);
+    this.lightMotes = new LightMotes(this);
+    this.runnerFx = new RunnerFx(this, this.lightMotes, this.stage.traits.paletteVariant);
     this.finishFlow = new FinishFlow(this, this.stage, {
       closePause: () => this.pauseFlow.close(false),
       hideDiscovery: () => this.discoveryFlow.hide(),
@@ -339,7 +348,7 @@ export class JourneyScene extends Phaser.Scene {
         this.runnerLoop.setFrozen(true);
         this.victoryFrozen = true;
       },
-      emitLightMotes: (x, y, options) => this.emitLightMotes(x, y, options),
+      emitLightMotes: (x, y, options) => this.lightMotes.emit(x, y, options),
       getHeroPosition: () => ({ x: this.hero.x, y: this.hero.y }),
       isReturnHomeQueued: () => this.returnHomeQueued,
       advanceToStage: (nextStageKey) => {
@@ -382,7 +391,7 @@ export class JourneyScene extends Phaser.Scene {
     });
     this.discoveryFlow = new DiscoveryFlow(this, {
       canShow: () => !this.failFlow.isResolved() && !this.finishFlow.isResolved(),
-      setRunFrozen: (frozen) => this.runnerLoop.setFrozen(frozen),
+      setRunFrozen: (frozen) => this.setRunFrozen(frozen),
       emitFocusMode: (active) => this.emitFocusMode(active),
       emitGuidanceLine: (text, durationMs, time) => this.emitGuidanceLine(text, durationMs, time),
       markGuidanceMoment: (time) => {
@@ -393,15 +402,8 @@ export class JourneyScene extends Phaser.Scene {
           return;
         }
 
-        this.runnerLoop.setFrozen(false);
+        this.setRunFrozen(false);
         this.emitFocusMode(false);
-
-        // Start any deferred shark-rescue grace now that the run has resumed,
-        // so the grace window is felt in play rather than ticking down while frozen.
-        if (this.pendingSharkGrace > 0) {
-          this.runnerLoop.grantGrace(this.pendingSharkGrace);
-          this.pendingSharkGrace = 0;
-        }
       },
       returnToStart: () => this.returnToStart()
     });
@@ -410,7 +412,7 @@ export class JourneyScene extends Phaser.Scene {
       isDiscoveryBeatActive: () => this.discoveryFlow.isActive(),
       canRestoreRun: () =>
         !this.failFlow.isResolved() && !this.finishFlow.isResolved() && !this.discoveryFlow.isActive(),
-      setRunFrozen: (frozen) => this.runnerLoop.setFrozen(frozen),
+      setRunFrozen: (frozen) => this.setRunFrozen(frozen),
       haltShark: () => this.haltSharkEvent(),
       emitFocusMode: (active) => this.emitFocusMode(active),
       replayCurrentStage: () => this.finishFlow.requestReplay(),
@@ -443,7 +445,9 @@ export class JourneyScene extends Phaser.Scene {
     this.debugGraphics = this.showDebug ? this.add.graphics().setDepth(6.8) : undefined;
 
     runTelemetryStore.beginRun();
-    this.runnerLoop = new RunnerLoopSystem(this, this.showDebug, this.stage);
+    this.runnerLoop = new RunnerLoopSystem(this, this.showDebug, this.stage, {
+      releaseCollectedNote: (art) => this.runnerFx.popNote(art)
+    });
     this.bindAudioFeedback();
     this.backdropRenderer.renderInitial(this.time.now);
 
@@ -485,6 +489,7 @@ export class JourneyScene extends Phaser.Scene {
     if (loopSnapshot.runFailed && !this.failFlow.isResolved() && !this.finishFlow.isResolved()) {
       if (!this.tryMoonlightOpportunity()) {
         this.failFlow.begin();
+        audioCueBus.emit({ type: 'run_failed', intensity: 1 });
       }
     }
 
@@ -638,7 +643,11 @@ export class JourneyScene extends Phaser.Scene {
     // Subtle i-frame blink during the grace window so the player can read that
     // they are briefly safe after a hit/recovery. Never during finish/fail.
     const inGraceWindow =
-      !finishResolved && !this.failFlow.isResolved() && loopSnapshot.invulnerabilitySeconds > 0;
+      !finishResolved &&
+      !this.failFlow.isResolved() &&
+      // Grace no longer runs down behind a panel, so the blink waits with it.
+      !this.discoveryFlow.isActive() &&
+      loopSnapshot.invulnerabilitySeconds > 0;
     this.hero.setAlpha(inGraceWindow ? 0.6 + 0.4 * Math.abs(Math.sin(time * 0.022)) : 1);
 
     this.hero.rotation = Phaser.Math.Linear(
@@ -694,6 +703,7 @@ export class JourneyScene extends Phaser.Scene {
         1
       );
 
+    this.runnerFx.update(deltaSeconds, loopSnapshot);
     this.updateHitReaction();
 
     // "El Latido de Alfredito": a read-only mirror of the reserve the runner
@@ -760,6 +770,7 @@ export class JourneyScene extends Phaser.Scene {
 
       if (event.type === 'pulse_drop') {
         this.feedback.impact = Math.max(this.feedback.impact, Math.min(1, event.intensity * 0.32));
+        vibrateOnHit();
         this.cameras.main.shake(90, scaledShake(0.0032), true);
 
         const state = sessionState.snapshot();
@@ -809,6 +820,20 @@ export class JourneyScene extends Phaser.Scene {
         }
       }
     });
+  }
+
+  /**
+   * The one switch the panels use. Freezing drops a held jump and may leave the
+   * hero standing right against a hazard, so every resume carries a grace window
+   * (plus any the shark left pending). `grantGrace` only ever extends.
+   */
+  private setRunFrozen(frozen: boolean) {
+    this.runnerLoop.setFrozen(frozen);
+
+    if (!frozen) {
+      this.runnerLoop.grantGrace(Math.max(this.pendingSharkGrace, RESUME_GRACE_SECONDS));
+      this.pendingSharkGrace = 0;
+    }
   }
 
   private handleShutdown() {
@@ -878,63 +903,6 @@ export class JourneyScene extends Phaser.Scene {
       .setDepth(4.9)
       .setAlpha(0.94)
       .setVisible(false);
-  }
-
-  private emitLightMotes(
-    x: number,
-    y: number,
-    options: {
-      count: number;
-      spread: number;
-      color: number;
-      accentColor: number;
-      durationMs: number;
-      depth: number;
-    }
-  ) {
-    const flash = this.add
-      .ellipse(x, y, 22, 22, 0xfaffef, 0.22)
-      .setDepth(options.depth)
-      .setBlendMode(Phaser.BlendModes.ADD);
-
-    this.tweens.add({
-      targets: flash,
-      scaleX: 2.2,
-      scaleY: 2.2,
-      alpha: 0,
-      duration: Math.max(180, Math.round(options.durationMs * 0.72)),
-      ease: 'Cubic.easeOut',
-      onComplete: () => {
-        flash.destroy();
-      }
-    });
-
-    for (let index = 0; index < options.count; index += 1) {
-      const angle = Phaser.Math.FloatBetween(-Math.PI * 0.95, Math.PI * 0.95);
-      const distance = Phaser.Math.FloatBetween(10, options.spread);
-      const width = Phaser.Math.FloatBetween(4, 8);
-      const height = width * Phaser.Math.FloatBetween(0.74, 1.24);
-      const color = index % 3 === 0 ? options.accentColor : options.color;
-      const mote = this.add
-        .ellipse(x, y, width, height, color, Phaser.Math.FloatBetween(0.72, 0.96))
-        .setDepth(options.depth + 0.01)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setRotation(Phaser.Math.FloatBetween(-0.8, 0.8));
-
-      this.tweens.add({
-        targets: mote,
-        x: x + Math.cos(angle) * distance,
-        y: y + Math.sin(angle) * distance - Phaser.Math.FloatBetween(8, 18),
-        scaleX: Phaser.Math.FloatBetween(0.8, 1.3),
-        scaleY: Phaser.Math.FloatBetween(0.8, 1.35),
-        alpha: 0,
-        duration: options.durationMs + Phaser.Math.Between(-80, 90),
-        ease: 'Cubic.easeOut',
-        onComplete: () => {
-          mote.destroy();
-        }
-      });
-    }
   }
 
   private tryMoonlightOpportunity() {
@@ -1133,19 +1101,20 @@ export class JourneyScene extends Phaser.Scene {
 
   private updateGuidanceMoments(time: number, loopSnapshot: RunnerLoopSnapshot) {
     const phraseChanged = loopSnapshot.currentPhraseId !== this.lastSeenPhraseId;
+    // Teaching hints follow the phrase that is on screen, not the one that has
+    // just been spawned off it, and wait out the previous line if they must.
+    const upcomingPhraseId = loopSnapshot.upcomingPhraseId;
 
     if (
-      phraseChanged &&
-      loopSnapshot.currentPhraseId === 'onboarding_jump' &&
-      time - this.lastGuidanceAt > 1400 &&
+      upcomingPhraseId === 'onboarding_jump' &&
+      time - this.lastGuidanceAt > 700 &&
       this.guidance.showOnce('jump_intro')
     ) {
       this.discoveryFlow.trigger('jump_intro', time);
     }
 
     if (
-      phraseChanged &&
-      loopSnapshot.currentPhraseId === 'onboarding_reserve' &&
+      upcomingPhraseId === 'onboarding_reserve' &&
       time - this.lastGuidanceAt > 1800 &&
       this.guidance.showOnce('reserve_hint')
     ) {
@@ -1153,8 +1122,7 @@ export class JourneyScene extends Phaser.Scene {
     }
 
     if (
-      phraseChanged &&
-      loopSnapshot.currentPhraseId === 'onboarding_upper' &&
+      upcomingPhraseId === 'onboarding_upper' &&
       time - this.lastGuidanceAt > 2200 &&
       this.guidance.showOnce('upper_route_intro')
     ) {
@@ -1189,8 +1157,7 @@ export class JourneyScene extends Phaser.Scene {
     }
 
     if (
-      loopSnapshot.currentPhraseId === 'onboarding_double' &&
-      loopSnapshot.distanceTravelled > 240 &&
+      loopSnapshot.upcomingPhraseId === 'onboarding_double' &&
       time - this.lastGuidanceAt > 2200
     ) {
       this.guidance.markShown('double_jump_intro');
@@ -1341,7 +1308,7 @@ export class JourneyScene extends Phaser.Scene {
         type: 'shark_touch',
         intensity: firstRescue ? 1.02 : 0.84
       });
-      this.emitLightMotes(x, y, {
+      this.lightMotes.emit(x, y, {
         count: firstRescue ? 7 : 3,
         spread: firstRescue ? 30 : 18,
         color: 0xf4fff0,
