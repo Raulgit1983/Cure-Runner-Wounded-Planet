@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectorsInView, sortByArc } from './arcWindow';
+import { sectorsInView, sortByArc, standsInView } from './arcWindow';
 
 describe('arc window', () => {
   // One small triangle every degree of the track.
@@ -24,5 +24,14 @@ describe('arc window', () => {
       }
       expect(drawn.size).toBeLessThan(170 * 3);
     }
+  });
+
+  it('knows what stands in view, also across the end of a lap', () => {
+    const degrees = Math.PI / 180;
+    expect(standsInView(5 * degrees, 358 * degrees)).toBe(true);
+    expect(standsInView(350 * degrees, 725 * degrees)).toBe(true);
+    expect(standsInView(90 * degrees, 0)).toBe(false);
+    expect(standsInView(60 * degrees, 0, undefined, 56 * degrees)).toBe(false);
+    expect(standsInView(180 * degrees, 0)).toBe(false);
   });
 });

@@ -15,12 +15,21 @@ const SECTOR = (Math.PI * 2) / SECTORS;
 /** Checked against full pictures all the way round: no pixel changes. */
 const BEHIND = (75 * Math.PI) / 180;
 const AHEAD = (80 * Math.PI) / 180;
+/** For what stays close to the ground: the horizon hides it much sooner than a root. */
+export const LOW_AHEAD = (56 * Math.PI) / 180;
 
 /** Which sectors to draw. `count` never passes a full turn. */
 export const sectorsInView = (travel: number, behind = BEHIND, ahead = AHEAD) => {
   const first = Math.floor((travel - behind) / SECTOR);
   const last = Math.ceil((travel + ahead) / SECTOR);
   return { first: ((first % SECTORS) + SECTORS) % SECTORS, count: Math.min(SECTORS, last - first) };
+};
+
+/** The same question for one thing that stands at `angle`, such as a plant. */
+export const standsInView = (angle: number, travel: number, behind = BEHIND, ahead = AHEAD) => {
+  const lap = Math.PI * 2;
+  const passed = (((angle - travel + behind) % lap) + lap) % lap;
+  return passed <= behind + ahead;
 };
 
 /**
@@ -41,7 +50,7 @@ export const sortByArc = (indices: ArrayLike<number>, x: (i: number) => number, 
   return { indices: [...sorted, ...sorted], offsets };
 };
 
-export const windowed = (geometry: BufferGeometry): ArcWindow => {
+export const windowed = (geometry: BufferGeometry, ahead = AHEAD): ArcWindow => {
   const { index } = geometry;
   if (!index) throw new Error('Only indexed geometry can be windowed.');
   const positions = geometry.attributes.position;
@@ -55,7 +64,7 @@ export const windowed = (geometry: BufferGeometry): ArcWindow => {
         geometry.setDrawRange(0, total);
         return;
       }
-      const { first, count } = sectorsInView(travel);
+      const { first, count } = sectorsInView(travel, BEHIND, ahead);
       geometry.setDrawRange(offsets[first], offsets[first + count] - offsets[first]);
     }
   };

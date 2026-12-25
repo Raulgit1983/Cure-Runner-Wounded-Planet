@@ -17,7 +17,7 @@ import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { clamp01 } from '../core/random';
 import { trackPose } from '../core/trackSpace';
 import type { Disposer } from '../render/disposer';
-import { windowed, type ArcWindow } from '../render/arcWindow';
+import { LOW_AHEAD, windowed, type ArcWindow } from '../render/arcWindow';
 import { createInkHullMaterial, createToonMaterial, lightingGlsl } from '../render/inkMaterials';
 import { LIGHT_SLOTS, WAVE_SLOTS, type WorldUniforms } from '../render/worldUniforms';
 import { createLensGeometry, createMetalworkGeometry } from './metalwork';
@@ -392,7 +392,10 @@ export const createPlanet = (
   const garden = createGarden(layout, uniforms, disposer, palette);
   node.add(garden.node);
   for (const child of node.children) child.frustumCulled = false;
-  const arcs: ArcWindow[] = [panels, metal, flatInk, veins, moss, roots, cuffs].map(({ geometry }) => windowed(geometry));
+  const arcs: ArcWindow[] = [
+    ...[core, panels, metal, lenses, flatInk, veins, moss].map(({ geometry }) => windowed(geometry, LOW_AHEAD)),
+    ...[roots, cuffs].map(({ geometry }) => windowed(geometry))
+  ];
 
   const waveAges = new Float32Array(WAVE_SLOTS).fill(-1);
   const wavePowers = new Float32Array(WAVE_SLOTS);
@@ -466,6 +469,7 @@ export const createPlanet = (
     },
     showArc(whole) {
       for (const arc of arcs) arc.show(travel + spin, whole);
+      garden.showArc(travel + spin, whole);
     },
     setDetail(level) {
       garden.setDetail(level);

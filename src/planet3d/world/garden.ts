@@ -14,6 +14,7 @@ import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { between, createRandom } from '../core/random';
 import type { Disposer } from '../render/disposer';
 import { GeometryBuilder } from '../render/GeometryBuilder';
+import { LOW_AHEAD, standsInView } from '../render/arcWindow';
 import { lightingGlsl } from '../render/inkMaterials';
 import type { WorldUniforms } from '../render/worldUniforms';
 import { createGardenPlan, pickSite, type GardenSite } from './gardenPlan';
@@ -33,6 +34,8 @@ export interface Garden {
   wakeAll(): void;
   sleep(): void;
   update(seconds: number): void;
+  /** Draws only the plants the running camera can see, or all of them. */
+  showArc(travel: number, whole: boolean): void;
   setDetail(level: 0 | 1 | 2): void;
 }
 
@@ -123,7 +126,7 @@ const createFern = () => {
     height: 0.9
   });
   const end = stem[stem.length - 1];
-  addTube(builder, { points: drop(end, 0.115), radius: dropRadius(0.115), colour: () => BUD, glow: 1, sides: 9, height: 0.9 });
+  addTube(builder, { points: drop(end, 0.115), radius: dropRadius(0.115), colour: () => BUD, glow: 1, sides: 7, height: 0.9 });
   addTube(builder, { points: leaf(new Vector3(-0.03, 0.12, 0.02), -0.8, 0.46, -0.6), ...leafStyle, height: 0.9 });
   addTube(builder, { points: leaf(new Vector3(0, 0.05, 0.03), 0.95, 0.4, 0.5), ...leafStyle, height: 0.9 });
   return builder.build();
@@ -139,7 +142,7 @@ const createBloom = () => {
   addTube(builder, {
     points: drop(new Vector3(0.02, 0.64, 0.05), 0.14),
     radius: dropRadius(0.14),
-    sides: 9,
+    sides: 7,
     colour: () => BUD,
     glow: 1,
     height: 0.75
@@ -230,8 +233,7 @@ export const createGarden = (
   const nod = new Float32Array(sites.length);
   const target = new Uint8Array(sites.length);
   const claimed = new Uint8Array(sites.length);
-  /** [set, slot] of every site. */
-  const slots: Array<[number, number]> = [];
+  const phase = new Float32Array(sites.length);
   const lines: InstancedMesh[] = [];
   const sets = [createFern, createBloom].map((create, kind) => {
     const members = sites.map((site, index) => ({ site, index })).filter(({ site }) => site.kind === kind);
@@ -244,7 +246,7 @@ export const createGarden = (
     line.instanceMatrix = mesh.instanceMatrix;
     const matrix = new Matrix4();
     const quaternion = new Quaternion();
-    members.forEach(({ site, index }, slot) => {
+    const places = members.map(({ site, index }) => {
       const up = new Vector3().fromArray(site.direction);
       const forward = new Vector3(Math.cos(site.angle), -Math.sin(site.angle), 0);
       const lateral = new Vector3(0, 0, 1).addScaledVector(up, -up.z).normalize();
@@ -255,16 +257,15 @@ export const createGarden = (
       x.crossVectors(up, z).normalize();
       quaternion.setFromRotationMatrix(matrix.makeBasis(x, up, z));
       matrix.compose(up.clone().multiplyScalar(PLANET_RADIUS - 0.02), quaternion, new Vector3().setScalar(site.size));
-      mesh.setMatrixAt(slot, matrix);
-      state.setXYZ(slot, 0, 0, random() * 6.28);
-      slots[index] = [kind, slot];
+      phase[index] = random() * 6.28;
+      return { index, angle: site.angle, matrix: matrix.clone() };
     });
     for (const part of [mesh, line]) {
       part.frustumCulled = false;
       disposer.add(part);
       node.add(part);
     }
-    return state;
+    return { state, mesh, line, places };
   });
 
   return {
@@ -303,10 +304,22 @@ export const createGarden = (
         push[i] += ((target[i] - grow[i]) * 130 - push[i] * 13) * seconds;
         grow[i] = Math.max(0, grow[i] + push[i] * seconds);
         nod[i] *= Math.exp(-seconds * 3.2);
-        const [set, slot] = slots[i];
-        sets[set].setXY(slot, grow[i], nod[i]);
       }
-      for (const state of sets) state.needsUpdate = true;
+    },
+    showArc(travel, whole) {
+      // The plants in sight move to the front of the list; only those are drawn.
+      for (const { state, mesh, line, places } of sets) {
+        let slot = 0;
+        for (const { index, angle, matrix } of places) {
+          if (!whole && !standsInView(angle, travel, undefined, LOW_AHEAD)) continue;
+          mesh.setMatrixAt(slot, matrix);
+          state.setXYZ(slot, grow[index], nod[index], phase[index]);
+          slot += 1;
+        }
+        mesh.count = line.count = slot;
+        mesh.instanceMatrix.needsUpdate = true;
+        state.needsUpdate = true;
+      }
     }
   };
 };
