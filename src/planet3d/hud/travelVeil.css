@@ -1,0 +1,68 @@
+/* Words over the flight between two worlds. The plain veil is in planet3d.css. */
+.planet3d__travel[data-filmed="true"] {
+  place-content: end center;
+  gap: 10px;
+  padding: 24px max(20px, env(safe-area-inset-right)) calc(max(24px, env(safe-area-inset-bottom)) + 7vh) max(20px, env(safe-area-inset-left));
+  background: none;
+}
+
+/* Same place and size as the title of the opening, which takes over from it. */
+.planet3d__travel[data-filmed="true"] .planet3d__travel-title {
+  font-size: clamp(30px, 9.4vw, 52px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-shadow: 0 2px 0 rgba(20, 16, 34, 0.55), 0 4px 26px rgba(20, 16, 34, 0.8);
+}
+
+.planet3d__travel[data-filmed="true"][data-closed="false"] {
+  transition: opacity 300ms ease 700ms, visibility 0s 1000ms;
+}
+
+/* Nobody reads why it takes long if it does not. */
+.planet3d__travel[data-filmed="true"][data-failed="false"] .planet3d__travel-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 2vh);
+  opacity: 0;
+}
+
+.planet3d__travel[data-filmed="true"][data-failed="false"][data-closed="true"] .planet3d__travel-status {
+  animation: planet3d-late 400ms ease 6s forwards;
+}
+
+.planet3d__travel[data-filmed="true"][data-failed="true"] {
+  padding-bottom: calc(max(24px, env(safe-area-inset-bottom)) + 2vh);
+}
+
+.planet3d__travel[data-filmed="true"][data-failed="true"] .planet3d__travel-status {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(17, 19, 43, 0.85);
+}
+
+.planet3d__travel[data-filmed="true"][data-failed="true"] .planet3d__travel-title {
+  font-size: 26px;
+}
+
+@keyframes planet3d-late {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-height: 520px) {
+  .planet3d__travel[data-filmed="true"] {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .planet3d__travel[data-filmed="true"][data-failed="false"] .planet3d__travel-status {
+    bottom: max(4px, env(safe-area-inset-bottom));
+    font-size: 12px;
+  }
+
+  .planet3d__travel[data-filmed="true"] .planet3d__travel-title {
+    font-size: clamp(28px, 9vh, 52px);
+  }
+}

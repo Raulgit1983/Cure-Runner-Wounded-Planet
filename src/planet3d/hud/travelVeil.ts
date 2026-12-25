@@ -1,9 +1,13 @@
+import './travelVeil.css';
 import { planetText } from '../content/planetText';
 import { button, make } from './dom';
 
-/** Between two worlds: night, the next name, and if it does not arrive, why. */
+/**
+ * Between two worlds: the next name, and if it does not arrive, why. Over the
+ * film it is only words; without it, it is the night itself.
+ */
 export interface TravelVeil {
-  close(title: string): void;
+  close(title: string, filmed?: boolean): void;
   open(): void;
   fail(): void;
 }
@@ -21,7 +25,9 @@ export const createTravelVeil = (layer: HTMLElement, actions: { retry(): void; l
   node.append(title, status, buttons);
   layer.append(node);
   return {
-    close(name) {
+    close(name, filmed = false) {
+      node.dataset.filmed = String(filmed);
+      node.dataset.failed = 'false';
       title.textContent = name;
       status.textContent = planetText.nextWorld;
       buttons.hidden = true;
@@ -31,6 +37,7 @@ export const createTravelVeil = (layer: HTMLElement, actions: { retry(): void; l
       node.dataset.closed = 'false';
     },
     fail() {
+      node.dataset.failed = 'true';
       status.textContent = planetText.worldOffline;
       buttons.hidden = false;
       retry.focus({ preventScroll: true });

@@ -1,11 +1,14 @@
-import { Group, ImageLoader, Scene, TextureLoader, WebGLRenderer, type Texture } from 'three';
+import { Group, ImageLoader, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from 'three';
 import type { PlayableCharacterId } from '@/game/content/playableCharacters';
+import { createFarSide, type FarShot } from './camera/farSide';
 import { createCameraRig, INTRO_SECONDS, INTRO_TITLE_SECONDS } from './camera/cameraRig';
+import { createVoyage } from './camera/voyage';
 import { createHero, createShark } from './characters';
 import { FIXED_STEP } from './content/worldConfig';
-import type { ChapterId, ChapterModule, GroundDrive, HeroActor, Kit, Stage, World, WorldCues, WorldFrame } from './contracts';
+import type { ChapterId, ChapterModule, GroundDrive, HeroActor, Kit, Mark, Stage, World, WorldCues, WorldFrame } from './contracts';
 import { createBeatClock } from './core/beatClock';
 import { createQualityLadder, type QualityTier } from './core/qualityLadder';
+import { createDissolve, createPushIn } from './play/dissolve';
 import { UNITS_PER_PIXEL } from './game/jumpPhysics';
 import { createDisposer, type Disposer } from './render/disposer';
 import { createPencilTextures } from './render/pencilTextures';
@@ -57,6 +60,12 @@ export interface JourneyRuntime extends Stage {
   warm(): Promise<void>;
   unmount(): void;
   setHero(id: PlayableCharacterId): Promise<void>;
+  /**
+   * Leaves for another world: from here on the film between worlds is on
+   * screen, whatever else is loaded or taken down, until `start` after `mount`.
+   * False if it cannot be shown; the flow then closes its veil as before.
+   */
+  depart(from: ChapterId, to: ChapterId, lit: readonly ChapterId[]): boolean;
   /** Starts or resumes the animation loop. */
   start(): void;
   /** Stops the loop; the last picture stays on screen. */
@@ -90,6 +99,21 @@ export interface RuntimeOptions {
 export const preloadDrawings = async (urls: readonly string[]) => {
   await Promise.all(urls.map((url) => new ImageLoader().loadAsync(url)));
 };
+
+/** Places on the camera's way out that each shot passes, as shares of it. See `thinOut`. */
+const WAY_OUT: Readonly<Record<FarShot, readonly number[]>> = {
+  none: [],
+  opening: [0, 1, 0, 0.3, 0.55, 0.8, 1],
+  near: [0, 0.2, 0.4, 0.6],
+  far: [0.32, 0.5, 0.75, 1],
+  out: [1, 1]
+};
+/** Where the first half of the way out ends. */
+const HALF_OUT = 0.43;
+/** The limit of the design for one picture. */
+const MOST_TRIANGLES = 150_000;
+
+const places = (count: number) => Array.from({ length: count }, () => new Vector3());
 
 const deviceMemory = () => (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
 
@@ -145,6 +169,18 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     const rig = createCameraRig();
     scene.add(hero.node, shark.node);
 
+    const voyage = createVoyage(createKit(disposer), options.reducedMotion);
+    // Always in the scene, so its shaders are ready before it is needed.
+    scene.add(voyage.node);
+    /** Kept for the trail of notes between this world and the next. */
+    let trail: readonly Mark[] = [];
+    /** Settles when nothing of the old world is on screen any more. */
+    let outOfSight: Promise<void> = Promise.resolve();
+    let tellOutOfSight = () => {};
+    disposer.onDispose(() => tellOutOfSight());
+    let ready = false;
+    let disposed = false;
+
     let world: World | null = null;
     let chapterDisposer = createDisposer();
     disposer.onDispose(() => chapterDisposer.dispose());
@@ -175,17 +211,43 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     let running = false;
     rig.introTime = 0;
 
+    /** Shots from far away show a whole world: what its far side hides is left out. */
+    const farSide = createFarSide();
+    const wayOut = { none: [], opening: places(7), near: places(4), far: places(4), out: places(2) } satisfies Record<FarShot, Vector3[]>;
+    /** This shot was over the limit, so the world drops its smallest ink. */
+    let lighter = false;
+    const thinOut = () => {
+      if (!world) return;
+      const { away } = rig;
+      const travelling = voyage.phase === 'leaving' || voyage.phase === 'arriving';
+      const shot: FarShot = away <= 0 ? 'none' : rig.opening > 0 || (travelling && away < 0.999) ? 'opening' : away > 0.999 ? 'out' : away > HALF_OUT ? 'far' : 'near';
+      const from = wayOut[shot];
+      for (let i = 0; i < from.length; i += 1) rig.onTheWay(WAY_OUT[shot][i], from[i]);
+      // To and from another world the camera goes on, straight back.
+      if (shot === 'opening' || shot === 'out') from[1].multiplyScalar(1.6);
+      // And it can leave from anywhere: from the entry card, for example.
+      if (shot === 'opening') from[2].copy(rig.camera.position);
+      farSide.update(world.ground, shot, from);
+      const heavy = away > 0 && (lighter || renderer.info.render.triangles > MOST_TRIANGLES);
+      if (heavy !== lighter) {
+        lighter = heavy;
+        world.setDetail(detail());
+      }
+    };
+    const detail = () => (lighter && ladder.settings.detail === 0 ? 1 : ladder.settings.detail);
+
     const applyQuality = () => {
       hero.castShadow = ladder.settings.castShadow;
       particles = ladder.settings.particles * (options.reducedMotion() ? 0.5 : 1);
-      world?.setDetail(ladder.settings.detail);
+      world?.setDetail(detail());
       pipeline.setSize(width, height, ladder.settings);
     };
 
     const simulate = (seconds: number) => {
       time += seconds;
       clock.advance(seconds);
-      rig.introTime = Math.min(INTRO_SECONDS, rig.introTime + seconds * introRate);
+      // The opening waits until the camera is there.
+      if (voyage.phase !== 'arriving') rig.introTime = Math.min(INTRO_SECONDS, rig.introTime + seconds * introRate);
       if (!world) return;
       player?.step(seconds);
       world.travel = (ground?.beats ?? 0) * beatAngle;
@@ -205,7 +267,13 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       const pulse = calm ? 0.3 : clock.pulse;
       uniforms.uTime.value = time;
       uniforms.uPulse.value = pulse;
+      const travelling = voyage.phase === 'leaving' || voyage.phase === 'arriving';
+      // Seen from outside, the far side of the world must be there too.
+      if (voyage.phase === 'leaving' && rig.pullBack === 0) rig.pullBack = 0.01;
       rig.update(seconds, time, pulse, hero.motion.height, calm);
+      const { scale } = hero;
+      const { closeness, scale: sharkScale } = shark;
+      if (travelling) voyage.shoot(seconds, rig.camera, hero, shark);
       frame.time = time;
       frame.seconds = seconds;
       frame.pulse = pulse;
@@ -215,9 +283,16 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       frame.heroId = hero.id;
       frame.beats = clock.beats;
       world.place(frame);
+      thinOut();
       hero.update(time, seconds, rig.camera, calm);
       shark.update(time, seconds, hero.motion.height, rig.camera, calm);
       player?.place(seconds);
+      if (travelling) {
+        // Lent for this picture only: whoever plays goes on from his own values.
+        hero.scale = scale;
+        shark.scale = sharkScale;
+        shark.closeness = closeness;
+      }
     };
 
     /**
@@ -244,12 +319,65 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     };
 
     const draw = () => {
-      if (!world) return;
+      const filming = voyage.phase === 'flying';
+      if (!world && !filming) return;
       scene.updateMatrixWorld();
-      pipeline.render(rig.away);
+      pipeline.render(filming || voyage.phase !== 'off' ? 1 : rig.away);
+    };
+    const film = (seconds: number) => {
+      time += seconds;
+      voyage.fly(seconds, time, rig.camera, hero, shark);
+      hero.update(time, seconds, rig.camera, options.reducedMotion());
+      shark.update(time, seconds, hero.motion.height, rig.camera, options.reducedMotion());
+      draw();
+    };
+
+    const pushIn = createPushIn(options.canvas, options.reducedMotion);
+    const picture = createDissolve(options.canvas);
+    disposer.onDispose(() => picture.dispose());
+    const dissolve = (seconds: number) => {
+      // Only while somebody watches: stepping by hand needs no fades.
+      if (!world || document.hidden) return;
+      draw();
+      picture.from(seconds);
+    };
+
+    /** The voyage goes from one part to the next, right after a picture. */
+    const turnPage = () => {
+      const soft = options.reducedMotion() ? 0.8 : 0.45;
+      if (!voyage.done) return;
+      if (voyage.phase === 'leaving') {
+        picture.from(soft);
+        voyage.takeOff();
+        if (world) world.node.visible = false;
+        film(0);
+        tellOutOfSight();
+      } else if (voyage.phase === 'flying' && world) {
+        picture.from(soft);
+        world.node.visible = true;
+        voyage.arrive();
+        rest();
+        place(0);
+        draw();
+      } else if (voyage.phase === 'arriving') {
+        voyage.finish(shark);
+        if (!running) stop();
+      }
+    };
+
+    /** The next world is built, whoever sent for it: the film may end. */
+    const comeDown = () => {
+      voyage.land();
+      pushIn.stop();
     };
 
     const advance = (seconds: number) => {
+      if (voyage.phase === 'flying') {
+        if (ready) comeDown();
+        film(seconds);
+        turnPage();
+        return;
+      }
       owed += seconds;
       while (owed >= FIXED_STEP - 1e-9) {
         simulate(FIXED_STEP);
@@ -262,25 +390,44 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       // The first timestamp can predate `start()` when the draw before was slow.
       const elapsed = Math.max(0, now - lastFrame);
       lastFrame = now;
-      if (elapsed > 0 && ladder.sample(elapsed)) applyQuality();
+      // Building a world stops the pictures; that says nothing about the device.
+      if (elapsed > 0 && voyage.phase === 'off' && ladder.sample(elapsed)) applyQuality();
       // After a long hitch the world continues; it does not fast-forward.
       advance(Math.min(elapsed / 1000, 0.1));
+      if (voyage.phase === 'flying') return;
       placeBetweenSteps();
       draw();
       player?.frame();
+      turnPage();
+    };
+    const keepLooping = () => {
+      cancelAnimationFrame(frameRequest);
+      lastFrame = performance.now();
+      frameRequest = requestAnimationFrame(loop);
     };
 
     const stop = () => {
       running = false;
-      cancelAnimationFrame(frameRequest);
+      // The film between worlds goes on while the next one is being built.
+      if (voyage.phase === 'off' || disposed) cancelAnimationFrame(frameRequest);
     };
     disposer.onDispose(stop);
 
+    /** Hero and shark as every world finds them. */
+    const rest = () => {
+      shark.loop = shark.cheer = shark.closeness = 0;
+      shark.scale = hero.scale = hero.opacity = 1;
+      Object.assign(hero.motion, {
+        height: 0, floor: 0, jumps: 0, energy: 1, velocityY: 0, grounded: true, hitLockSeconds: 0, landingLockSeconds: 0, finished: false, beats: 0, pace: 0
+      });
+    };
     const setGround = (value: GroundDrive | null) => {
       ground = value;
     };
     const unmount = () => {
       player = null;
+      farSide.clear();
+      lighter = false;
       if (world) scene.remove(world.node);
       scene.add(nowhere);
       world = null;
@@ -291,13 +438,9 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       ground = null;
       Object.assign(cues, { finale: -1, hazardIn: Infinity, inARow: 0 });
       clock.sync(0);
-      rig.pullBack = rig.speed = rig.nudge = rig.entry = 0;
+      rig.pullBack = rig.speed = rig.nudge = rig.entry = rig.approach = rig.lean = 0;
       rig.setShot(null);
-      shark.loop = shark.cheer = shark.closeness = 0;
-      shark.scale = hero.scale = hero.opacity = 1;
-      Object.assign(hero.motion, {
-        height: 0, floor: 0, jumps: 0, energy: 1, velocityY: 0, grounded: true, hitLockSeconds: 0, landingLockSeconds: 0, finished: false, beats: 0, pace: 0
-      });
+      rest();
     };
 
     const runtime: JourneyRuntime = {
@@ -342,26 +485,55 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       get particles() {
         return particles;
       },
-      prepare: (chapter) => preloadDrawings(chapter.drawings),
+      async prepare(chapter) {
+        // The flow takes the old world down after this: not while it is seen.
+        await Promise.all([preloadDrawings(chapter.drawings), outOfSight]);
+      },
+      depart(from, to, lit) {
+        // Already out there, after a download that failed: he keeps flying.
+        if (voyage.phase === 'flying') return true;
+        if (!world || from === to || voyage.phase !== 'off' || renderer.getContext().isContextLost()) return false;
+        ready = false;
+        outOfSight = new Promise((resolve) => (tellOutOfSight = resolve));
+        voyage.begin({ from, to, lit, trail });
+        keepLooping();
+        return true;
+      },
       async mount(_id, chapter) {
         unmount();
+        if (voyage.phase === 'flying') pushIn.start();
         const owner = chapterDisposer;
         const made = await chapter.createWorld(kit);
         // Closed, or sent elsewhere, while this one was being built.
-        if (owner !== chapterDisposer) throw new Error('This world is no longer wanted.');
+        if (disposed || owner !== chapterDisposer) {
+          owner.dispose();
+          throw new Error('This world is no longer wanted.');
+        }
         world = made;
         beatAngle = (Math.PI * 2) / chapter.music.written.beatsPerLap;
         scene.remove(nowhere);
+        made.node.visible = voyage.phase !== 'flying';
         scene.add(made.node);
         if (chapter.shot) rig.setShot(chapter.shot);
-        frame.meter = chapter.music.written.meter;
+        const { written } = chapter.music;
+        trail = written.theme.flatMap((id) => written.phrases[id].marks).filter(({ steps }) => steps.length > 0);
+        frame.meter = written.meter;
         clock.setBpm(chapter.music.written.bpm);
         applyQuality();
       },
       async warm() {
         place(0);
         await renderer.compileAsync(scene, rig.camera);
+        if (disposed || !world) return;
+        // Once for real, so nothing is left for the first moment of the opening.
+        const filming = voyage.phase === 'flying';
+        world.node.visible = true;
         draw();
+        if (filming) {
+          world.node.visible = false;
+          film(0);
+        }
+        ready = true;
         ladder.rest();
       },
       unmount,
@@ -383,8 +555,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         if (running) return;
         running = true;
         ladder.rest();
-        lastFrame = performance.now();
-        frameRequest = requestAnimationFrame(loop);
+        keepLooping();
       },
       stop,
       advance,
@@ -393,6 +564,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         owed = 0;
         advance(seconds);
         draw();
+        turnPage();
       },
       skipIntro() {
         rig.introTime = INTRO_SECONDS;
@@ -400,6 +572,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       },
       hurryIntro() {
         introRate = 4.5;
+        voyage.hurry();
       },
       playIntro() {
         introRate = 1;
@@ -422,6 +595,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         place(0);
         if (!running) draw();
       },
+      dissolve,
       ledger: () => ({
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,
@@ -448,6 +622,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         };
       },
       dispose() {
+        disposed = true;
         player = null;
         scene.clear();
         disposer.dispose();
