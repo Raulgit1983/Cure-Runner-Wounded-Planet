@@ -1,4 +1,4 @@
-import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { AdditiveBlending, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 import { createBeads, type Bead } from '../../camera/beads';
 import { createHero } from '../../characters';
@@ -7,7 +7,9 @@ import { PLANET_RADIUS } from '../../content/worldConfig';
 import type { HeroActor, Kit, Stage } from '../../contracts';
 import { mix, smoothstep } from '../../core/random';
 import { createDisposer } from '../../render/disposer';
+import type { Toy } from '../../render/toy';
 import type { Arena } from './arena';
+import { createBack } from './backs';
 import { beadWorlds, createGatheringState, gatheringAt, SONG_BEATS } from './gathering';
 import { SKY_DISTANCE, skyRoom, type TuneHome } from './songLights';
 
@@ -29,11 +31,13 @@ export interface GatheringScene {
 
 /** Of the worlds in the sky: middle and radius, in the units of the lights of the song. */
 const SKY = [
-  { x: -0.6, y: 0.33 },
+  { x: -0.59, y: 0.31 },
   { x: 0, y: 0.45 },
-  { x: 0.6, y: 0.33 }
+  { x: 0.59, y: 0.31 }
 ] as const;
-const RADIUS = 0.155;
+const RADIUS = 0.17;
+/** Of its light on the sky around it, in radii. */
+const GLOW = 3.1;
 /** Where they wait: behind the curve of the water. */
 const UNDER = -0.62;
 /** The beads were drawn to be seen from here. */
@@ -56,16 +60,40 @@ const AHEAD = 0.6;
 const SHARK_AWAY = 2.45;
 
 /** Everybody fits between these two, and this much of the sky over them. */
-const CAST = { left: -4.35, right: 5.0, tall: 5.6 };
+const CAST = { left: -4.35, right: 5.2, tall: 5.6 };
 const FOV = 40;
 /** From the group to the lens: a little from the left and from above. */
 const FROM = new Vector3(-0.14, 0.13, 1).normalize();
 /** Where they stand, up from the lower edge: 0 the middle, -1 the edge. */
-const LEVEL = -0.36;
+const LEVEL = -0.44;
 
 export const homeOfTune = (line: number): TuneHome => {
   const spot = SKY[line];
   return spot ? { ...spot, goes: 1 } : { x: 0, y: 0, goes: 0 };
+};
+
+/** The light of a world on the sky behind it. */
+const createGlow = ({ disposer }: Kit, plane: PlaneGeometry) => {
+  const power = { value: 0 };
+  const mesh = new Mesh(
+    plane,
+    disposer.add(
+      new ShaderMaterial({
+        name: 'planet3d-gathering-glow',
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: { uPower: power },
+        vertexShader: `varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uPower; varying vec2 vAt;
+          void main() {
+            float r = length(vAt);
+            gl_FragColor = vec4(vec3(1.0, 0.84, 0.52) * exp(-r * r * 4.5) * smoothstep(1.0, 0.5, r) * uPower, 1.0);
+          }`
+      })
+    )
+  );
+  return { mesh, power };
 };
 
 export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean): GatheringScene => {
@@ -76,8 +104,22 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
   const own: Kit = { ...kit, disposer };
   const state = createGatheringState();
 
-  let beads: { bead: Bead; index: number }[] = [];
+  let beads: { bead: Bead; glow: ReturnType<typeof createGlow>; index: number }[] = [];
   const friends: (HeroActor | undefined)[] = [undefined, undefined];
+  /** Of the two friends and, last, of the hero. */
+  const backs: (Toy | null)[] = [null, null, null];
+  const HERO = 2;
+  const addBack = (index: number, actor: HeroActor) => {
+    const back = createBack(actor, own);
+    if (back) arena.node.add(back.node);
+    backs[index] = back;
+  };
+  const poseBack = (index: number, turned: boolean) => {
+    const back = backs[index];
+    if (!back) return;
+    back.node.visible = turned;
+    if (turned) back.pose();
+  };
   let asked = 0;
   let gone = false;
   disposer.onDispose(() => {
@@ -94,17 +136,20 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
         actor.node.visible = false;
         arena.node.add(actor.node);
         friends[index] = actor;
+        addBack(index, actor);
       };
       const made = createHero(other, own);
       if ('then' in made) void made.then(keep);
       else keep(made);
     }),
     () => {
+      addBack(HERO, stage.hero);
       const made = createBeads(own);
-      beads = beadWorlds.map((world, index) => ({ bead: made[chapterOrder.indexOf(world)], index }));
-      for (const { bead } of beads) {
-        bead.node.visible = false;
-        arena.node.add(bead.node);
+      const plane = own.disposer.add(new PlaneGeometry(2, 2));
+      beads = beadWorlds.map((world, index) => ({ bead: made[chapterOrder.indexOf(world)], glow: createGlow(own, plane), index }));
+      for (const { bead, glow } of beads) {
+        bead.node.visible = glow.mesh.visible = false;
+        arena.node.add(bead.node, glow.mesh);
       }
     }
   ];
@@ -160,6 +205,7 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
     const now = state.friends[index];
     if (!actor) return;
     actor.node.visible = now.here;
+    poseBack(index, false);
     if (!now.here) return;
     const spot = FRIENDS[index];
     // Along the track, over the curve of the shore.
@@ -171,6 +217,7 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
     stand.multiplyScalar(PLANET_RADIUS);
     const turned = now.running ? AHEAD * (1 - now.look) + AWAY * now.look : AWAY * now.look;
     actor.update(stage.time, seconds, turnedFrom(stand.x, stand.y, stand.z, turned), calm());
+    poseBack(index, now.look > 0);
   };
 
   return {
@@ -201,15 +248,16 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
       const still = calm();
       for (let i = 0; i < friends.length; i += 1) placeFriend(i, seconds);
       if (state.heroLook > 0) stage.hero.update(stage.time, 0, turnedFrom(0, PLANET_RADIUS, 0, AWAY * state.heroLook), still);
+      poseBack(HERO, state.heroLook > 0);
       if (state.sharkLook > 0) {
         point.copy(shark.position).add(shark.node.position);
         shark.update(stage.time, 0, 0, turnedFrom(point.x, point.y, point.z, SHARK_AWAY * state.sharkLook), still);
       }
       skyRoom(camera, room);
       const facing = Math.atan2(FROM.x, FROM.z) - BEAD_LENS;
-      for (const { bead, index } of beads) {
+      for (const { bead, glow, index } of beads) {
         const { up: risen, light, ring } = state.beads[index];
-        bead.node.visible = risen > 0;
+        bead.node.visible = glow.mesh.visible = risen > 0;
         if (!bead.node.visible) continue;
         const { x, y } = SKY[index];
         bead.node.position
@@ -218,14 +266,19 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
           .add(camera.position);
         bead.node.scale.setScalar(RADIUS * room.wide * (1 + (still ? 0 : 0.05 * ring)));
         bead.node.rotation.y = facing + (still ? 0 : Math.sin(stage.time * 0.5 + index * 2) * 0.2);
-        bead.lit = light * (1 + 0.3 * ring);
+        bead.lit = light * (1.12 + 0.3 * ring);
+        glow.mesh.position.copy(bead.node.position).sub(camera.position).multiplyScalar(1.06).add(camera.position);
+        glow.mesh.quaternion.copy(camera.quaternion);
+        glow.mesh.scale.setScalar(RADIUS * room.wide * GLOW * 1.06);
+        glow.power.value = light * (0.34 + 0.3 * ring);
       }
     },
     clear() {
       arena.shoot = null;
       gatheringAt(-100, false, state);
       for (const actor of friends) if (actor) actor.node.visible = false;
-      for (const { bead } of beads) bead.node.visible = false;
+      for (const back of backs) if (back) back.node.visible = false;
+      for (const { bead, glow } of beads) bead.node.visible = glow.mesh.visible = false;
     }
   };
 };

@@ -249,12 +249,12 @@ const createGrowth = ({ uniforms, disposer }: Kit) => {
   // From the hero outwards: that is the order in which they wake.
   mushrooms(-1.35, -1.0, 3, 0.3);
   tuft(1.15, -1.75, 0.8, 4);
-  tuft(-1.9, 1.5, 0.75, 5);
+  tuft(-2.5, 3.1, 0.6, 5);
   mushrooms(-0.5, 1.75, 3, 0.24);
   tuft(-2.6, -1.4, 1.15, 5);
   mushrooms(-2.45, 2.0, 2, 0.34);
   tuft(-0.3, -2.7, 1.0, 5);
-  tuft(-3.4, 0.7, 1.05, 5);
+  tuft(-4.9, 1.6, 0.95, 5);
   mushrooms(-3.1, -2.4, 4, 0.36);
   tuft(-4.5, -1.7, 1.7, 6);
   tuft(0.4, 2.35, 0.55, 4);
