@@ -1,7 +1,7 @@
 import type { SymbolId, SymbolPlayer } from '../contracts';
 import { midiOf, symbols } from '../game/notation';
 import { songs } from '../scores/songs';
-import { heartLevel } from './arrangement';
+import { accentAt, heartLevel } from './arrangement';
 import { createVoices, type Voices } from './voices';
 
 /**
@@ -69,7 +69,7 @@ export const createSymbolPlayer = (context: BaseAudioContext | null, destination
     out.connect(destination);
     const voices = createVoices(context, out);
     for (let beat = 0; beat < 4; beat += 1) voices.heart(start + beat * BEAT, heartLevel(beat, 4) * 0.7);
-    for (const { at, beats } of soundsInBar(symbol)) voices.lead(start + at * BEAT, beats * BEAT, G4);
+    for (const { at, beats } of soundsInBar(symbol)) voices.lead(start + at * BEAT, beats * BEAT, G4, accentAt(at, beats));
     return { out, voices };
   };
 

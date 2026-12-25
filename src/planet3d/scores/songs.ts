@@ -74,9 +74,9 @@ const moonlightMountain = write({
     B2: ['e0 q2 e2 q5 | H4', 'vi | V', []],
     B3: ['q7 ee(6,5) q6 | h4 r', 'vi | V', [[0]], { ledge: [-0.1, 2.8] }],
     B4: ['q7 ee(8,7) q5 | H4', 'vi | V', [[0]], { ledge: [-0.1, 2.8] }],
-    a1: ['h4 q3 | q2 q4 r', 'I | I', [[5, 'thorns']]],
-    a2: ['h4 q3 | H2', 'I | iii', [], { crowns: [3] }],
-    a3: ['q0 q2 q4 | H7', 'I | I', [[3, 'snag']]],
+    a1: ['h4 q3 | ee(2,3) q4 r', 'I | I', [[5, 'thorns']]],
+    a2: ['ee(4,5) q4 q3 | H2', 'I | iii', [], { crowns: [3] }],
+    a3: ['q0 ee(1,2) q4 | H7', 'I | I', [[3, 'snag']]],
     a4: ['ee(5,3) q1 r | H0', 'II | I', [[2, 'thorns']]]
   },
   form: 'A1 A2 A3 A4 R C1 C2 C3 C4 R B1 B2 B3 B4 R a1 a2 a3 a4 R B1 B2 B3 B4 a3 A4',
@@ -99,9 +99,12 @@ const blackForest = write({
     B2: ['ess(4,4,3) q2 ess(3,3,2) q1 | h0 h4', 'i VII | i', [], { crowns: [4] }],
     B3: ['sse(0,1,2) sse(1,2,3) sse(2,3,4) q4 | h7 h4', 'i | i', [[4, 'snag']]],
     B4: ['ssss(4,3,2,1) ssss(3,2,1,0) q1 q3 | w0', 'i VII | i', []],
+    // Home again, with the gallop learnt on the way.
+    a1: ['ess(0,0,0) ssss(0,1,2,3) h4 | q3 ee(2,1) h0', 'i | VII i', []],
+    a2: ['ess(0,0,0) ssss(0,1,2,3) h4 | q3 ee(4,3) h1', 'i | IV VII', [[7, 'thorns']]],
     a3: ['ee(4,4) ee(5,6) h7 | q5 q4 h2', 'i | IV i', [[2, 'snag'], [7, 'thorns']]]
   },
-  form: 'A1 A2 A3 A4 R C1 C2 C3 C4 R B1 B2 B3 B4 R A1 A2 a3 A4',
+  form: 'A1 A2 A3 A4 R C1 C2 C3 C4 R B1 B2 B3 B4 R a1 a2 a3 A4',
   theme: 'A1 A2 A3 A4'
 });
 

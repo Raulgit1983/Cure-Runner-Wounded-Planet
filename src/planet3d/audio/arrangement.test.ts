@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { phraseBeats } from '../game/notation';
 import { fourSongs } from '../scores/fourSongs';
 import { songs } from '../scores/songs';
-import { bassOf, chordAt, figureAt, layersAt, placeInEnding, placeInSong, triad, untilRest } from './arrangement';
+import { accentAt, bassOf, chordAt, figureAt, layersAt, placeInEnding, placeInSong, triad, untilRest } from './arrangement';
 
 const WHITE = new Set([0, 2, 4, 5, 7, 9, 11]);
 
@@ -27,6 +27,19 @@ describe.each(Object.values(songs).map((score) => [score.chapter, score] as cons
     }
   });
 
+  it('moves the pad like a choir: no voice leaps when the chord changes', () => {
+    const names = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+    const used = [...new Set(Object.values(score.phrases).flatMap((phrase) => phrase.chords.flat()))];
+    for (const from of used) {
+      for (const to of used) {
+        const after = triad(score, to);
+        triad(score, from).forEach((midi, voice) => {
+          expect(Math.abs(midi - after[voice]), `${names[from]} to ${names[to]}`).toBeLessThanOrEqual(5);
+        });
+      }
+    }
+  });
+
   it('puts a note of the chord under every strong beat, or one that leans on it', () => {
     // A note outside the triad on the first beat must be its seventh or its fourth or
     // step to a chord note next: nothing a singer would not resolve.
@@ -40,6 +53,18 @@ describe.each(Object.values(songs).map((score) => [score.chapter, score] as cons
         expect(inside(note.step) || seventh || Math.abs(next.step - note.step) <= 2).toBe(true);
       });
     }
+  });
+});
+
+describe('the weight of a note', () => {
+  it('makes a beam one group: its first head leans, the inside is light', () => {
+    const four = [0, 0.25, 0.5, 0.75].map((at) => accentAt(1 + at, 0.25));
+    expect(four[0]).toBe(Math.max(...four));
+    expect(accentAt(0, 1)).toBeGreaterThan(accentAt(1, 1));
+    // The long note of corchea, negra, corchea begins off the beat and leans.
+    expect(accentAt(0.5, 1)).toBeGreaterThan(accentAt(0.5, 0.5));
+    // Nothing is ever so light that it could be taken for a missed note.
+    for (const value of four) expect(value).toBeGreaterThan(0.7);
   });
 });
 

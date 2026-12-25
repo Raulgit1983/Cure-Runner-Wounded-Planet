@@ -3,6 +3,7 @@ import { midiOf, phraseBeats } from '../game/notation';
 import { endingOf } from '../scores/fourSongs';
 import type { HeadMemory } from '../scores/songMemory';
 import {
+  accentAt,
   ALL_LAYERS,
   bassOf,
   chordAt,
@@ -32,10 +33,11 @@ const MASTER_LEVEL = 0.42;
 const STEPS_PER_BEAT = 2;
 /** In a rest only the heart goes on, so that the silence can be counted. */
 const HEART_IN_RESTS = true;
-/** How loud the memory sings: under the player, in Chomper's rounds, filling a gap at the end, alone. */
+/** How loud the memory sings: under the player, in Chomper's rounds, filling a gap at the end, beside him there, alone. */
 const UNDER = 1;
 const ROUNDS = 1.7;
 const FILLING = 2;
+const SHADOW = 1.4;
 const ALONE = 3;
 /** Some phones say a sound this much after it is asked for; heads are touched earlier than that. */
 const MOST_LATENCY = 0.08;
@@ -91,11 +93,19 @@ export const createChapterMusic = (
   let padChord = -1;
   let bassChord = -1;
   let padOpen = false;
+  /** The last note he sang: a pause in the middle of it does not take it away. */
+  let singing: Waiting | null = null;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
 
-  const sound = ({ voice, share, beat, beats, midi }: Waiting) => {
-    if (voice === 'lead') voices.lead(at(beat), beats * beatSeconds, midi);
-    else voices.memory(at(beat), beats * beatSeconds, midi, share);
+  const sound = (note: Waiting) => {
+    const { voice, share, beat, beats, midi } = note;
+    // Songs and endings start on a bar line; in the four songs the bar changes.
+    const place = beat >= endingStart ? placeInEnding(parts, beat - endingStart) : null;
+    const accent = place ? accentAt(place.at % place.score.meter, beats) : accentAt(beat % score.meter, beats);
+    if (voice === 'lead') {
+      singing = note;
+      voices.lead(at(beat), beats * beatSeconds, midi, accent);
+    } else voices.memory(at(beat), beats * beatSeconds, midi, share * accent);
   };
   /** Back to the heart alone, until the next `begin`. */
   const forget = () => {
@@ -103,7 +113,15 @@ export const createChapterMusic = (
     endingStart = Number.POSITIVE_INFINITY;
     waiting.length = 0;
     answer = null;
+    singing = null;
     padChord = bassChord = -1;
+  };
+  /** After a pause: what is left of the note that was cut, if it is worth hearing. */
+  const takeUp = (beats: number) => {
+    if (!singing || beats < singing.beat - 0.5) return;
+    const beat = Math.max(singing.beat, beats);
+    const left = singing.beat + singing.beats - beat;
+    if (left >= 0.25) sound({ ...singing, beat, beats: left });
   };
   const closePad = (start: number, ringing: boolean) => {
     if (!padOpen) return;
@@ -229,7 +247,8 @@ export const createChapterMusic = (
         nextSong = Number.POSITIVE_INFINITY;
       }
       if (!sounding || startsOver) nextStep = Math.ceil(beats * STEPS_PER_BEAT);
-      if (!sounding) {
+      const back = !sounding;
+      if (back) {
         sounding = true;
         // A pause ended the pad and the bass: let their chord come back at once.
         padChord = bassChord = -1;
@@ -240,6 +259,7 @@ export const createChapterMusic = (
       beatSeconds = 60 / Math.max(30, tempo);
       beatsNow = beats;
       here = time + offset - latency - ENGINE_DELAY;
+      if (back) takeUp(beats);
       voices.echoEvery(now, beatSeconds * 0.75);
       voices.pad.light(now, light);
 
@@ -254,6 +274,8 @@ export const createChapterMusic = (
       nextSong = start;
     },
     note(note) {
+      // In the encounter he may answer in the middle of a round: it lets him sing.
+      if (goesRound && !Number.isFinite(endingStart)) waiting.length = 0;
       sound({ ...note, voice: 'lead', share: 1 });
     },
     phrase(index, start) {
@@ -290,6 +312,8 @@ export const createChapterMusic = (
       waiting.length = 0;
       for (const { beat, beats, midi, lead } of notes) {
         waiting.push({ beat: start + beat, beats, midi, voice: lead ? 'lead' : 'memory', share: FILLING });
+        // What he gave to the song comes home with him, an octave below.
+        if (lead) waiting.push({ beat: start + beat, beats, midi: midi - 12, voice: 'memory', share: SHADOW });
       }
     },
     quiet() {

@@ -177,6 +177,21 @@ describe('the clock of the song', () => {
     music.frame({ time: 0, beats: 8.9, tempo: score.bpm, light: 0 });
     const beat = context.oscillators.filter(isHeart).map((node) => node.startsAt);
     expect(beat[beat.length - 1]).toBeCloseTo(20 + (0.1 * 60) / score.bpm - ENGINE_DELAY, 6);
+    // What was left of the held note is sung to its written end.
+    const lead = context.oscillators.filter(isLead);
+    expect(lead).toHaveLength(2);
+    const end = 20 + (3.1 * 60) / score.bpm - ENGINE_DELAY;
+    expect(envelopeOf(lead[1]).read(end - 0.05)).toBeGreaterThan(0.1);
+    expect(envelopeOf(lead[1]).read(end)).toBeLessThan(0.02);
+  });
+
+  it('turns no knob while nothing changes', () => {
+    const { context } = perform('wounded-planet', 60, 0, false);
+    // A run lasts some 7000 pictures; the light stays dark and the tempo even.
+    const busiest = Math.max(...context.nodes.map((node) => Math.max(
+      node.gain.moves.length, node.frequency.moves.length, node.delayTime.moves.length
+    )));
+    expect(busiest).toBeLessThan(300);
   });
 });
 
@@ -286,6 +301,34 @@ describe('the song that assembles itself', () => {
     const total = score.theme.reduce((sum, id) => sum + score.phrases[id].notes.length, 0);
     expect(context.oscillators.filter(isLead)).toHaveLength(0);
     expect(context.oscillators.filter(isMemory)).toHaveLength(total);
+  });
+
+  it('sings the ending with everything he gave to it, an octave below', () => {
+    const { context, memory, secondsOf, taken } = perform('moonlight-mountain');
+    const ending = memory.ending();
+    const [first] = taken.slice(-ending.length);
+    const below = context.oscillators.filter((node) => isMemory(node) && node.startsAt > secondsOf(first.beat) - 0.01);
+    expect(ending.every((note) => note.lead)).toBe(true);
+    expect(below.map((node) => Math.round(pitchOf(node)))).toEqual(ending.map((note) => Math.round(midiToHz(note.midi - 12))));
+  });
+
+  it('lets him sing over Chomper\'s round', () => {
+    const score = songs.chomper;
+    const { M } = score.phrases;
+    const context = new FakeContext();
+    const music = createChapterMusic(score, context.asContext, context.out);
+    const memory = createSongMemory(score);
+    M.notes.slice(0, 5).forEach((_, index) => memory.caught(M, index));
+    const frame = (beat: number) => {
+      context.goTo((beat * 60) / score.bpm);
+      music.frame({ time: (beat * 60) / score.bpm, beats: beat, tempo: score.bpm, light: 0 });
+    };
+    music.begin(8, memory);
+    for (let beat = 7.9; beat < 11.5; beat += 0.05) frame(beat);
+    music.note({ beat: 11.75, beats: 2, midi: 71 }, 6);
+    for (let beat = 11.5; beat < 15.5; beat += 0.05) frame(beat);
+    // The three heads of the first bar, and then only his own.
+    expect(context.oscillators.filter(isMemory)).toHaveLength(3);
   });
 
   it('gives back what Chomper returned, at the start of each round', () => {

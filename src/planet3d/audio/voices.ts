@@ -11,8 +11,8 @@ export type Part = 'lead' | 'memory' | 'heart' | 'tap' | 'bass' | 'pad' | 'figur
 export type Mix = Partial<Record<Part, number>>;
 
 export interface Voices {
-  /** What the player takes: attack, the whole value, a short end. */
-  lead(at: number, seconds: number, midi: number): void;
+  /** What the player takes: attack, the whole value, a short end. `accent` 0..1. */
+  lead(at: number, seconds: number, midi: number, accent: number): void;
   /** What stays in the song. `share`: 1 under the player, more when it sings alone. */
   memory(at: number, seconds: number, midi: number, share: number): void;
   heart(at: number, level: number): void;
@@ -200,6 +200,8 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
     run(oscillator, start, start + seconds + 0.02, extra);
   };
 
+  let echoSeconds = 0;
+  let padLight = -1;
   // The pad: three soft voices that glide between chords.
   const padLevel = gain(0.09, parts.pad);
   const padTone = lowpass(260, padLevel);
@@ -217,9 +219,9 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
   );
 
   return {
-    lead(at, seconds, midi) {
+    lead(at, seconds, midi, accent) {
       // Low notes get a little more, or a phone would swallow them.
-      const level = 0.34 * 2 ** ((67 - midi) / 48);
+      const level = 0.34 * accent * 2 ** ((67 - midi) / 48);
       held(parts.lead, at, seconds, midi, {
         wave: reed, level, attack: 0.006, rest: 0.6, settle: 0.08, bright: [9, 4.5], vibrato: true
       });
@@ -273,11 +275,16 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
         padGate.gain.setTargetAtTime(0, soon(at), ringing ? 0.55 : 0.02);
       },
       light(now, light) {
+        // Called with every picture: the knobs are only touched when it changes.
+        if (Math.abs(light - padLight) < 0.01) return;
+        padLight = light;
         padTone.frequency.setTargetAtTime(700 + 2100 * light ** 1.3, now, 0.5);
         padLevel.gain.setTargetAtTime(0.09 + 0.05 * light, now, 0.6);
       }
     },
     echoEvery(now, seconds) {
+      if (Math.abs(seconds - echoSeconds) < 0.005) return;
+      echoSeconds = seconds;
       echo.delayTime.setTargetAtTime(Math.min(1.1, seconds), now, 0.4);
     },
     hush(at) {

@@ -19,10 +19,27 @@ export const chordAt = (score: Pick<WrittenScore, 'meter'>, phrase: WrittenPhras
   return { degree: chords[index], from, to: from + length };
 };
 
-/** The triad on that degree, close together and below the tune. */
+/**
+ * How much weight a note gets from its place, 0..1. The first of a bar leans, the
+ * inside of a beam is light: that is what makes four semicorcheas one group and
+ * not four equal knocks. A long note off the beat is a syncopation: it leans too.
+ */
+export const accentAt = (beatInBar: number, beats: number) => {
+  const inBeat = Math.round((beatInBar % 1) * 4) % 4;
+  if (inBeat === 0) return Math.round(beatInBar) === 0 ? 1 : 0.92;
+  if (beats >= 1) return 0.96;
+  return inBeat === 2 ? 0.84 : 0.76;
+};
+
+/** The pad stays inside this octave, D3 to C#4: below the tune, above the mud. */
+const PAD_FROM = 50;
+/**
+ * The triad on that degree, in whatever order keeps it inside the octave. So
+ * from one chord to the next every voice moves a step or stays, as in a choir.
+ */
 export const triad = (score: WrittenScore, degree: number): [number, number, number] => {
-  const low = degree > 3 ? degree - 7 : degree;
-  return [midiOf(score, low) - 12, midiOf(score, low + 2) - 12, midiOf(score, low + 4) - 12];
+  const inside = (step: number) => PAD_FROM + ((((midiOf(score, step) - PAD_FROM) % 12) + 12) % 12);
+  return [inside(degree), inside(degree + 2), inside(degree + 4)].sort((a, b) => a - b) as [number, number, number];
 };
 
 export const bassOf = (score: WrittenScore, degree: number) => {
