@@ -1,17 +1,23 @@
-import type { ChapterModule } from '../../contracts';
+import type { ChapterModule, World } from '../../contracts';
 import { createChapterMusic } from '../../audio/chapterMusic';
 import { songs } from '../../scores/songs';
-import { createPlanetWorld, planetDrawings } from '../../world/planetWorld';
-import { createFound } from './found';
-import { createHazards } from './hazards';
-import { skin } from './skin';
+import { createMountainFound } from './found';
+import { createMountainHazards } from './hazards';
+import { createMountainUniforms } from './mirror';
+import { createMountainWorld, mountainDrawings, type MountainWorld } from './world';
 
 const written = songs['moonlight-mountain'];
+/** The moon of this world, for whatever else has to shine with it. */
+const sharedOf = (world: World) => (world as MountainWorld).shared;
 
-/** Placeholder world, final song. The builder of this chapter owns the folder. */
+/** World 2: Mateo's "Moonlight Mountain", with his two notes as rules: it mirrors, and the moon shines to the beat. */
 export const chapter: ChapterModule = {
-  drawings: planetDrawings,
+  drawings: mountainDrawings,
   music: { written, create: (context, destination) => createChapterMusic(written, context, destination) },
-  createWorld: (kit) => createPlanetWorld(kit, skin),
-  run: { createHazards, createFound }
+  createWorld: createMountainWorld,
+  run: {
+    createHazards: (kit, world) => createMountainHazards(kit, world, sharedOf(world)),
+    // The found object is made without its world; it carries its own moonlight.
+    createFound: (kit) => createMountainFound(kit, createMountainUniforms())
+  }
 };
