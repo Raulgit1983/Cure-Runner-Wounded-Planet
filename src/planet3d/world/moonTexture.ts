@@ -1,5 +1,9 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import moonUrl from '@/assets/worlds/moonlight-mountain/runtime/moonlight-portrait-v2.webp';
 import { clamp01, smoothstep } from '../core/random';
+
+/** Mateo's plate, from which the moon is cut: to download before anything is built. */
+export const moonDrawings: readonly string[] = [moonUrl];
 
 /**
  * The approved Moonlight Mountain moon, cropped at runtime. The mountain hides

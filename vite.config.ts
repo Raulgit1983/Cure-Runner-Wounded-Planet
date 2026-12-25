@@ -29,6 +29,11 @@ export default defineConfig({
       toPosixPath(filePath).startsWith(WORLD_ASSETS_DIR) ? false : undefined,
     rollupOptions: {
       output: {
+        // A world is one file with its own name: what it weighs can be read.
+        chunkFileNames({ facadeModuleId }) {
+          const world = facadeModuleId && toPosixPath(facadeModuleId).match(/\/planet3d\/chapters\/([^/]+)\/index\.ts$/);
+          return world ? `assets/world-${world[1]}-[hash].js` : 'assets/[name]-[hash].js';
+        },
         manualChunks(id) {
           if (id.includes('/node_modules/phaser/')) {
             return 'phaser-core';

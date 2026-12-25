@@ -5,8 +5,7 @@ import { clamp01 } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
 import { standOnTrack } from '../../world/standOnTrack';
 import { createMoodBlender, WAVE_SLOTS } from '../../render/worldUniforms';
-import { createMoonTexture } from '../../world/moonTexture';
-import { planetDrawings } from '../../world/planetWorld';
+import { createMoonTexture, moonDrawings } from '../../world/moonTexture';
 import { createGlints } from './air';
 import { createCrystals } from './crystals';
 import { gestureAt, moonBeat, restingGesture } from './gesture';
@@ -17,9 +16,6 @@ import { createMountainUniforms, type MountainUniforms } from './mirror';
 import { heroHorn, heroTint, moods } from './skin';
 import { createMountainSky } from './sky';
 import { emptySet, flight, setAt } from './stageSet';
-
-/** Mateo's plate, from which the moon is cut. */
-export const mountainDrawings = planetDrawings;
 
 /** What the hazards and the found object also need: where the moon is and how it beats. */
 export interface MountainWorld extends World {
@@ -43,7 +39,7 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
   const layout = createLayout();
   const { lights } = layout;
   const own = createMountainUniforms();
-  const drawing = await kit.loadTexture(mountainDrawings[0]);
+  const drawing = await kit.loadTexture(moonDrawings[0]);
   const moonDrawing = disposer.add(createMoonTexture(drawing.image as HTMLImageElement));
 
   const sky = createMountainSky(kit, own, moonDrawing);
