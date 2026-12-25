@@ -6,6 +6,7 @@ import {
   Group,
   Matrix4,
   Mesh,
+  type PerspectiveCamera,
   PlaneGeometry,
   Points,
   Quaternion,
@@ -14,7 +15,6 @@ import {
   Vector3
 } from 'three';
 import { PLANET_RADIUS } from '../../content/worldConfig';
-import type { PerspectiveCamera } from 'three';
 import type { Direction, Kit, World } from '../../contracts';
 import { between, clamp01, createRandom, mix, smoothstep } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
