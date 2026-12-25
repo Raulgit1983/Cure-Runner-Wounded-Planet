@@ -186,9 +186,11 @@ Nadie más que Raúl puede juzgar el sonido: se le entrega en audio, con alterna
 Astra (Codex) hizo el análisis de escucha: tres referencias de Floex, nuestras
 canciones, la primera versión de diciembre y una prueba de síntesis propia. Su
 informe trae un JSON con 31 ajustes (los ocho primeros ya sintetizados y oídos por
-Astra). **El informe no llegó a la sesión de Claude** (el mensaje vino sin adjunto):
-queda pendiente de que Raúl lo pegue o lo suba; ninguna variante tiene aún su
-aprobación definitiva.
+Astra). El informe y el JSON llegaron por la rama `astra/escucha-2026-12-25` y están en
+[escucha/informe.md](escucha/informe.md) y [escucha/cambios.json](escucha/cambios.json);
+el contraste de Claude con su implementación, ajuste por ajuste, en
+[escucha/contraste-claude.md](escucha/contraste-claude.md). Ninguna variante tiene
+aún la aprobación definitiva de Raúl.
 
 Dirección artística de Raúl, en sus palabras:
 

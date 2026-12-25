@@ -1,0 +1,117 @@
+# Contraste: el informe de Astra frente a la implementación de Claude
+
+2026-12-25. Claude leyó completos [informe.md](informe.md) y [cambios.json](cambios.json)
+(rama `astra/escucha-2026-12-25`) y los comparó con el código de sonido en curso. Este
+documento dice qué cambia, qué coincide y dónde cae cada uno de los 31 ajustes en la banda
+nueva. Los valores finales por alternativa irán en la ficha técnica que acompaña a los MP3.
+
+Astra oye; Claude solo mide. Donde los dos discrepan sobre cómo suena algo, manda Astra.
+La decisión artística es de Raúl.
+
+## La conclusión que cambia el plan
+
+En la primera versión (N0) cada toque del jugador «deja una pregunta en el aire»: el cuerpo
+de la nota cae enseguida, se oye la figura que corre por debajo y vuelve un eco pequeño. En
+la versión del viaje (N1) el tono se queda delante y tapa lo que el mundo contesta.
+
+Medida de Astra sobre la pista de melodía (mediana, ventanas RMS de 35 ms):
+
+| | 110 ms | 210 ms | 410 ms |
+|---|---:|---:|---:|
+| N0, diciembre | −11,4 dB | −22,6 | −14,0 (vuelve su eco) |
+| N1, la que no gustó | −2,6 | −3,3 | −3,8 |
+| B, prueba de Astra | −8,5 | −10,3 | −10,6 |
+
+**Dónde me contradice.** El clarinete que construí para la banda nueva conserva el 84 % de su
+primer nivel (`rest: 0.84` en `instruments/winds.ts`) y además crece en las notas largas. N1
+conservaba el 60 % y ya tapaba. Tal como estaba, mi plan de «el clarinete sostiene cada valor
+escrito» repetía el defecto, agrandado.
+
+**Qué hago.** En las tres alternativas la nota del jugador pasa a ser un gesto: golpe, cuerpo
+que se retira a una meseta baja en decenas de milisegundos, meseta sostenida hasta el final
+escrito (una blanca se sigue contando) y cierre corto. Las tres se diferencian en cuánto se
+retira el cuerpo. Cada render informa esas tres cifras con el método de Astra.
+
+## Dónde coincidimos (medido por separado)
+
+| Tema | Astra | Medición de Claude |
+|---|---|---|
+| Suelo grave | N0 tiene 60–250 Hz a −1,7 dB del total; N1 a −7,5 | N0: 72 % de la energía bajo 250 Hz; N1: 19 % |
+| Caja de 250–500 Hz | N1 a −2,8 dB; N0 a −10,0 | N1: 51 %; N0: 10 % |
+| Aire | N1 tiene 22,6 dB menos de 5–16 kHz que N0; no se arregla con ecualizador | N1: 0,00 % en 5–10 kHz; recuperar el gesto que produce los agudos |
+| Banda frente a melodía | N0: colchón +2,9 dB y corazón +2,1 sobre la melodía; N1: −9,3 y −7,7 | N0: la banda pesa 3,6 dB más que la melodía; N1: 4,9 dB menos |
+| Volumen | B pierde 1,9 LU: comparar siempre igualado | N1 suena 2,4 LU más fuerte que N0 y parece más pobre |
+| Eco | N0 prolonga lo que hace el jugador; N1 solo las campanas | N0: −30 dB a los 0,66 s de una negra; N1: a los 0,02 s |
+| Figura | N0 la mantenía desde 0:22; N1 solo en respuestas | El ritmo de N0 crece de 6 a unos 20 momentos por compás; N1 se queda en 6 |
+| Todo mono | N0–N5 sin lateral | Igual: la riqueza de N0 no venía del estéreo |
+| Pentatónica | N1 es diatónica; volver es decisión de partitura de Raúl | Hecho tras su decisión: melodía, acordes y bajo en do re mi sol la |
+
+## Dónde el informe corrige o afina lo mío
+
+- **El eco, selectivo.** Yo iba a mandar cada nota al eco, como N0. Astra propone mandar
+  solo el transitorio del ataque, y solo al final de frase, por un retorno propio y más
+  corto (realimentación 0,22, filtro 1800 Hz), porque con una nota sostenida el eco de N0
+  persiste demasiado. Queda como parámetro de cada alternativa.
+- **La sala, corta.** Mi sala mide 0,51–0,53 s en graves, 0,38–0,43 s en medios y 0,25–0,31 s
+  en agudos; Astra pide 0,52 / 0,83 / 0,43 s con 18 ms de predelay y retorno a −23 dB, que
+  baja 12 dB al entrar en un silencio escrito. Mi cola larga de 2 s no está en su propuesta:
+  se usa, si acaso, solo bajo las campanas y al final.
+- **Agudos con prudencia.** Mi objetivo para 5–10 kHz era más alto. Sigo el suyo: primero
+  entre −36 y −32 dB relativos, «detenerse antes si distrae de la melodía».
+- **No doblar el vibrato.** Ya existía uno de 5 Hz desde 320 ms. Un solo vibrato por voz.
+- **Contraste antes que densidad.** Dar sitio al latido y a la respuesta en cada transición
+  antes de añadir intérpretes; probar un hueco de acompañamiento antes de la respuesta en
+  lugar de subir el volumen.
+- **El colchón, un paso atrás.** Abrir más despacio (145 ms) y, si hace falta, retirarlo 1–2 dB
+  solo mientras suena la melodía.
+
+## Los 31 ajustes en la banda nueva
+
+Se escribieron contra las voces de osciladores de `199a266`. La banda nueva tiene instrumentos
+modelados, así que cada valor se traslada por lo que significa y se vuelve a medir.
+
+| N.º | Ajuste de Astra | Dónde cae |
+|---:|---|---|
+| 1–3 | Melodía: meseta 0,6 → 0,245; constante 80 → 49 ms; nivel ×1,13 | Meseta y constante por capa sostenida de la melodía. Alternativa C con sus valores; A y B a cada lado. |
+| 4–6 | Melodía: parciales impares; brillo del ataque según el acento; sostén más oscuro | El clarinete modelado ya es impar y se aclara con la intensidad. Se comprueba que la meseta queda más oscura que el ataque. |
+| 7 | Melodía: octava [2×, 0,28, 3 ms, 300 ms] y destello [5,4×, 0,095, 1 ms, 50 ms] | Capa de golpe descrita por parciales, junto a kalimba, caja de música y vibráfono. |
+| 8 | Melodía: aire [3100 Hz, Q 0,87, 0,091, 9 ms, 280 ms u 85 %] | Capa de aire con el ruido compartido. |
+| 9 | Montaña: parcial [3,98×, 0,08, 2 ms, 120 ms] | Después de elegir dirección (mundo 2). |
+| 10 | Bosque: ruido de llave [2200 Hz, Q 1,1, 0,055, 2 ms, 25 ms] | Después (mundo 3). |
+| 11 | Criatura: parciales [1, 0,12, 0,43, 0,045, 0,18, 0,025, 0,085] | Después (Chomper): lengüeta impar oscura, el clarinete bajo. |
+| 12 | Final: cambio de paleta en las negras 0, 8, 14, 22 y 30, por evento | La paleta se aplica a los eventos que se programan después de pedirla, nunca por reloj. Se verifican las cinco negras. |
+| 13 | Memoria: ataque 42 ms de sombra, 18 ms cuando contesta sola | Dos ataques según el papel de la memoria. |
+| 14 | Memoria: vibrato de la sombra a 410 ms | En la capa de memoria; un solo vibrato por voz. |
+| 15–16 | Bajo: meseta 0,45 → 0,32; constante 320 → 185 ms | Punto de partida del bajo en las tres. |
+| 17 | Figura en respuestas y cierre: 0,10 → 0,073 | Unos 2,7 dB menos donde contesta. |
+| 18 | Figura en los huecos de la melodía: 0,032, con hueco de media negra o más, nunca en silencios ni doblando ataques | El arreglo nuevo ya devuelve la figura a la carrera con esas reglas; nivel de 17 a 20 dB bajo la melodía. |
+| 19 | Colchón: apertura 90 → 145 ms; cierre en silencio 20 ms | Capa de colchón. |
+| 20 | Colchón: paso bajo 420 → 2200 Hz con la luz, exponente 1,3 | Ley de brillo del colchón. |
+| 21 | Colchón: panoramas −0,18 / +0,21 / −0,06 | Voces del colchón; bajo y melodía al centro. |
+| 22–23 | Campanas: parcial 2,76 a 0,018; parcial efímero [4,17×, 0,005, 2 ms, 105 ms] | Golpe de la campana separado del cuerpo; los dos cambios se comparan por separado. |
+| 24 | Corazón: componente medio 0,17 → 0,14 | El medio del corazón (250–460 Hz) se ajusta aparte para no cruzar la melodía. |
+| 25 | Escobilla: ruido [6800 Hz, Q 0,8, 0,029, 2 ms, 48 ms] | El agitador y la escobilla construidos ya son de esta familia (centro 6,2–6,9 kHz, 33–56 ms); se ajustan centro, duración y nivel. |
+| 26 | 5–16 kHz: de −49,6 / −42,6 a entre −36 y −32 dB relativos | Cifra que informa cada render; meta de verificación, no ganancia. |
+| 27 | Eco: envío del transitorio de octava 0,105, solo al final de frase | El eco es selectivo: cada capa dice qué manda y cuándo. |
+| 28 | Eco: 0,75 negras, realimentación 0,22, filtro 1800 Hz; la campana conserva el suyo | Retorno propio de la melodía, separado del de las campanas. |
+| 29 | Sala: paredes de 31 y 47 ms a ±0,34 | Solo se abren los retornos; directo, grave y ataque al centro. |
+| 30 | Sala: cola con RT60 0,52 / 0,83 / 0,43 s | Sala de Astra como espacio elegible; se mide su impulso aislado. |
+| 31 | Sala: predelay 18 ms; retorno a −23 dB; 12 dB menos en silencio escrito | Los retornos bajan en los silencios escritos. |
+
+## Las tres alternativas, recolocadas sobre la primera prioridad de Astra
+
+Las tres llevan las mismas notas. Cada una se sitúa en un punto distinto entre el gesto
+pulsado de diciembre y una lengüeta cantada, y ninguna donde estaba la versión que no gustó.
+
+| | Dirección | Cómo respira la melodía | Meta a 110 / 210 / 410 ms |
+|---|---|---|---|
+| A | Banda de cámara | La más cantada, pero respira: lengüeta con meseta hacia 0,40, golpe suave de madera, eco solo al final de frase, sala corta de madera | hacia −5 / −7 / −8 dB |
+| B | Caja de música y cinta | El gesto de diciembre: la lengüeta de metal es la nota y el clarinete solo su sombra (meseta hacia 0,20); cada golpe va al eco con puntillo | hacia −11 / −18 / −14 dB |
+| C | Orgánico y mecánico | La prueba B de Astra rehecha con instrumentos de verdad: sus ocho valores tal cual, lengüeta y lámina con el mismo peso | hacia −8,5 / −10,3 / −10,6 dB |
+
+## Lo que una medida no resuelve
+
+- Si la blanca «se sigue reconociendo» con cada meseta: lo mido, pero lo juzga el oído.
+- Si el clarinete modelado suena a clarinete o a sintetizador con forma de clarinete.
+- Si los agudos nuevos distraen de la melodía.
+- Cómo suena todo en un teléfono de verdad: nadie lo ha probado en un aparato físico.
