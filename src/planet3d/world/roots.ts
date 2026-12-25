@@ -48,7 +48,7 @@ export const createRoots = (layout: PlanetLayout, palette: PlanetPalette): RootS
     steps: number,
     options: { light: number; sway: (t: number) => number; tone: number; from?: number }
   ) => {
-    const columns = 8;
+    const columns = 6;
     const first = wood.count;
     let side = new Vector3();
     const from = options.from ?? 0;
@@ -130,7 +130,7 @@ export const createRoots = (layout: PlanetLayout, palette: PlanetPalette): RootS
             .addScaledVector(outward, Math.sin(twist) * orbit + Math.sin(fork) * open);
         },
         (t) => plan.thickness * (0.64 * Math.pow(1 - t, 0.72) + 0.012),
-        40,
+        32,
         { light, sway, tone: strand % 2 }
       );
       // A fine twig that leaves each strand, as at the ends of his pencil lines.
@@ -261,7 +261,7 @@ export const createRoots = (layout: PlanetLayout, palette: PlanetPalette): RootS
             .normalize()
             .multiplyScalar(PLANET_RADIUS + 0.1 + 0.05 * Math.cos(t * 19 + strand * 3.1)),
         (t) => 0.15 * Math.sqrt(1 - t) + 0.01,
-        36,
+        28,
         { light, sway: () => 0, tone: strand }
       );
     }

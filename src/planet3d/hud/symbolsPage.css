@@ -1,0 +1,154 @@
+/* The written values, to touch and hear. Over the welcome screen or the pause. */
+.symbols-page {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  background: radial-gradient(circle at 50% 24%, #33305a 0%, #1c1e33 52%, #11132b 100%);
+  color: #fff5ea;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.symbols-page::backdrop {
+  background: #11132b;
+}
+
+.symbols-page__content {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(184px, 1fr) auto;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+
+.symbols-page__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.symbols-page__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.symbols-page__back.editorial-button {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 46px;
+  margin: 0;
+  padding: 8px 18px;
+  font-size: 16px;
+}
+
+.symbols-page__board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 420px;
+  align-self: center;
+  border-radius: 22px 19px 23px 20px;
+  background: rgba(16, 20, 40, 0.62);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.symbols-page__grid {
+  display: grid;
+  /* As wide as its longest name asks for: "semicorcheas" must not be cut. */
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  gap: 8px;
+}
+
+.symbols-page__card {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  gap: 5px;
+  min-height: 66px;
+  padding: 6px 5px;
+  border: 1.5px solid #4a5478;
+  border-radius: 16px 14px 17px 15px;
+  background: rgba(31, 36, 66, 0.9);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.symbols-page__card[aria-pressed="true"] {
+  border-color: #ffbd38;
+  background: #3a3350;
+  box-shadow: 0 0 0 1.5px #ffbd38;
+}
+
+.symbols-page__card:focus-visible,
+.symbols-page .editorial-button:focus-visible {
+  outline: 3px solid #fff5ea;
+  outline-offset: 2px;
+}
+
+.symbols-page__picture {
+  width: 58px;
+  height: 48px;
+}
+
+.symbols-page__name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (max-width: 380px) {
+  .symbols-page__card {
+    grid-template-columns: 46px 1fr;
+    gap: 4px;
+    padding: 5px 6px;
+  }
+
+  .symbols-page__picture {
+    width: 46px;
+    height: 36px;
+  }
+
+  .symbols-page__name {
+    font-size: 14px;
+  }
+}
+
+/* A phone on its side: the board on the left, the symbols on the right. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 560px) {
+  .symbols-page__content {
+    grid-template: auto 1fr / 1fr 1fr;
+    max-width: 900px;
+    gap: 8px 16px;
+  }
+
+  .symbols-page__head {
+    grid-column: 1 / -1;
+  }
+
+  .symbols-page__board {
+    max-height: none;
+  }
+
+  .symbols-page__card {
+    min-height: 60px;
+  }
+}

@@ -9,18 +9,23 @@ export interface PausePanel {
 
 export const createPausePanel = (
   layer: HTMLElement,
-  actions: { resume(): void; again(): void; leave(): void }
+  actions: { resume(): void; again(): void; symbols(): void; leave(): void }
 ): PausePanel => {
   const panel = make('div', 'planet3d__panel');
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', PAUSE_TITLE);
   const resume = button(planetText.resume, () => actions.resume());
+  const choices = make('div', 'planet3d__panel-actions');
+  choices.append(
+    resume,
+    button(planetText.again, () => actions.again(), true),
+    button(planetText.symbols, () => actions.symbols(), true),
+    button(planetText.leave, () => actions.leave(), true)
+  );
   panel.append(
     make('h2', 'planet3d__panel-title', PAUSE_TITLE),
     make('p', 'planet3d__panel-body', PAUSE_BODY),
-    resume,
-    button(planetText.again, () => actions.again(), true),
-    button(planetText.leave, () => actions.leave(), true)
+    choices
   );
   const veil = make('div', 'planet3d__veil');
   veil.hidden = true;

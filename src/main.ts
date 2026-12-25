@@ -1,4 +1,5 @@
 import '@/styles/global.css';
+import '@/app/welcome.css';
 
 import { importWithRecovery } from '@/app/importWithRecovery';
 import { quickHelpContent } from '@/game/content/helpContent';
@@ -92,6 +93,7 @@ app.innerHTML = `
           shouldSurfaceWelcomeHelp || canOpenFullscreen
             ? `<div class="entry-shell__quick-actions" aria-label="Acciones rápidas">
                 <button class="entry-shell__quick-action" id="entry-gallery" type="button">Los dibujos</button>
+                <button class="entry-shell__quick-action" id="entry-symbols" type="button">${planetText.symbols}</button>
                 <button class="entry-shell__quick-action" id="entry-other-door" type="button">${doors.quick === '2d' ? planetText.play2D : planetText.open}</button>
                 ${
                   shouldSurfaceWelcomeHelp
@@ -469,6 +471,15 @@ window.addEventListener('beforeunload', () => {
 document.getElementById('entry-gallery')?.addEventListener('click', async () => {
   const { openOriginalGallery } = await import('@/ui/OriginalGallery');
   openOriginalGallery();
+});
+
+document.getElementById('entry-symbols')?.addEventListener('click', () => {
+  // Inside the tap: the page is made of sounds.
+  audioCueBus.unlockFromGesture();
+  importWithRecovery(() => import('@/planet3d/hud/symbolsPage'))
+    .then(({ openSymbolsPage }) => openSymbolsPage())
+    // Offline: the welcome screen stays as it is, and the next tap asks again.
+    .catch(() => undefined);
 });
 
 document.getElementById('entry-other-door')?.addEventListener('click', () => openDoor(doors.quick, 'quick-action'));

@@ -1,6 +1,7 @@
 import { listSelectableCharacters, type PlayableCharacterId } from '@/game/content/playableCharacters';
 import { isChapterId } from './chapters/registry';
-import type { ChapterId, ModeState } from './contracts';
+import type { ChapterId, ModeState, SymbolId } from './contracts';
+import { symbols } from './game/notation';
 import type { QualityTier } from './core/qualityLadder';
 import type { JourneyFlow } from './journey/flow';
 import type { Place } from './journey/journeyMachine';
@@ -54,7 +55,13 @@ declare global {
   }
 }
 
-const MOMENTS_OF_THE_FLOW = ['opening', 'entry'];
+/**
+ * `entry-…`: the chosen hero in the middle of showing who he is, and the three
+ * changing places. `symbols` opens the page of the written values, and
+ * `symbols-ssss` (or any other symbol) plays that one.
+ */
+const MOMENTS_OF_THE_FLOW = ['opening', 'entry', 'entry-change', 'entry-run', 'entry-jump', 'entry-pose', 'symbols'];
+
 /** These are what happens to someone who does nothing. */
 const WITHOUT_PLAYER = ['hit', 'bubble', 'lost'];
 
@@ -68,7 +75,7 @@ export const attachDebugHandle = (
     chapter: flow.state.chapter,
     flow: flow.state.place,
     paused: flow.paused,
-    hero: runtime.hero.id,
+    hero: flow.state.place === 'entry' ? flow.character : runtime.hero.id,
     mode: flow.mode?.getState() ?? { phase: 'none', collected: 0 }
   });
   const redraw = () => {
@@ -84,6 +91,23 @@ export const attachDebugHandle = (
     return test();
   };
 
+  /** The three on the entry card, stopped in the middle of something. */
+  const showOff = async (name: string) => {
+    await handle.flow('entry');
+    const { character } = flow;
+    const others = listSelectableCharacters().map(({ id }) => id).filter((id) => id !== character);
+    flow.chooseCharacter(others[0]);
+    if (name === 'entry-change') run(() => false, 0.25);
+    else {
+      flow.chooseCharacter(character);
+      const wanted = { 'entry-run': 'run', 'entry-jump': 'air', 'entry-pose': 'pose' }[name];
+      if (!wanted) throw new Error(`No moment called ${name}. There are: ${handle.moments().join(', ')}`);
+      run(() => flow.lineUp?.acting === wanted, 6);
+      run(() => false, name === 'entry-jump' ? 0.22 : name === 'entry-pose' ? 1.4 : 0.7);
+    }
+    return redraw();
+  };
+
   const handle: PlanetDebugHandle = {
     runtime,
     async chapter(id) {
@@ -92,8 +116,7 @@ export const attachDebugHandle = (
       return redraw();
     },
     async hero(id) {
-      if (flow.state.place === 'entry') await flow.chooseCharacter(id);
-      else await runtime.setHero(id);
+      await flow.cast(id);
       return redraw();
     },
     begin() {
@@ -106,6 +129,16 @@ export const attachDebugHandle = (
       await handle.chapter(flow.state.chapter);
       if (name === 'opening') return handle.setIntro(1.1);
       if (name === 'entry') return handle.flow('entry');
+      if (name.startsWith('entry-')) return showOff(name);
+      if (name.startsWith('symbols')) {
+        const symbol = name.slice('symbols-'.length);
+        flow.begin();
+        run(() => flow.canPause, 2);
+        flow.pause();
+        const page = flow.symbols();
+        if (symbol in symbols) page?.play(symbol as SymbolId);
+        return state();
+      }
       if (name !== 'ready') flow.begin();
       flow.mode?.autoplay(!WITHOUT_PLAYER.includes(name));
       const test = flow.mode?.moments[name];
@@ -124,6 +157,8 @@ export const attachDebugHandle = (
         await handle.chapter(flow.state.chapter);
         runtime.skipIntro();
         run(() => flow.state.place === 'entry', 12);
+        // Tiburoncín needs a moment to come round behind the three.
+        run(() => false, 1.2);
         return redraw();
       }
       return handle.moment('card');
@@ -172,7 +207,7 @@ export const attachDebugHandle = (
   const at = query.get('at');
   const wantedHero = listSelectableCharacters().find(({ id }) => id === query.get('hero'));
   void (async () => {
-    if (wantedHero) await runtime.setHero(wantedHero.id);
+    if (wantedHero) await flow.cast(wantedHero.id);
     if (at) await handle.moment(at);
   })().catch((error: unknown) => console.error('[planet3d]', error));
 

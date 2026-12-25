@@ -1,9 +1,12 @@
-import type { PlayableCharacterId } from '@/game/content/playableCharacters';
+import { getCharacter, type PlayableCharacterId } from '@/game/content/playableCharacters';
 import type { ChapterId } from '../contracts';
 import { planetText } from '../content/planetText';
 import { button, make } from './dom';
 
-/** Before a world: its name, one line, who runs, and one button. */
+/**
+ * Before a world: its name, one line, who runs, and one button. The three stand
+ * in the picture behind; here are Mateo's drawings of them, as real buttons.
+ */
 export interface EntryCard {
   show(content: EntryContent): void;
   choose(id: PlayableCharacterId): void;
@@ -24,6 +27,25 @@ export interface EntryActions {
   world(id: ChapterId): void;
 }
 
+/** The drawing without its empty margins, whatever the size of the button. */
+const portrait = (id: PlayableCharacterId) => {
+  const { poses, artMetrics } = getCharacter(id);
+  const { sourceWidth, sourceHeight, portrait: ink } = artMetrics;
+  const view = make('span', 'planet3d__portrait');
+  const image = make('img', 'planet3d__portrait-art');
+  image.src = poses.main.url;
+  image.alt = '';
+  image.draggable = false;
+  const side = Math.max(ink.right - ink.left, ink.bottom - ink.top) * 1.06;
+  image.style.width = `${(sourceWidth / side) * 100}%`;
+  image.style.left = `${50 - ((ink.left + ink.right) / 2 / side) * 100}%`;
+  image.style.top = `${50 - ((ink.top + ink.bottom) / 2 / side) * 100}%`;
+  image.width = sourceWidth;
+  image.height = sourceHeight;
+  view.append(image);
+  return view;
+};
+
 export const createEntryCard = (
   layer: HTMLElement,
   characters: ReadonlyArray<{ id: PlayableCharacterId; displayName: string }>,
@@ -31,41 +53,55 @@ export const createEntryCard = (
 ): EntryCard => {
   const node = make('section', 'planet3d__entry');
   node.hidden = true;
+  const card = make('div', 'planet3d__entry-card');
   const title = make('h2', 'planet3d__entry-title');
   const line = make('p', 'planet3d__entry-line');
+  /** Who stands in front, written under his feet. */
+  const name = make('h3', 'planet3d__entry-name');
 
   const group = make('div', 'planet3d__cast');
   group.setAttribute('role', 'radiogroup');
   group.setAttribute('aria-label', planetText.character);
   const options = characters.map(({ id, displayName }) => {
-    const option = make('button', 'planet3d__cast-option', displayName);
+    const option = make('button', 'planet3d__cast-option');
     option.type = 'button';
     option.setAttribute('role', 'radio');
+    option.setAttribute('aria-label', displayName);
+    option.append(portrait(id));
     option.addEventListener('click', () => actions.character(id));
     group.append(option);
-    return { id, option };
+    return { id, option, displayName };
   });
+  let current = options[0].id;
   const choose = (chosen: PlayableCharacterId) => {
-    for (const { id, option } of options) {
+    current = chosen;
+    for (const { id, option, displayName } of options) {
       option.setAttribute('aria-checked', String(id === chosen));
       option.tabIndex = id === chosen ? 0 : -1;
+      if (id === chosen) name.textContent = displayName;
     }
   };
-  group.addEventListener('keydown', (event) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const at = options.findIndex(({ option }) => option === document.activeElement);
-    const next = options[(at + step + options.length) % options.length];
-    next.option.focus({ preventScroll: true });
-    actions.character(next.id);
-  });
-
   const begin = button('', () => actions.begin());
   begin.classList.add('planet3d__begin');
+  // Left and right change him from anywhere on the card, also from its button.
+  node.addEventListener('keydown', (event) => {
+    begin.classList.remove('planet3d__begin--quiet');
+    const inGroup = group.contains(document.activeElement);
+    const sideways = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    const step = sideways ?? (inGroup ? { ArrowDown: 1, ArrowUp: -1 }[event.key] : undefined);
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = options.findIndex(({ id }) => id === current);
+    const next = options[(at + step + options.length) % options.length];
+    actions.character(next.id);
+    if (inGroup) next.option.focus({ preventScroll: true });
+  });
+
   const worlds = make('nav', 'planet3d__worlds');
   worlds.setAttribute('aria-label', planetText.worlds);
-  node.append(title, line, group, begin, worlds);
+  card.append(title, line, name, group, begin, worlds);
+  node.append(card);
   layer.append(node);
 
   return {
@@ -76,8 +112,8 @@ export const createEntryCard = (
       choose(content.character);
       worlds.hidden = content.worlds.length < 2;
       worlds.replaceChildren(
-        ...content.worlds.map(({ id, title: name }) => {
-          const link = make('button', 'planet3d__world', name);
+        ...content.worlds.map(({ id, title: worldName }) => {
+          const link = make('button', 'planet3d__world', worldName);
           link.type = 'button';
           if (id === content.current) link.setAttribute('aria-current', 'step');
           link.addEventListener('click', () => id !== content.current && actions.world(id));
@@ -85,6 +121,10 @@ export const createEntryCard = (
         })
       );
       node.hidden = false;
+      const here = worlds.querySelector<HTMLElement>('[aria-current]');
+      if (here) worlds.scrollLeft = here.offsetLeft + here.offsetWidth / 2 - worlds.offsetLeft - worlds.clientWidth / 2;
+      // The keyboard and the screen reader start here. A finger needs no ring around it.
+      begin.classList.toggle('planet3d__begin--quiet', window.matchMedia('(pointer: coarse)').matches);
       begin.focus({ preventScroll: true });
     },
     choose,

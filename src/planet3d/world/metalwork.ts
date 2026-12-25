@@ -16,7 +16,7 @@ const RING_PROFILE: ReadonlyArray<readonly [number, number]> = [
   [0.57, 0.4],
   [0.55, -0.35]
 ];
-const RING_SEGMENTS = 44;
+const RING_SEGMENTS = 40;
 
 /** Ring hubs and the struts between them, in one draw call. */
 export const createMetalworkGeometry = (layout: PlanetLayout, palette: PlanetPalette) => {
@@ -71,7 +71,7 @@ export const createMetalworkGeometry = (layout: PlanetLayout, palette: PlanetPal
     const start = (a.radius * 0.9) / arc;
     const end = 1 - (b.radius * 0.9) / arc;
     const steps = Math.max(10, Math.ceil(arc * 3));
-    const columns = 9;
+    const columns = 7;
     const first = builder.count;
     const colour = strutColour.clone().multiplyScalar(between(random, 0.92, 1.1));
     const phase = random() * 6;
@@ -119,7 +119,7 @@ export const createLensGeometry = (layout: PlanetLayout) => {
   const colour = new Color('#ffffff');
   for (const hub of layout.hubs) {
     const frame = tangentFrame(toVector(hub.direction));
-    const rings = 6;
+    const rings = 4;
     const segments = 28;
     const first = builder.count;
     for (let ring = 0; ring <= rings; ring += 1) {

@@ -12,9 +12,12 @@ import { make } from '../hud/dom';
 import { createEndCard } from '../hud/endCard';
 import { createEntryCard } from '../hud/entryCard';
 import { createPausePanel } from '../hud/pausePanel';
+import { openSymbolsPage, type SymbolsPage } from '../hud/symbolsPage';
 import { createTravelVeil } from '../hud/travelVeil';
 import { createRunMode } from '../run/runMode';
 import type { JourneyRuntime } from '../runtime';
+import type { Spot } from '../shell/bindInput';
+import { createLineUp, type LineUp } from './lineUp';
 import { nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
 import { reach, readReached } from './progress';
 import { wordsOf } from './words';
@@ -29,7 +32,9 @@ export interface JourneyFlow {
   readonly mode: ChapterMode | null;
   /** Mounts a world and starts its opening. Rejects if it cannot be had. */
   open(id?: ChapterId): Promise<void>;
-  press(): void;
+  readonly character: PlayableCharacterId;
+  press(at?: Spot): void;
+  drag(dx: number, dy: number): void;
   release(): void;
   pause(): void;
   resume(): void;
@@ -38,8 +43,13 @@ export interface JourneyFlow {
   /** For the debug handle: from anywhere, without the veil. */
   jump(id: ChapterId): Promise<void>;
   begin(): void;
-  chooseCharacter(id: PlayableCharacterId): Promise<void>;
+  chooseCharacter(id: PlayableCharacterId): void;
+  /** For the debug handle: that hero, from wherever we are. */
+  cast(id: PlayableCharacterId): Promise<void>;
+  readonly lineUp: LineUp | null;
   poster(): void;
+  /** The written values, over the pause panel. */
+  symbols(): SymbolsPage | null;
   dispose(): void;
 }
 
@@ -65,6 +75,9 @@ const VEIL_MS = 260;
 /** Time to let a voice fade before its nodes go. */
 const HUSH_MS = 220;
 const PRELOAD_AFTER_MS = 8000;
+/** Of half the width of the screen: a finger that moved less than this only touched. */
+const STILL = 0.07;
+const SWIPE = 0.2;
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
@@ -74,11 +87,15 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   let mode: ChapterMode | null = null;
   let module: ChapterModule | null = null;
   let music: ChapterMusic | null = null;
+  /** The three of the entry card, until the run has taken over. */
+  let lineUp: LineUp | null = null;
   let character = options.character;
   let poster: JourneyPoster | null = null;
   let removePoster: (() => void) | null = null;
   let preload = 0;
   let disposed = false;
+  /** The finger on the entry card: what it touched, and how far it went. */
+  let touch: { on: PlayableCharacterId | null; dx: number; dy: number } | null = null;
   /** Grows with every journey to a world; an older one that arrives is dropped. */
   let trip = 0;
 
@@ -118,10 +135,10 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   // ------------------------------------------------------------------ words
   const entry = createEntryCard(layer, listSelectableCharacters(), {
     begin: () => begin(),
-    character: (id) => void chooseCharacter(id),
+    character: (id) => chooseCharacter(id),
     world: (id) => void travel(id)
   });
-  const panel = createPausePanel(layer, { resume: () => resume(), again: () => again(), leave });
+  const panel = createPausePanel(layer, { resume: () => resume(), again: () => again(), symbols: () => symbols(), leave });
   const end = createEndCard(layer, {
     forward() {
       const { next } = chapters[state.chapter];
@@ -171,6 +188,10 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     removePoster = null;
     poster = null;
     endSound();
+    touch = null;
+    page?.close();
+    lineUp?.dispose();
+    lineUp = null;
     mode?.dispose();
     mode = null;
     module = null;
@@ -206,12 +227,35 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     };
     const created = loaded.createMode ? loaded.createMode(host) : createRunMode(host);
     mode = created;
+    const group = await createLineUp(
+      runtime,
+      runtime.kit,
+      character,
+      options.reducedMotion,
+      chapters[id].kind === 'encounter'
+    );
+    if (disposed || mine !== trip) {
+      group.dispose();
+      return;
+    }
+    lineUp = group;
     runtime.player = {
       step(seconds) {
         created.step(seconds);
-        if (state.place === 'arrive' && runtime.introDone && send({ type: 'arrived' })) showEntry();
+        if (state.place === 'arrive' && runtime.introDone && send({ type: 'arrived' })) {
+          lineUp?.open();
+          showEntry();
+        }
+        lineUp?.step(seconds);
+        if (lineUp?.gone) {
+          lineUp.dispose();
+          lineUp = null;
+        }
       },
-      place: (seconds) => created.place(seconds),
+      place(seconds) {
+        created.place(seconds);
+        lineUp?.place(seconds);
+      },
       frame() {
         if (!state.paused && audible()) created.frame();
       }
@@ -237,6 +281,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     const mine = trip;
     entry.hide();
     end.hide();
+    lineUp?.leave(becomeHero());
     removePoster?.();
     removePoster = null;
     // The film between worlds; if it cannot be shown, the veil closes instead.
@@ -262,6 +307,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     wakeSound();
     entry.hide();
     runtime.skipIntro();
+    lineUp?.leave(becomeHero());
     mode.begin();
     options.refocus();
     // The next world is fetched while this one is played; silently.
@@ -289,18 +335,43 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     options.refocus();
     runtime.start();
   };
-  const chooseCharacter = async (id: PlayableCharacterId) => {
-    if (state.place !== 'entry' || id === character) return;
-    character = id;
-    entry.choose(id);
-    localPreferenceStore.saveCharacterId(id);
+  /** The chosen one becomes the hero of the stage. While the three stand there nobody sees it. */
+  const becomeHero = async () => {
     try {
-      await runtime.setHero(id);
-      // Two quick taps: whoever was asked for last is the one who stays.
-      if (id !== character) await runtime.setHero(character);
+      while (runtime.hero.id !== character) await runtime.setHero(character);
     } catch (error) {
       if (import.meta.env.DEV) console.error('[planet3d]', error);
     }
+  };
+  const chooseCharacter = (id: PlayableCharacterId) => {
+    if (state.place !== 'entry' || id === character) return;
+    character = id;
+    entry.choose(id);
+    lineUp?.choose(id);
+    localPreferenceStore.saveCharacterId(id);
+  };
+  const nextTo = (steps: number) => {
+    const ids = listSelectableCharacters().map(({ id }) => id);
+    return ids[(ids.indexOf(character) + steps + ids.length) % ids.length];
+  };
+  /** The finger goes up: a swipe brings the next one, a tap is for whom it touched. */
+  const endTouch = () => {
+    if (!touch || !lineUp || state.place !== 'entry') return;
+    const { on, dx, dy } = touch;
+    lineUp.turn(0);
+    if (Math.abs(dx) >= SWIPE) {
+      if (Math.abs(dx) > Math.abs(dy)) chooseCharacter(nextTo(dx < 0 ? 1 : -1));
+    } else if (Math.abs(dx) + Math.abs(dy) < STILL && on) {
+      if (on === character) lineUp.jump();
+      else chooseCharacter(on);
+    }
+  };
+  let page: SymbolsPage | null = null;
+  const symbols = () => {
+    page = openSymbolsPage(() => {
+      page = null;
+    });
+    return page;
   };
 
   const showPoster = () => {
@@ -339,13 +410,24 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     get canPause() {
       return state.place === 'play' && (mode?.canPause ?? false);
     },
-    press() {
+    get character() {
+      return character;
+    },
+    press(at) {
       if (state.paused) return;
       wakeSound();
-      if (state.place === 'arrive') runtime.hurryIntro();
+      if (state.place === 'entry') touch = { on: at ? (lineUp?.touched(at.x, at.y) ?? null) : character, dx: 0, dy: 0 };
+      else if (state.place === 'arrive') runtime.hurryIntro();
       else if (state.place === 'play' || state.place === 'ending') mode?.press();
     },
+    drag(dx, dy) {
+      if (!touch) return;
+      Object.assign(touch, { dx, dy });
+      if (Math.abs(dx) > STILL) lineUp?.turn(dx * 1.4);
+    },
     release() {
+      endTouch();
+      touch = null;
       mode?.release();
     },
     pause() {
@@ -364,6 +446,15 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     },
     begin,
     chooseCharacter,
+    async cast(id) {
+      if (state.place === 'entry') chooseCharacter(id);
+      character = id;
+      if (state.place !== 'entry') await becomeHero();
+    },
+    get lineUp() {
+      return lineUp;
+    },
+    symbols,
     poster() {
       if (state.place === 'poster') return;
       state = { ...state, place: 'poster', paused: false };
