@@ -93,6 +93,12 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
   let flown = 0;
   let rate = 1;
   let trailRoom = 1;
+  /** Read off the trip once: which beads are leaving, coming, shown, healed. */
+  let leaving = -1;
+  let coming = -1;
+  let lastShown = 0;
+  const shown = beads.map(() => false);
+  const healed = beads.map(() => false);
 
   const anchor = new Vector3(0, PLANET_RADIUS, 0);
   const lens = new Vector3(LENS.x, LENS.up, LENS.z).normalize();
@@ -123,33 +129,31 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
 
   /** Where a bead is, in screen axes from his feet. */
   const beadPose = (index: number, lift: number, fall: number, camera: PerspectiveCamera) => {
-    if (!trip) return pose;
     const far = distanceOf(camera) + SKY.depth;
     const tall = 2 * Math.tan((FOV * Math.PI) / 360) * far;
     const wide = tall * Math.min(camera.aspect, 1.1);
-    const last = Math.max(chapterOrder.indexOf(trip.from), chapterOrder.indexOf(trip.to), ...trip.lit.map((id) => chapterOrder.indexOf(id)));
-    const inRow = index - last / 2;
+    const inRow = index - lastShown / 2;
     const r = inRow * wide * SKY.gap;
     const u = -tall * (0.19 + 0.012 * inRow * inRow);
     const radius = SKY.radius * Math.min(1, camera.aspect * 1.6);
-    const under = trip.from === chapterOrder[index] ? 1 - lift : trip.to === chapterOrder[index] ? fall : 0;
+    const under = index === leaving ? 1 - lift : index === coming ? fall : 0;
     // The one he leaves falls away to the left; the next comes up from ahead.
-    const swing = Math.sin(Math.PI * under) * (trip.from === chapterOrder[index] ? -1.6 : 1.8);
+    const swing = Math.sin(Math.PI * under) * (index === leaving ? -1.6 : 1.8);
     pose.r = mix(r, 0, under) + swing;
     pose.d = mix(SKY.depth, 0, under * under * (3 - 2 * under));
     pose.radius = mix(radius, BEAD, under);
     pose.u = mix(u, -BEAD, under);
     // Those that only watch come in with the leap and leave with the landing.
-    if (trip.from !== chapterOrder[index] && trip.to !== chapterOrder[index]) pose.radius *= lift * (1 - fall);
-    else if (trip.from === chapterOrder[index]) pose.radius *= 1 - fall;
+    if (index !== leaving && index !== coming) pose.radius *= lift * (1 - fall);
+    else if (index === leaving) pose.radius *= 1 - fall;
     else pose.radius *= Math.max(fall, smoothstep(0, 0.7, lift));
     return pose;
   };
 
   const drawTrail = (camera: PerspectiveCamera, seen: number) => {
     glyphs.begin(camera);
-    const marks = trip?.trail ?? [];
-    if (marks.length && seen > 0.01) {
+    if (trip?.trail.length && seen > 0.01) {
+      const marks = trip.trail;
       // Walked from him backwards, so those that left first are farther away.
       let index = 0;
       let place = ((flown * TRAIL.speed) % trailRoom) - trailRoom;
@@ -209,6 +213,14 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
       mayLand = false;
       flown = 0;
       rate = 1;
+      leaving = chapterOrder.indexOf(next.from);
+      coming = chapterOrder.indexOf(next.to);
+      lastShown = 0;
+      chapterOrder.forEach((id, index) => {
+        healed[index] = next.lit.includes(id);
+        shown[index] = healed[index] || index === leaving || index === coming;
+        if (shown[index]) lastShown = index;
+      });
       trailRoom = next.trail.reduce((sum, mark) => sum + roomOf(mark.symbol) * TRAIL.size, 0) || 1;
     },
     takeOff() {
@@ -293,21 +305,21 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
       ahead.setFromMatrixColumn(camera.matrixWorld, 2).negate();
       beside(camera, shark, 1);
 
-      beads.forEach((bead, index) => {
-        const id = chapterOrder[index];
-        const { lit, from, to } = trip as Trip;
-        const wanted = lit.includes(id) || id === from || id === to;
-        const { r, u, d, radius } = wanted ? beadPose(index, lift, fall, camera) : { r: 0, u: 0, d: 0, radius: 0 };
-        bead.node.visible = wanted && radius > 0.02;
-        if (!bead.node.visible) return;
+      for (let index = 0; index < beads.length; index += 1) {
+        const bead = beads[index];
+        bead.node.visible = shown[index];
+        if (!shown[index]) continue;
+        const { r, u, d, radius } = beadPose(index, lift, fall, camera);
+        bead.node.visible = radius > 0.02;
+        if (radius <= 0.02) continue;
         bead.node.position.copy(anchor).addScaledVector(right, r).addScaledVector(up, u).addScaledVector(ahead, d);
         // Under his feet straight down is down, whatever the lens does.
-        const under = id === from ? 1 - lift : id === to ? fall : 0;
+        const under = index === leaving ? 1 - lift : index === coming ? fall : 0;
         if (under > 0.999) bead.node.position.set(anchor.x, anchor.y - BEAD, anchor.z);
         bead.node.scale.setScalar(radius);
         bead.node.rotation.y = still ? 0 : (1 - under) * Math.sin(time * 0.5 + index * 2) * 0.35;
-        bead.lit = lit.includes(id) ? 1 : 0;
-      });
+        bead.lit = healed[index] ? 1 : 0;
+      }
       sky.update(camera, flown * 5.5, clock < RISE && !still ? smoothstep(0, 1, risen) * 9 : still ? 0 : 9 - fall * 7);
       drawTrail(camera, moving);
     }

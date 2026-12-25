@@ -47,8 +47,8 @@ const FOUND = {
 };
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
-/** And this close when they meet the object, or he would hide behind it. */
-const ROOM_FOR_IT = 0.3;
+/** And this far to the side, as the lens sees it, so that no note and no treasure covers him. */
+const ASIDE = { right: -0.55, up: 0.7 };
 /**
  * The ground curves away ahead, and it takes some of the climb out of a rising
  * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
@@ -105,6 +105,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let cheer = 0;
   let speed = 0;
   let nudge = 0;
+  let aside = 0;
   let hopped = 0;
   /** Last thing that hit him or was sent away, for the debug moments. */
   let lastHit: CourseHazard['form'] | 'shielded' | null = null;
@@ -114,6 +115,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let shownPhrase: WrittenPhrase | null = null;
   let shownBar: 0 | 1 = 0;
   const at = new Vector3();
+  const lensRight = new Vector3();
   const chest = () => at.set(0, PLANET_RADIUS + stage.hero.motion.height + 0.85, 0.1);
 
   const paint = () => staff.show(written, shownPhrase, shownBar, caught);
@@ -472,8 +474,17 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     rig.nudge = still ? 0 : nudge;
     shark.cheer += ((cheer > 0 ? 0.75 : 0) - shark.cheer) * (1 - Math.exp(-seconds * 5));
     const guarding = model.shield && phase === 'running';
-    const beside = Math.max(guarding ? 1 : 0, phase === 'finale' ? ROOM_FOR_IT : arriving * (stretch.meet - model.beats < 3 ? ROOM_FOR_IT : SIDE_BY_SIDE));
+    // He keeps his place while they look at what they found.
+    const near = phase === 'finale' && finaleTime < ENDING.halfWay.from ? 1 : arriving;
+    const beside = Math.max(guarding ? 1 : 0, near * SIDE_BY_SIDE);
     shark.closeness += (beside - shark.closeness) * (1 - Math.exp(-seconds * 3.4));
+    const wantsAside = guarding ? 0 : near;
+    aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
+    if (aside > 0) {
+      if (aside < 0.02 && wantsAside === 0) aside = 0;
+      lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
+      shark.node.position.set(0, ASIDE.up * aside, 0).addScaledVector(lensRight, ASIDE.right * aside);
+    }
     effects.shield = guarding ? 1 : 0;
     const solid = model.invulnerable > 0.15 ? 0.86 : 1;
     hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
@@ -610,6 +621,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       };
     },
     dispose() {
+      shark.node.position.set(0, 0, 0);
       staff.dispose();
       bar.dispose();
     }
