@@ -1,5 +1,6 @@
 import { openCollaborationMessage } from '@/ui/CollaborationMessage';
 import { JourneyPoster } from '@/ui/JourneyPoster';
+import { phaserPosterHost } from '@/ui/journeyPosterHost';
 import { uiText } from '@/ui/nativeText';
 import Phaser from 'phaser';
 import { createRewardArt } from './rewardArt';
@@ -469,7 +470,7 @@ export class FinishFlow {
   }
 
   private showPoster() {
-    this.poster ??= new JourneyPoster(this.scene, 'Has cruzado los tres capítulos disponibles.',
+    this.poster ??= new JourneyPoster(phaserPosterHost(this.scene), 'Has cruzado los tres capítulos disponibles.',
       () => this.requestReplay(), () => this.host.returnToStart());
     this.poster.show();
   }

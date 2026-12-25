@@ -1,18 +1,15 @@
-import { confirmExit } from './confirmExit';
-import type Phaser from 'phaser';
 import { openCollaborationMessage } from './CollaborationMessage';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
-import { openPlanet3D } from '@/planet3d';
 import { planetText } from '@/planet3d/content/planetText';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
+import type { JourneyPosterHost } from './journeyPosterHost';
 
 /** Shared local ending. The story stays open; composing is optional and private. */
 export class JourneyPoster {
   private readonly root: HTMLElement;
   private used = false;
-  private planetOpen = false;
 
-  constructor(private readonly scene: Phaser.Scene, achievement: string, replay: () => void, home: () => void) {
+  constructor(private readonly host: JourneyPosterHost, achievement: string, replay: () => void, home: () => void) {
     this.root = document.createElement('section');
     this.root.className = 'journey-poster';
     this.root.hidden = true;
@@ -60,10 +57,10 @@ export class JourneyPoster {
         action();
       };
       // The poster stays up behind the question, so cancelling costs nothing.
-      if (action === home) confirmExit(this.scene, go);
+      if (action === home) this.host.confirmLeave(go);
       else go();
     };
-    actions.append(button('Contar mi idea', () => openCollaborationMessage('final', this.scene, { label: 'Jugar otra vez', action: () => follow(replay) })),
+    actions.append(button('Contar mi idea', () => openCollaborationMessage('final', this.host.scene, { label: 'Jugar otra vez', action: () => follow(replay) })),
       button('Jugar otra vez', () => follow(replay), true),
       button('Inicio', () => follow(home), true));
     const gallery = button('Ver los dibujos originales', async () => {
@@ -71,44 +68,23 @@ export class JourneyPoster {
       openOriginalGallery();
     }, true);
     gallery.className = 'journey-poster__gallery';
-    const planet = button(planetText.open, () => {
-      // Synchronous on purpose: sound is only allowed inside the tap itself.
-      audioCueBus.unlockFromGesture();
-      void this.openPlanet();
-    }, true);
-    planet.classList.add('journey-poster__planet');
-    this.root.append(eyebrow, title, art, complete, open, invitation, mediums, together, planet, gallery, actions);
-    document.querySelector('.game-frame')?.append(this.root);
+    this.root.append(eyebrow, title, art, complete, open, invitation, mediums, together);
+    if (this.host.openJourney3D) {
+      const planet = button(planetText.open, () => {
+        // Synchronous on purpose: sound is only allowed inside the tap itself.
+        audioCueBus.unlockFromGesture();
+        this.host.openJourney3D?.();
+      }, true);
+      planet.classList.add('journey-poster__planet');
+      this.root.append(planet);
+    }
+    this.root.append(gallery, actions);
+    this.host.parent.append(this.root);
     // Native controls must never trigger a jump or an underlying scene action.
     for (const type of ['pointerdown', 'pointerup', 'keydown']) {
       this.root.addEventListener(type, event => event.stopPropagation());
     }
-    scene.events.once('shutdown', () => this.root.remove());
-  }
-
-  /** The 2D game sleeps underneath; its canvas must not hear the 3D scene's taps. */
-  private async openPlanet() {
-    if (this.planetOpen) return;
-    this.planetOpen = true;
-    const { game } = this.scene;
-    const { input } = game;
-    const wasPaused = game.isPaused;
-    const wasListening = input.enabled;
-    let restored = false;
-    const restore = () => {
-      if (restored) return;
-      restored = true;
-      this.planetOpen = false;
-      input.enabled = wasListening;
-      if (!wasPaused) game.resume();
-    };
-    input.enabled = false;
-    game.pause();
-    try {
-      await openPlanet3D({ onClose: restore });
-    } catch {
-      restore();
-    }
+    this.host.onTeardown(() => this.root.remove());
   }
 
   show() {

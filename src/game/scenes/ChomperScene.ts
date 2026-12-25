@@ -1,9 +1,11 @@
 import { confirmExit } from '@/ui/confirmExit';
 import { JourneyPoster } from '@/ui/JourneyPoster';
+import { phaserPosterHost } from '@/ui/journeyPosterHost';
 import { uiText } from '@/ui/nativeText';
 import Phaser from 'phaser';
 
 import { applyRenderScale, logicalPointer } from '@/game/config/renderScale';
+import { CHOMPER_PANELS, CHOMPER_POSTER_LINE, chomperInstruction, chomperStatus } from '@/game/content/chomperText';
 import { getCharacter } from '@/game/content/playableCharacters';
 import arenaUrl from '@/assets/chomper/runtime/arena-v1.webp';
 import { localPreferenceStore } from '@/game/services/persistence/localPreferenceStore';
@@ -225,7 +227,7 @@ export class ChomperScene extends Phaser.Scene {
           : this.poses.main;
     if (pose && this.textures.exists(pose.key) && this.hero.texture.key !== pose.key) this.hero.setTexture(pose.key);
     this.hero.setAlpha(s.invulnerability > 0 ? 0.7 : 1);
-    this.status.setText(`Energía ${s.lives}/${R.lives}     Notas ${s.notes}/${R.notesToWin}`);
+    this.status.setText(chomperStatus(s.lives, R.lives, s.notes, R.notesToWin));
     const low = s.attack === 'low-wave';
     const high = s.attack === 'high-burst';
     const bite = s.attack === 'bite-lunge';
@@ -235,11 +237,7 @@ export class ChomperScene extends Phaser.Scene {
     const mouth = this.bossArt?.mouth(s.attack) ?? path?.[0] ??
       (bite ? { x: 126, y: 181 } : { x: 216, y: 286 });
     this.ink.setDepth(bite && (s.phase === 'warning' || s.phase === 'attack') ? 3.5 : 2);
-    this.instruction.setText(s.phase === 'recovery' ? 'Ahora: alcanza la nota'
-      : s.phase === 'warning' ? low ? 'Prepárate · onda baja'
-        : high ? 'Prepárate · descarga alta' : 'Prepárate · mordisco'
-        : s.phase === 'attack' ? low ? '¡Ahora! · salta'
-          : high ? 'Descarga alta · quédate abajo' : '¡Ahora! · salta el mordisco' : '');
+    this.instruction.setText(chomperInstruction(s.phase, s.attack));
     this.ink.clear();
     if (path && (s.phase === 'warning' || (s.phase === 'attack' && s.phaseElapsed < 0.3))) {
       const alpha = s.phase === 'warning' ? 0.16 : 0.65 * (1 - s.phaseElapsed / 0.3);
@@ -307,17 +305,12 @@ export class ChomperScene extends Phaser.Scene {
     window.dispatchEvent(new CustomEvent('mateo:focus-mode', { detail: { active: ['ready', 'paused', 'won', 'lost'].includes(mode) } }));
     if (mode === 'won') {
       this.modal.setVisible(false);
-      this.poster ??= new JourneyPoster(this, 'Has reunido las seis notas de Chomper.',
+      this.poster ??= new JourneyPoster(phaserPosterHost(this), CHOMPER_POSTER_LINE,
         () => this.goHome(), () => this.goHome());
       this.poster.show();
       return;
     }
-    const copy: Record<string, [string, string, string]> = {
-      ready: ['Chomper', 'Observa el aviso. Salta la onda baja y el mordisco al ver «¡Ahora!».\nDeja pasar la descarga alta por encima. Después, busca la nota.', 'Comenzar'],
-      paused: ['En pausa', 'Tómate un respiro.\nPuedes seguir cuando quieras.', 'Continuar'],
-      lost: ['Una vez más', 'Mira qué ataque prepara Chomper antes de saltar.\nPuedes volver a intentarlo.', 'Reintentar']
-    };
-    const panel = copy[mode];
+    const panel = mode === 'ready' || mode === 'paused' || mode === 'lost' ? CHOMPER_PANELS[mode] : undefined;
     this.modal.setVisible(!!panel);
     if (panel) {
       // Low on the screen, so the child sees who is waiting, not a card over it.
@@ -325,9 +318,9 @@ export class ChomperScene extends Phaser.Scene {
       this.modalScrim.setAlpha(mode === 'ready' ? 0.4 : 1);
       this.modalPanel.clear().fillStyle(0x101c26, 1).fillRoundedRect(20, top, 320, 632 - top, 20)
         .lineStyle(1, 0x729489, 0.7).strokeRoundedRect(20, top, 320, 632 - top, 20);
-      this.modalTitle.setText(panel[0]).setY(top + 30);
-      this.modalBody.setText(panel[1]).setY(top + 54);
-      this.modalAction.setText(panel[2]);
+      this.modalTitle.setText(panel.title).setY(top + 30);
+      this.modalBody.setText(panel.body).setY(top + 54);
+      this.modalAction.setText(panel.action);
     }
   }
 

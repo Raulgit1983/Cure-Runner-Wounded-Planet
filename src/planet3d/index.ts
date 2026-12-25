@@ -176,3 +176,6 @@ const bindLifecycle = (
   showPhase();
   resume();
 };
+
+/** The whole journey; today it is the first world alone. */
+export const openJourney3D = openPlanet3D;

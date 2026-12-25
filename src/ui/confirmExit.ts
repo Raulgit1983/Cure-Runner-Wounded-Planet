@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
 
-/** The caller keeps the run paused; cancellation never resumes or resets it. */
-export function confirmExit(scene: Phaser.Scene, onConfirm: () => void) {
+/**
+ * The caller keeps the run paused; cancellation never resumes or resets it.
+ * Without a scene (the 3D journey) there is no Phaser input to hold back.
+ */
+export function confirmExit(scene: Phaser.Scene | undefined, onConfirm: () => void) {
   if (document.querySelector('.exit-confirmation')) return;
   const previous = document.activeElement as HTMLElement | null;
-  const inputWasEnabled = scene.input.enabled;
-  scene.input.enabled = false;
+  const inputWasEnabled = scene?.input.enabled;
+  if (scene) scene.input.enabled = false;
   const dialog = document.createElement('dialog');
   dialog.className = 'exit-confirmation';
   dialog.setAttribute('aria-labelledby', 'exit-title');
@@ -21,19 +24,19 @@ export function confirmExit(scene: Phaser.Scene, onConfirm: () => void) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    dialog.remove(); scene.events.off('shutdown', dispose);
-    if (scene.sys.isActive()) scene.input.enabled = inputWasEnabled;
+    dialog.remove(); scene?.events.off('shutdown', dispose);
+    if (scene?.sys.isActive()) scene.input.enabled = inputWasEnabled ?? true;
     if (previous?.isConnected) previous.focus({ preventScroll: true });
   };
   cancel.addEventListener('click', () => { dialog.close(); dispose(); });
   confirm.addEventListener('click', () => {
     if (disposed) return;
     dialog.close(); dispose();
-    if (scene.sys.isActive()) onConfirm();
+    if (!scene || scene.sys.isActive()) onConfirm();
   });
   dialog.addEventListener('close', dispose, { once: true });
   for (const type of ['keydown', 'pointerdown', 'pointerup']) dialog.addEventListener(type, event => event.stopPropagation());
   dialog.append(title, body, cancel, confirm);
-  document.body.append(dialog); scene.events.once('shutdown', dispose);
+  document.body.append(dialog); scene?.events.once('shutdown', dispose);
   dialog.showModal(); cancel.focus({ preventScroll: true });
 }
