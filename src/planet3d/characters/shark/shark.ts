@@ -13,7 +13,7 @@ import { createSharkModel } from './model';
 
 /** High and always behind the notes (z < 0), so gold is drawn over him. */
 const FLIGHT = { x: 2.05, y: 3.12, z: -1.75, radiusX: 1, radiusY: 0.26, radiusZ: 0.95 };
-/** Over the hero's far shoulder. Not on the side the notes come from: they would cross his face. */
+/** Over the hero's far shoulder. */
 const GUARD = { x: 0.3, y: 2.55, z: -1.05 };
 /** How far from the lens his nose may point, in radians. The tail shows behind. */
 const SIDEWAYS = 0.56;
@@ -27,6 +27,12 @@ const ROOM = { side: 1.04, up: 0.74 };
 const SOFT = 0.12;
 /** Where there is no room to rise he gives way to the side, this share of what he lacks. */
 const GIVES_WAY = 1.1;
+/**
+ * Guarding, he is drawn in front of the notes: one that has just been caught passes
+ * behind him, not over his face. He comes this much nearer along the line to the
+ * lens and as much smaller, so nothing else in the picture changes.
+ */
+const NEARER = 2.4;
 const JOY_SECONDS = 1.15;
 const NIBBLE_SECONDS = 0.62;
 const GLANCE_SECONDS = 1.1;
@@ -115,6 +121,8 @@ export const createShark: CreateShark = (kit) => {
   let nibble = 0;
   let glad = false;
   let joySide = 1;
+  /** How far he had to give way, 0..1. */
+  let moved = 0;
 
   /** Nobody cuts him off and nothing is written over him: he turns back before the edge. */
   const stayInPicture = (camera: PerspectiveCamera) => {
@@ -128,7 +136,9 @@ export const createShark: CreateShark = (kit) => {
     const half = ROOM.side * scale * wide;
     const beneath = smoothstep(roof.left - half * 1.8, roof.left - half * 0.8, x);
     const top = under(y, mix(roof.bar, roof.paper, beneath) - ROOM.up * scale * high);
-    const aside = x + ((y - top) / high) * GIVES_WAY * (1 - closeness) * wide;
+    const lack = Math.max(0, y - top) / high;
+    moved = clamp01(lack);
+    const aside = x + lack * GIVES_WAY * wide;
     const across = Math.sign(aside) * under(Math.abs(aside), Math.max(SOFT, 1 - half));
     root.position
       .addScaledVector(right, (across - x) / wide)
@@ -268,12 +278,17 @@ export const createShark: CreateShark = (kit) => {
         root.rotateOnWorldAxis(towardLens.setFromMatrixColumn(camera.matrixWorld, 2), -round * joySide);
       }
       stayInPicture(camera);
-      root.scale.setScalar(scale);
+      const { x, y, z } = root.position;
+      seen.copy(root.position).add(node.position);
+      const far = seen.distanceTo(camera.position);
+      const nearer = far > NEARER * 2 ? (NEARER / far) * closeness * (1 - moved) : 0;
+      root.position.addScaledVector(seen.sub(camera.position), -nearer);
+      root.scale.setScalar(scale * (1 - nearer));
       swimBody(lift, calm ? 0.3 : 1 + cheer * 0.25, closeness);
       act(seconds, calm ? 0 : Math.sin(swim * 0.5));
       toy.pose();
-      const altitude = root.position.y - PLANET_RADIUS;
-      shadow.update(root.position.x, root.position.z, (altitude / scale) * 0.45, 0.65, scale);
+      const altitude = y - PLANET_RADIUS;
+      shadow.update(x, z, (altitude / scale) * 0.45, 0.65, scale);
     }
   };
 };

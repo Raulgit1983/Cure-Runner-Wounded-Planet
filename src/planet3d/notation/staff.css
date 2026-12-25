@@ -22,6 +22,12 @@
   transform: translate(-50%, 0);
 }
 
+/* Somebody jumps up behind it: he is what matters, and he is seen through it. */
+.planet3d__staff[data-shown="on"][data-glass="on"] {
+  opacity: 0.3;
+  transition-duration: 120ms;
+}
+
 /* A phone on its side: in the row of the light, between "Seguidas" and the pause. */
 @media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
   .planet3d__staff {

@@ -45,8 +45,12 @@ const FOUND = {
   waits: 1.9,
   seen: 9,
   held: { x: 0.12, y: 2.15, z: 0.3 },
-  rest: { x: 0.95, y: 1.75, z: 0.35 }
+  rest: { x: 0.95, y: 1.75, z: 0.35 },
+  half: 0.8
 };
+/** Of a hero, with room for the tallest horns and for his arms. */
+const HORNS = 1.95;
+const BROAD = 0.85;
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
 /**
@@ -55,11 +59,6 @@ const SIDE_BY_SIDE = 0.8;
  * phone he crosses to that side, where there is room.
  */
 const ASIDE = { tall: { right: 0.3, up: 0.75 }, met: { right: 3.05, up: 0.2 }, wide: { right: -1.7, up: 0.1 } };
-/**
- * Guarding, he comes this much nearer to the lens: a caught note passes behind him,
- * not over his face. In a jump the hero needs that place.
- */
-const GUARDS_NEARER = 2.3;
 /** Air between what is written at the top and him, in pixels. */
 const UNDER_WORDS = 5;
 /**
@@ -122,7 +121,6 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let speed = 0;
   let nudge = 0;
   let aside = 0;
-  let guarded = 0;
   let crossed = 0;
   let hopped = 0;
   /** Last thing that hit him or was sent away, for the debug moments. */
@@ -136,12 +134,11 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let shownBar: 0 | 1 = 0;
   const at = new Vector3();
   const lensRight = new Vector3();
-  const lensOut = new Vector3();
   const chest = () => at.set(0, PLANET_RADIUS + stage.hero.motion.height + 0.85, 0.1);
 
   /** What is written up there, for the shark, who flies below it. It depends on the shape of the screen. */
   let shape = 0;
-  const overhead = { bar: 1, paper: 1, left: -1 };
+  const overhead = { bar: 1, paper: 1, left: -1, right: 1 };
   const measure = () => {
     shape = rig.camera.aspect;
     const { offsetWidth: width, offsetHeight: height } = layer;
@@ -152,6 +149,27 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     // Where the paper is not shown at all, it has no height.
     overhead.paper = paper.offsetHeight ? ends(paper.offsetTop + paper.offsetHeight) : overhead.bar;
     overhead.left = ((paper.offsetLeft - paper.offsetWidth / 2) / width) * 2 - 1;
+    overhead.right = overhead.left + (paper.offsetWidth / width) * 2;
+  };
+
+  /** Whoever is up there matters more than the paper: it turns to glass while he passes behind it. */
+  let glass = false;
+  const reaches = (height: number) => {
+    const { camera } = rig;
+    at.set(0, height, 0);
+    const half = (BROAD * camera.projectionMatrix.elements[0]) / at.distanceTo(camera.position);
+    const { x, y } = at.project(camera);
+    return y > overhead.paper && x + half > overhead.left && x - half < overhead.right;
+  };
+  const clearPaper = () => {
+    const { motion, scale } = stage.hero;
+    const wanted =
+      staff.node.dataset.shown === 'on' &&
+      (reaches(PLANET_RADIUS + motion.height + HORNS * scale) ||
+        (phase === 'finale' && reaches(found.node.position.y + FOUND.half * scale)));
+    if (wanted === glass) return;
+    glass = wanted;
+    staff.node.dataset.glass = glass ? 'on' : 'off';
   };
 
   const paint = () => staff.show(written, shownPhrase, shownBar, caught);
@@ -531,7 +549,6 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     shark.closeness += (beside - shark.closeness) * (1 - Math.exp(-seconds * 3.4));
     const wantsAside = guarding ? 0 : near;
     aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
-    guarded += ((guarding ? 1 : 0) - guarded) * (1 - Math.exp(-seconds * 3.4));
     if (phase === 'running' && shape !== rig.camera.aspect) measure();
     const { roof } = shark;
     const settles = 1 - Math.exp(-seconds * 4);
@@ -540,9 +557,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const read = phase === 'running' || (phase === 'finale' && finaleTime < SCREENS_OFF + 0.3);
     roof.bar += ((read ? overhead.bar : 1) - roof.bar) * settles;
     roof.paper += ((read ? (shownPhrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
-    if (aside > 0 || guarded > 0) {
+    if (aside > 0) {
       if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
-      if (guarded < 0.02 && !guarding) guarded = 0;
       // A phone held sideways has room for him; a tall one would cut him off.
       const { tall, met, wide } = ASIDE;
       const isWide = rig.camera.aspect > 1.2;
@@ -551,8 +567,6 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       const toTop = isWide ? wide.up : mix(tall.up, met.up, crossed);
       lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
       shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
-      lensOut.setFromMatrixColumn(rig.camera.matrixWorld, 2);
-      shark.node.position.addScaledVector(lensOut, GUARDS_NEARER * guarded * (1 - smoothstep(0.2, 1, hero.motion.height)));
     }
     effects.shield = guarding ? 1 : 0;
     hero.shade += (shadeAfterHit(model.invulnerable, still) - hero.shade) * (1 - Math.exp(-seconds * 16));
@@ -583,6 +597,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     ring.update(ended ? turnedOn : 0, still);
     if (orbit.ready) orbit.update(finaleTime, clock.beats - stretch.theme, rig.camera, still);
     placeFound();
+    clearPaper();
     found.update(uniforms.uTime.value, seconds, rig.camera, still);
     effects.update(seconds, stage.hero.motion.height);
   };
