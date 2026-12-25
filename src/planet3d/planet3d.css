@@ -498,8 +498,9 @@ body.planet3d-open .app-shell * {
   .planet3d__row,
   .planet3d__line,
   .planet3d__card {
-    transition-duration: 1ms;
-    transition-delay: 0s;
+    /* None at all: with even 1 ms, `visibility` is still hidden at the moment
+       the script moves focus to "Otra vuelta" or "Reintentar". */
+    transition: none;
   }
 
   .planet3d__loader-ring {

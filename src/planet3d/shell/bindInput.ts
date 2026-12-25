@@ -25,7 +25,10 @@ export const bindInput = (shell: PlanetShell, session: PlanetSession) => {
   };
   const keyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
-      if (!session.canPause) return;
+      // While the scene is loading or has given up there is no run to resume:
+      // Escape is left to the dialog, which closes.
+      const { phase } = dialog.dataset;
+      if (!session.canPause || phase === 'loading' || phase === 'unavailable') return;
       // Prevents the dialog's own cancel: Escape pauses, and goes on again.
       event.preventDefault();
       if (event.repeat) return;

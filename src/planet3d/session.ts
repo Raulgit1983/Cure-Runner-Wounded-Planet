@@ -157,6 +157,11 @@ export const createPlanetSession = (runtime: PlanetRuntime, options: SessionOpti
   const again = () => {
     wakeSound();
     laps += 1;
+    // The clock kept time through the finale while the ground stood still. The
+    // new lap starts from where the ground stopped, or the whole planet would
+    // jump to another angle; the song is re-aimed at that beat.
+    clock.sync(model.beats);
+    music?.quiet();
     model = newRun();
     phase = 'intro';
     returning = RETURN_SECONDS;
