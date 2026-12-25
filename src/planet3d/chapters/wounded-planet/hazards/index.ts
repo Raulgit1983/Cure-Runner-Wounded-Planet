@@ -93,7 +93,9 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
         let hazard: CourseHazard | undefined;
         for (const entry of hazards) if (entry.id === piece.id && entry.beat === piece.beat) hazard = entry;
         if (hazard) {
-          piece.calmed += ((hazard.state === 'cleared' ? 1 : 0) - piece.calmed) * (1 - Math.exp(-seconds * 13));
+          // Over once he is past it, whether he cleared it or ran into it.
+          const over = hazard.state === 'cleared' || (hazard.state === 'touched' && beats > piece.beat + 0.7);
+          piece.calmed += ((over ? 1 : 0) - piece.calmed) * (1 - Math.exp(-seconds * 13));
           piece.crumpled += ((hazard.state === 'touched' ? 1 : 0) - piece.crumpled) * (1 - Math.exp(-seconds * 10));
         } else {
           // Left behind, or sent home by the ending.

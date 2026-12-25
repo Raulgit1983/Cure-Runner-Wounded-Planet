@@ -85,6 +85,7 @@ export const createShark: CreateShark = (kit) => {
   const climbing = createSpring(6);
   const spread = createSpring(9, 0.6);
   const curl = createSpring(7, 0.5);
+  const lean = createSpring(6, 0.8);
 
   let closeness = 0;
   let cheer = 0;
@@ -108,7 +109,7 @@ export const createShark: CreateShark = (kit) => {
     stalk.rotation.set(-lift * 0.2, wave(0.9) * 0.26 + curl.value * 0.5, 0);
     // Turned a little, so its broad side is seen as in the drawing.
     // It leans out behind him: upright beside the back fin, the two are rabbit ears.
-    tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.7, wave(2.4) * 0.1 + turn.value * 0.95);
+    tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.7, wave(2.4) * 0.1 + lean.value);
     dorsal.rotation.set(0, 0, wave(1.2) * 0.12);
     const flap = Math.sin(swim * 0.5) * beat;
     for (let i = 0; i < 2; i += 1) {
@@ -186,10 +187,11 @@ export const createShark: CreateShark = (kit) => {
         mix(FLIGHT.z, GUARD.z, closeness) + Math.sin(angle) * FLIGHT.radiusZ * wide
       );
       if (loop > 0 && loop < 1) {
-        // Leaves his flight, goes once around the hero and joins it again.
+        // Leaves his flight, goes once around the hero and joins it again: low in
+        // front of him, so his face stays in sight, and over his head behind.
         const around = loop * Math.PI * 2 + 0.6;
         const joined = smoothstep(0, 0.2, loop) * smoothstep(1, 0.8, loop);
-        lap.set(Math.cos(around) * 1.75, 1.0 + Math.sin(around) * 0.35, Math.sin(around) * 1.75);
+        lap.set(Math.cos(around) * 1.75, 1.5 - Math.sin(around - 0.82) * 0.9, Math.sin(around) * 1.75);
         position.lerp(lap, joined);
       }
       position.multiplyScalar(scale);
@@ -212,6 +214,7 @@ export const createShark: CreateShark = (kit) => {
       if (seconds > 0) {
         curl.follow((wanted - turn.value) * 0.9 + turn.value * 0.75, seconds);
         turn.follow(wanted, seconds);
+        lean.follow(turn.value < 0 ? -0.55 : 0.55, seconds);
         climbing.follow(Math.max(-1, Math.min(1, climb * 0.35)), seconds);
         spread.follow(closeness - cheer * 0.9 * (1 - closeness), seconds);
       }
