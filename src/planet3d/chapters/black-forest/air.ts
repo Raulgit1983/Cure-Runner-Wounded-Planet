@@ -74,13 +74,13 @@ export const createForestAir = (uniforms: WorldUniforms, disposer: Disposer): Fo
       gl_PointSize = clamp(size * uPointScale / -view.z, 0.0, 60.0);
     }`;
 
+  // They stay in the air while the ground goes by, and are met again.
   const fireflies = cloud(
     'forest-fireflies', FIREFLIES, four,
     () => [between(random, -7, 13), between(random, 0.5, 4.6), between(random, -9, -2.2)],
     /* glsl */ `
       ${head}
       void main() {
-        // They stay in the air while the ground goes by, and are met again.
         float x = mod(position.x + 7.0 - uTravel * 3.4, 20.0) - 7.0;
         vec3 at = vec3(x, 10.0 + position.y - x * x * 0.045, position.z);
         at += vec3(sin(uTime * 0.5 + aSeed.x * 6.3), cos(uTime * 0.7 + aSeed.y * 6.3), sin(uTime * 0.4 + aSeed.z * 6.3)) * 0.42 * (1.0 - 0.7 * uCalm);
@@ -110,6 +110,7 @@ export const createForestAir = (uniforms: WorldUniforms, disposer: Disposer): Fo
   );
 
   // `position` is where each one will hang in the sky, as a direction.
+  // Reduced motion: they do not fly, they appear where they belong.
   const rising = cloud(
     'forest-rising', RISING, four,
     () => {
@@ -129,7 +130,6 @@ export const createForestAir = (uniforms: WorldUniforms, disposer: Disposer): Fo
         vec3 via = uMouth + vec3((aSeed.z - 0.5) * 5.0, 5.0 + aSeed.w * 5.0, (aSeed.y - 0.5) * 3.0);
         vec3 path = mix(mix(uMouth, via, eased), mix(via, home, eased), eased);
         path.x += sin(age * 2.2 + aSeed.z * 20.0) * 0.4 * (1.0 - eased);
-        // Reduced motion: they do not fly, they appear where they belong.
         vec3 at = mix(path, home, uCalm);
         float shown = step(0.0, uFinale) * mix(smoothstep(0.0, 0.25, age), smoothstep(0.0, 1.4, age), uCalm);
         float twinkle = mix(0.72 + 0.28 * sin(uTime * (0.7 + aSeed.x) + aSeed.y * 30.0), 0.85, uCalm);

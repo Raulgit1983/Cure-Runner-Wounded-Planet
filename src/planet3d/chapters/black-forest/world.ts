@@ -38,6 +38,7 @@ const GOAL_AHEAD = -0.8;
 /** Radians ahead at which a great tree notices him. */
 const MEETING = 0.72;
 const WAVE_SPEED = 1.5;
+const TREE_KINDS: readonly TreeKind[] = ['great', 'eye', 'mushroom'];
 const DEGREE = Math.PI / 180;
 
 /** A thing on the ground: its place for good, and what it takes to know if it is seen. */
@@ -141,7 +142,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   // ------------------------------------------------------------------ trees
   const shapes: Record<TreeKind, TreeShape> = { great: createGreatTree(), eye: createEyeTree(), mushroom: createMushroomTree() };
   const flocks = {} as Record<TreeKind, Flock>;
-  for (const kind of ['great', 'eye', 'mushroom'] as const) {
+  for (const kind of TREE_KINDS) {
     flocks[kind] = toyFlock(node, shapes[kind].builder, 'tree', plan.trees.filter((tree) => tree.kind === kind).length, shapes[kind].ink, 0.34);
   }
   /** Light that opens the eye nearest to it: a glade within sight of the path. */
@@ -184,7 +185,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   // ------------------------------------------------------------------- eyes
   const eyeCount = sprouts.length + trees.reduce((sum, tree) => sum + tree.shape.eyes.length, 0);
   const eyes = createFlock(node, disposer, { body: createEyeGeometry() }, eyeCount, disposer.add(createEyeMaterial(uniforms, forest)), null);
-  const eyeSeats = (['great', 'eye', 'mushroom'] as const).reduce(
+  const eyeSeats = TREE_KINDS.reduce(
     (made, kind) => {
       made[kind] = shapes[kind].eyes.map(({ at, size, tilt }) =>
         new Matrix4().compose(at, new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), tilt), new Vector3().setScalar(size))
@@ -247,7 +248,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   };
 
   const placeTrees = (frameBeats: number, calm: boolean, away: number, finale: number, camera: Vector3) => {
-    for (const kind of ['great', 'eye', 'mushroom'] as const) flocks[kind].begin();
+    for (const kind of TREE_KINDS) flocks[kind].begin();
     let warm = 0;
     let goal: Tree | null = null;
     for (const tree of trees) {
@@ -290,7 +291,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
         eyes.push(eyePlace.multiplyMatrices(place, seats[i]), lids, great ? 0 : 1, spot.phase + i * 0.23, around);
       }
     }
-    for (const kind of ['great', 'eye', 'mushroom'] as const) flocks[kind].end();
+    for (const kind of TREE_KINDS) flocks[kind].end();
     forest.uWarm.value.set(air.mouth.x, air.mouth.y, air.mouth.z, warm);
   };
 

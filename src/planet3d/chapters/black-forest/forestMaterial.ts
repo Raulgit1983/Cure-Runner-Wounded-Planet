@@ -33,10 +33,10 @@ export const EMBER = '#ff7a22';
 export type ForestKind = 'tree' | 'plant' | 'spear' | 'still' | 'thorn';
 
 const moves: Record<ForestKind, string> = {
+  // Shut, the mouth is a soft line of teeth; open, the whole drawing.
   tree: /* glsl */ `
     vec3 moved(vec3 p) {
       if (aBone > 1.5) {
-        // Shut, the mouth is a soft line of teeth; open, the whole drawing.
         float open = mix(0.19, 1.0, aTrait.x);
         p.y += aLight.x * open;
         p.x *= mix(1.10, 1.0, aTrait.x);
@@ -58,10 +58,10 @@ const moves: Record<ForestKind, string> = {
       return p;
     }
     vec3 windy(vec3 world) { return world; }`,
+  // With notes in a row the grass leans in to see him pass.
   spear: /* glsl */ `
     vec3 moved(vec3 p) { return p; }
     vec3 windy(vec3 world) {
-      // With notes in a row the grass leans in to see him pass.
       float bend = aAlong * aAlong;
       float near = exp(-world.x * world.x * 0.045);
       float wind = sin(uTime * 1.1 + aTrait.x * 6.28 + world.x * 0.5) * 0.09 * uMotion;
@@ -72,12 +72,13 @@ const moves: Record<ForestKind, string> = {
   still: /* glsl */ `
     vec3 moved(vec3 p) { return p; }
     vec3 windy(vec3 world) { return world; }`,
+  // In the shader, from top to bottom:
+  // - Up out of the ground; when it is touched it folds down.
+  // - The tips tremble slowly, never far from where they are.
   thorn: /* glsl */ `
     vec3 moved(vec3 p) {
-      // Up out of the ground; when it is touched it folds down.
       p.y = mix(-0.35, p.y, aTrait.x) * mix(1.0, 0.24, aTrait.w);
       p.xz *= mix(0.55, 1.0, aTrait.x) * (1.0 + 0.35 * aTrait.w);
-      // The tips tremble slowly, never far from where they are.
       p.x += aAlong * aAlong * sin(uTime * 1.7 + aTrait.z * 6.28 + p.z * 2.0) * 0.045 * uMotion;
       return p;
     }
@@ -91,6 +92,10 @@ export const placeGlsl = (kind: ForestKind) => /* glsl */ `
   ${moves[kind]}
 `;
 
+// In the shader, from top to bottom:
+// - Two pencils, as in his coloured sheet: dark strokes, and light ones over them.
+// - His trees are scribbled over and over, until no paper is left.
+// - The ember at the bottom of the mouth breathes; it is never a flash.
 export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUniforms, kind: ForestKind, markScale = 0.5) =>
   new ShaderMaterial({
     name: `forest-${kind}`,
@@ -119,13 +124,11 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         vec3 view = normalize(cameraPosition - vWorld);
         vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
         vec3 fine = texture2D(uDetail, vMark.yx * uMarkScale * 1.7 + 0.31).rgb;
-        // Two pencils, as in his coloured sheet: dark strokes, and light ones over them.
         vec3 albedo = vColour * (1.10 - marks.x * 0.52);
         albedo += vColour * fine.x * 0.42;
         ${
           kind === 'tree'
             ? /* glsl */ `
-          // His trees are scribbled over and over, until no paper is left.
           vec3 over = texture2D(uDetail, vMark * vec2(0.62, 0.50) + 0.17).rgb;
           vec3 dense = texture2D(uDetail, vMark.yx * vec2(0.95, 0.80) + 0.53).rgb;
           albedo *= 1.26 - over.x * 0.62;
@@ -141,7 +144,6 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
           kind === 'tree'
             ? /* glsl */ `
           float open = vTrait.x;
-          // The ember at the bottom of the mouth breathes; it is never a flash.
           emission += uEmber * vGlow * (0.10 + 0.75 * open + 0.10 * open * uPulse);
           lit *= 1.0 + 0.30 * vTrait.z * step(vPart, 1.5);
         `

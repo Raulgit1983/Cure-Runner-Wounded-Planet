@@ -26,6 +26,11 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
   const own = { uDark: { value: 0 }, uDarkDir: { value: DARK_POINT }, uAway: { value: 0 }, uTravel: { value: 0 }, uTwinkle: { value: 1 } };
   const dome = new Mesh(
     disposer.add(new SphereGeometry(DOME, 32, 24)),
+    // In the shader, from top to bottom:
+    // - The night is scribbled in, thick, in every direction, as he did it.
+    // - Two rows of the forest that goes on. They pass by slowly.
+    // - A pair of eyes in some of them, opening slowly with the light.
+    // - One place on the horizon where the light goes out, drawn round and round.
     disposer.add(
       new ShaderMaterial({
         name: 'forest-sky',
@@ -61,12 +66,10 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             colour = mix(colour, uSkyTop, smoothstep(-0.06, 0.30, h));
             colour = mix(uSkyGlow, colour, smoothstep(-0.62, -0.24, h));
             colour = mix(colour, uCloud, smoothstep(0.52, 0.86, wisps * 0.62 + wash * 0.42) * smoothstep(0.36, 0.0, abs(height + 0.12)) * 0.34);
-            // The night is scribbled in, thick, in every direction, as he did it.
             float scribble = texture2D(uDetail, vec2(around * 2.1 + height * 0.9, height * 3.0)).r;
             float other = texture2D(uDetail, vec2(around * 1.5, height * 4.4 - around * 0.8)).g;
             colour *= 1.16 - scribble * 0.42 - other * 0.24;
 
-            // Two rows of the forest that goes on. They pass by slowly.
             for (int row = 0; row < 2; row++) {
               float near = float(row);
               float at = around * mix(7.0, 4.6, near) + uTravel * mix(0.22, 0.42, near);
@@ -76,7 +79,6 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               vec3 shape = mix(uSkyLow, uSkyTop, mix(0.45, 0.80, near)) * mix(0.92, 0.66, near) * (1.12 - scribble * 0.42);
               shape *= 1.0 + 0.45 * smoothstep(-0.03, 0.0, height - top) * other;
               colour = mix(colour, shape, inside);
-              // A pair of eyes in some of them, opening slowly with the light.
               float cell = floor(at); float who = hash(cell * 1.7 + near * 5.0);
               vec2 seat = vec2((fract(at) - 0.5) / mix(7.0, 4.6, near), height - (foot + mix(0.09, 0.13, near) * (0.5 + 0.8 * hash(cell + 3.0 + near * 9.0))));
               seat.x = abs(seat.x) - 0.0125;
@@ -87,7 +89,6 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               colour = mix(colour, uSkyGlow * 0.5 + vec3(0.20, 0.42, 0.34), inside * smoothstep(1.1, 0.75, almond) * step(0.04, lids) * step(0.45, who));
             }
 
-            // One place on the horizon where the light goes out, drawn round and round.
             float away = acos(clamp(dot(dir, uDarkDir), -1.0, 1.0));
             float swirl = 0.035 * sin(atan(dir.y - uDarkDir.y, dir.z - uDarkDir.z) * 3.0 + away * 40.0) + (scribble - 0.4) * 0.09;
             float reach = 0.30 * uDark;

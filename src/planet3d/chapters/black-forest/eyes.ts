@@ -42,6 +42,12 @@ export const createEyeGeometry = () => {
   return geometry;
 };
 
+// In the shader, from top to bottom:
+// - A blink now and then; each eye in its own time.
+// - The lid is thicker than the ball and has a rounded edge.
+// - Where the hero is, seen from this eye; a drawn eye turns more than a real one.
+// - The lid throws its shade on the ball.
+// - The brown and black lines his pencils draw along the lashes.
 export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniforms) =>
   new ShaderMaterial({
     name: 'forest-eye',
@@ -53,7 +59,6 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
       varying vec3 vLocal; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLook; varying float vPart; varying float vEdge; varying vec4 vTrait;
       void main() {
         mat4 place = modelMatrix * instanceMatrix;
-        // A blink now and then; each eye in its own time.
         float turn = fract(uTime * (0.13 + 0.05 * aTrait.z) + aTrait.z);
         float blink = uMotion * smoothstep(0.0, 0.012, turn) * smoothstep(0.045, 0.020, turn);
         float open = aTrait.x * (1.0 - 0.96 * blink);
@@ -65,13 +70,11 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           : part < 1.5 ? mix(upper, 1.75, position.y)
           : mix(lower, -1.75, position.y);
         vec3 p = vec3(-cos(across), sin(across) * sin(angle), sin(across) * cos(angle));
-        // The lid is thicker than the ball and has a rounded edge.
         float reach = part < 0.5 ? 1.0 : 1.03 + 0.10 * smoothstep(0.0, 0.25, position.y);
         vLocal = p; vPart = part; vEdge = position.y; vTrait = aTrait;
         vec4 world = place * vec4(p * reach, 1.0);
         vWorld = world.xyz;
         vNormalW = normalize(mat3(place) * p);
-        // Where the hero is, seen from this eye; a drawn eye turns more than a real one.
         vec3 to = normalize(transpose(mat3(place)) * (uHero - place[3].xyz));
         vec3 look = vec3(to.xy * 1.35, max(to.z, 0.2));
         look.x = clamp(look.x, -0.55 * look.z, 0.55 * look.z);
@@ -104,7 +107,6 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           vec3 spark = normalize(vLook + vec3(0.16, 0.17, 0.0));
           float glint = acos(clamp(dot(normalize(vLocal), spark), -1.0, 1.0));
           colour = mix(vec3(1.05), colour, smoothstep(0.075, 0.105, glint));
-          // The lid throws its shade on the ball.
           float shade = smoothstep(0.15, 0.75, vLocal.y * 1.2 + 0.25);
           colour *= 1.0 - 0.45 * shade;
           colour *= (0.62 + 0.42 * uKey) * (0.86 + 0.28 * vTrait.w);
@@ -112,7 +114,6 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           vec3 lid = kind < 0.5 ? vec3(0.040, 0.142, 0.128) : kind < 1.5 ? vec3(0.060, 0.170, 0.150) : vec3(0.120, 0.300, 0.250);
           lid *= 1.08 - marks.x * 0.45;
           colour = mix(pencilLight(lid, n, view, marks), lid, 0.2);
-          // The brown and black lines his pencils draw along the lashes.
           colour = mix(vec3(0.090, 0.038, 0.026), colour, smoothstep(0.17, 0.23, vEdge));
           colour = mix(ink, colour, smoothstep(0.07, 0.13, vEdge));
         }

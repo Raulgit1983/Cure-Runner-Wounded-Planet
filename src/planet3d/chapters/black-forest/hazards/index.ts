@@ -25,6 +25,9 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
   const { uniforms, disposer } = kit;
   const forest = createForestUniforms();
 
+  // In the shader, from top to bottom:
+  // - Only what narrows to a point burns; the drawing keeps the edge ragged.
+  // - A warm rim against the blue night: it is seen long before it is met.
   const body = disposer.add(
     new ShaderMaterial({
       name: 'forest-thorns',
@@ -49,13 +52,11 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
           vec3 n = normalize(vNormalW);
           vec3 view = normalize(cameraPosition - vWorld);
           vec3 marks = texture2D(uDetail, vMark * 0.8).rgb;
-          // Only what narrows to a point burns; the drawing keeps the edge ragged.
           float heat = smoothstep(0.56, 0.96, vAlong + (marks.x - 0.3) * 0.25);
           vec3 tip = mix(uTip, uCool * 0.62, vCool);
           vec3 albedo = mix(vColour, tip, heat) * (1.08 - marks.x * 0.42);
           vec3 colour = mix(pencilLight(albedo, n, view, marks), albedo, 0.18);
           float edge = 1.0 - clamp(dot(n, view), 0.0, 1.0);
-          // A warm rim against the blue night: it is seen long before it is met.
           colour += mix(vec3(0.46, 0.17, 0.13), uCool * 0.22, vCool) * edge * edge * edge * 0.8;
           colour += tip * heat * mix(0.55 + 0.35 * uPulse, 0.30, vCool);
           gl_FragColor = vec4(colour, 1.0);
@@ -75,6 +76,7 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
     disposer,
     { body: createScar().build().body },
     POOL,
+    // Points outwards, like a hole that something broke open.
     disposer.add(
       new ShaderMaterial({
         name: 'forest-scar',
@@ -92,7 +94,6 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
           void main() {
             float r = length(vAt);
             float torn = texture2D(uPatina, vAt * 0.9 + vTrait.z).r - 0.5;
-            // Points outwards, like a hole that something broke open.
             float turn = atan(vAt.y, vAt.x);
             float teeth = abs(fract(turn * 1.7508 + torn) - 0.5) * 0.5;
             float shape = r + torn * 0.5 + teeth * 0.34;

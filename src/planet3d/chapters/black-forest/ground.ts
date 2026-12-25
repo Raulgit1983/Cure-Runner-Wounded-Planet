@@ -47,6 +47,12 @@ export const createGroundGeometry = () => {
   return geometry;
 };
 
+// In the shader, from top to bottom:
+// - Once round is a whole number of repeats, so there is no seam.
+// - Close to the poles the strokes would bunch up: there they follow the side.
+// - The two edges of the path are drawn, with a pencil that lifts now and then.
+// - A pale pool at his feet, as in the 2D forest: he never sinks in the dark.
+// - Warm breath of the great tree, and the rings of light of every note.
 export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUniforms) =>
   new ShaderMaterial({
     name: 'forest-ground',
@@ -82,13 +88,11 @@ export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         vec3 n = normalize(vNormalW);
         vec3 view = normalize(cameraPosition - vWorld);
         vec3 up = normalize(vLocal);
-        // Once round is a whole number of repeats, so there is no seam.
         float lap = atan(up.x, up.y) / 6.2831853;
         float across = asin(clamp(up.z, -1.0, 1.0)) * ${PLANET_RADIUS.toFixed(1)};
         vec2 cloudAt = vec2(lap * 6.0, across * 0.10);
         vec3 cloud = texture2D(uPatina, cloudAt).rgb;
         vec3 small = texture2D(uPatina, vec2(lap * 19.0, across * 0.31)).rgb;
-        // Close to the poles the strokes would bunch up: there they follow the side.
         vec2 strokesAt = abs(up.z) < 0.8 ? vec2(lap * 26.0, across * 0.44) : vLocal.xy * 0.36;
         vec3 marks = textureGrad(uDetail, strokesAt, dFdx(vLocal.xy) * 0.4, dFdy(vLocal.xy) * 0.4).rgb;
         vec3 cross_ = textureGrad(uDetail, strokesAt.yx * vec2(1.7, 1.0) + 0.4, dFdx(vLocal.xy) * 0.6, dFdy(vLocal.xy) * 0.6).rgb;
@@ -100,18 +104,15 @@ export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         float path = smoothstep(${(PATH_HALF + 0.24).toFixed(2)}, ${(PATH_HALF - 0.16).toFixed(2)}, side);
         vec3 trodden = mix(uPath, uPathAwake, uProgress) * (0.88 + small.g * 0.24);
         vec3 albedo = mix(earth, trodden, path);
-        // The two edges of the path are drawn, with a pencil that lifts now and then.
         float edge = smoothstep(0.075, 0.02, abs(side - ${(PATH_HALF + 0.02).toFixed(2)})) * smoothstep(0.20, 0.50, small.b + marks.x * 0.3);
         albedo *= 1.12 - marks.x * 0.46;
         albedo += albedo * cross_.x * 0.30;
         vec3 lit = mix(pencilLight(albedo, n, view, marks), albedo, 0.10);
         lit = mix(lit, vec3(0.010, 0.020, 0.032), edge * 0.62);
 
-        // A pale pool at his feet, as in the 2D forest: he never sinks in the dark.
         vec2 feet = vWorld.xz;
         float pool = exp(-dot(feet, feet) * 0.62) * step(0.0, vWorld.y);
         lit += vec3(0.50, 0.66, 0.62) * pool * (0.17 + 0.04 * uPulse) * (1.0 - marks.x * 0.5);
-        // Warm breath of the great tree, and the rings of light of every note.
         vec3 toWarm = uWarm.xyz - vWorld;
         lit += uEmber * (0.10 + albedo) * uWarm.w * exp(-dot(toWarm, toWarm) * 0.055) * (1.0 - marks.x * 0.5);
         lit += uGlowTone * lightWaves(up) * 0.34 * (0.6 + marks.x);
@@ -144,6 +145,10 @@ export const createThreadGeometry = () => {
 };
 
 /** aTrait: x how awake, y phase, z nod. Threads grow outwards with the light. */
+// In the shader, from top to bottom:
+// - Judged a little nearer than it is, so a small hill never cuts it.
+// - Constant width on the ground, thinner towards the end.
+// - On every beat a little light walks outwards.
 export const createThreadMaterial = (uniforms: WorldUniforms) =>
   new ShaderMaterial({
     name: 'forest-threads',
@@ -160,7 +165,6 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
         vAt = position.xz / 1.55; vTrait = aTrait;
         vec4 view = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * view;
-        // Judged a little nearer than it is, so a small hill never cuts it.
         vec4 nearer = projectionMatrix * vec4(view.xyz * (1.0 - 0.30 / length(view.xyz)), 1.0);
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;
       }`,
@@ -170,7 +174,6 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
       float threads(float turn, float r, float count, float seed) {
         float bend = (texture2D(uPatina, vec2(r * 0.35 + seed, seed * 3.1)).r - 0.5) * 1.9 * r;
         float lane = fract(turn * count + bend) - 0.5;
-        // Constant width on the ground, thinner towards the end.
         float wide = abs(lane) / count * 6.2832 * r;
         return smoothstep(0.034 * (1.15 - r), 0.006, wide);
       }
@@ -181,7 +184,6 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
         float grown = smoothstep(reach, reach - 0.28, r) * smoothstep(0.02, 0.2, vTrait.x);
         float lines = threads(turn, r, 7.0, vTrait.y) + threads(turn, r, 13.0, vTrait.y + 0.4) * smoothstep(0.34, 0.5, r) * 0.7;
         float grain = 0.55 + 0.6 * texture2D(uDetail, vAt * 0.6 + vTrait.y).r;
-        // On every beat a little light walks outwards.
         float walk = exp(-pow((r - (1.0 - uPulse) * 1.1) * 5.0, 2.0)) * 0.55;
         float wash = exp(-r * r * 5.5) * 0.24 + exp(-r * r * 26.0) * 0.18;
         float power = grown * (lines * grain * (0.40 + walk) + wash * grain) + vTrait.z * exp(-r * r * 7.0) * 0.25;

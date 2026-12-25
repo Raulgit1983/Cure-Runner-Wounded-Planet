@@ -40,7 +40,8 @@ export const poseTree = (
   face.addScaledVector(up, -face.dot(up)).normalize();
   side.crossVectors(up, face);
   // A little off, each its own way, so they are not a row of cut-outs.
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
   face.multiplyScalar(cos).addScaledVector(side, sin);
   side.crossVectors(up, face);
   out.makeBasis(side.multiplyScalar(size), up.multiplyScalar(size), face.multiplyScalar(size)).setPosition(base);
