@@ -42,7 +42,7 @@ export const SKY_DISTANCE = 60;
 const LINES = fourSongs.map(({ from }) => from);
 const LINE_BEATS = 8;
 /** The strip of sky where every tune is written, in halves of the screen. */
-const STRIP = { low: 0.7, high: 0.88 };
+const STRIP = { low: 0.74, high: 0.9 };
 /** Beats the lights of a tune need to reach their world. */
 const SETTLE = 2;
 

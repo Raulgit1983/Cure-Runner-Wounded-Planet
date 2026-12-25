@@ -19,7 +19,7 @@ import { createCueBot } from './bot';
 import { COIL } from './bodyCurve';
 import { createArenaFigure } from './figure';
 import { LAST_DOWNBEAT } from './gathering';
-import { createGatheringScene, homeOfTune } from './gatheringScene';
+import { createGatheringScene, homesFor } from './gatheringScene';
 import { createSongLights } from './songLights';
 import './encounter.css';
 
@@ -46,8 +46,8 @@ const NOTE_COMES_SECONDS = 0.4;
 const NOTE_GOES_SECONDS = 0.25;
 /** The top of the hero's head, where a caught note meets him and stays while it sounds. */
 const HEAD_TOP = 1.55;
-/** The middle of him, where it goes when it is over, in the last part of its value. */
-const HEART = 0.7;
+/** Between his horns: there it goes in the last part of its value, never down to his face. */
+const BROW = 1.1;
 const GOES_IN_BEATS = 0.25;
 /** The gathering is made in three parts while he only breathes, well before its music. */
 const PREPARE_AT = [0.35, 0.65, 0.95] as const;
@@ -239,7 +239,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       songFrom = from;
       songBeats = last.beat + last.beats;
       lastBar = -1;
-      songLights.write(song, homeOfTune);
+      songLights.write(song, homesFor(rig.camera));
       shownBeat = clock.beats - from;
       restSeconds = Math.max(REST_SECONDS, ((from + songBeats - clock.beats) * 60) / written.bpm);
       host.music()?.finale(from, song);
@@ -267,7 +267,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       if (meeting.left <= 0) met();
     } else if (clock.beats < ringsUntil) {
       away = 0;
-      offered.height = stage.hero.motion.height + mix(HEART, HEAD_TOP, smoothstep(0, GOES_IN_BEATS, ringsUntil - clock.beats));
+      offered.height = stage.hero.motion.height + mix(BROW, HEAD_TOP, smoothstep(0, GOES_IN_BEATS, ringsUntil - clock.beats));
     } else if (seen.phase === 'recovery') {
       offer(seen.notes);
       const { phaseElapsed: t } = seen;

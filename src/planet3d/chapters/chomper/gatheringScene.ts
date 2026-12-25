@@ -30,12 +30,10 @@ export interface GatheringScene {
 }
 
 /** Of the worlds in the sky: middle and radius, in the units of the lights of the song. */
-const SKY = [
-  { x: -0.59, y: 0.31 },
-  { x: 0, y: 0.45 },
-  { x: 0.59, y: 0.31 }
-] as const;
-const RADIUS = 0.17;
+const UPRIGHT = { places: [[-0.59, 0.31], [0, 0.45], [0.59, 0.31]], radius: 0.17 } as const;
+/** On a phone on its side: smaller, and to the right of the trees. */
+const SIDEWAYS = { places: [[-0.18, 0.36], [0.5, 0.45], [1.18, 0.33]], radius: 0.135 } as const;
+const sidewaysOf = ({ aspect }: PerspectiveCamera) => smoothstep(1, 1.6, aspect);
 /** Of its light on the sky around it, in radii. */
 const GLOW = 3.1;
 /** Where they wait: behind the curve of the water. */
@@ -67,9 +65,12 @@ const FROM = new Vector3(-0.14, 0.13, 1).normalize();
 /** Where they stand, up from the lower edge: 0 the middle, -1 the edge. */
 const LEVEL = -0.44;
 
-export const homeOfTune = (line: number): TuneHome => {
-  const spot = SKY[line];
-  return spot ? { ...spot, goes: 1 } : { x: 0, y: 0, goes: 0 };
+export const homesFor = (camera: PerspectiveCamera) => (line: number): TuneHome => {
+  const from = UPRIGHT.places[line];
+  if (!from) return { x: 0, y: 0, goes: 0 };
+  const to = SIDEWAYS.places[line];
+  const k = sidewaysOf(camera);
+  return { x: mix(from[0], to[0], k), y: mix(from[1], to[1], k), goes: 1 };
 };
 
 /** The light of a world on the sky behind it. */
@@ -254,22 +255,25 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
         shark.update(stage.time, 0, 0, turnedFrom(point.x, point.y, point.z, SHARK_AWAY * state.sharkLook), still);
       }
       skyRoom(camera, room);
+      const sideways = sidewaysOf(camera);
+      const radius = mix(UPRIGHT.radius, SIDEWAYS.radius, sideways) * room.wide;
       const facing = Math.atan2(FROM.x, FROM.z) - BEAD_LENS;
       for (const { bead, glow, index } of beads) {
         const { up: risen, light, ring } = state.beads[index];
         bead.node.visible = glow.mesh.visible = risen > 0;
         if (!bead.node.visible) continue;
-        const { x, y } = SKY[index];
+        const x = mix(UPRIGHT.places[index][0], SIDEWAYS.places[index][0], sideways);
+        const y = mix(UPRIGHT.places[index][1], SIDEWAYS.places[index][1], sideways);
         bead.node.position
           .set(x * room.wide, mix(UNDER, y, risen) * room.half, -SKY_DISTANCE)
           .applyQuaternion(camera.quaternion)
           .add(camera.position);
-        bead.node.scale.setScalar(RADIUS * room.wide * (1 + (still ? 0 : 0.05 * ring)));
+        bead.node.scale.setScalar(radius * (1 + (still ? 0 : 0.05 * ring)));
         bead.node.rotation.y = facing + (still ? 0 : Math.sin(stage.time * 0.5 + index * 2) * 0.2);
         bead.lit = light * (1.12 + 0.3 * ring);
         glow.mesh.position.copy(bead.node.position).sub(camera.position).multiplyScalar(1.06).add(camera.position);
         glow.mesh.quaternion.copy(camera.quaternion);
-        glow.mesh.scale.setScalar(RADIUS * room.wide * GLOW * 1.06);
+        glow.mesh.scale.setScalar(radius * GLOW * 1.06);
         glow.power.value = light * (0.34 + 0.3 * ring);
       }
     },
