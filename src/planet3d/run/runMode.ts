@@ -38,8 +38,8 @@ const HINT_SECONDS = 9;
 /** One tap brings the words sooner, once the light has begun to spread. */
 const HURRY_AFTER = 2;
 const HURRY = 5;
-/** The bar and the staff leave once the last note has been read. */
-const SCREENS_OFF = 0.8;
+/** The bar and the staff leave once the last note has been read: the found object is what matters. */
+const SCREENS_OFF = 0.5;
 /** The found object: where it waits, where he holds it, and where it rests. */
 const FOUND = {
   waits: 1.9,
@@ -536,8 +536,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const { roof } = shark;
     const settles = 1 - Math.exp(-seconds * 4);
     roof.left = overhead.left;
-    roof.bar += ((phase === 'running' ? overhead.bar : 1) - roof.bar) * settles;
-    roof.paper += ((phase === 'running' ? (shownPhrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
+    // At the end he waits until they have faded.
+    const read = phase === 'running' || (phase === 'finale' && finaleTime < SCREENS_OFF + 0.3);
+    roof.bar += ((read ? overhead.bar : 1) - roof.bar) * settles;
+    roof.paper += ((read ? (shownPhrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
     if (aside > 0 || guarded > 0) {
       if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
       if (guarded < 0.02 && !guarding) guarded = 0;

@@ -357,7 +357,8 @@ body.planet3d-open .app-shell * {
   gap: 12px;
   width: 100%;
   max-width: 380px;
-  padding: 16px 18px 18px;
+  --card-side: 18px;
+  padding: 16px var(--card-side) 18px;
   border: 1px solid #49625f;
   border-radius: 22px;
   background: rgba(16, 28, 38, 0.92);
@@ -467,6 +468,11 @@ body.planet3d-open .app-shell * {
   display: flex;
   gap: 6px;
   min-width: 0;
+  /* It slides out under the edge of the card and fades there, in place of a cut. */
+  margin-inline: calc(var(--card-side) * -1);
+  padding-inline: var(--card-side);
+  scroll-padding-inline: var(--card-side);
+  mask-image: linear-gradient(to right, transparent, #000 var(--card-side), #000 calc(100% - var(--card-side)), transparent);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -494,6 +500,7 @@ body.planet3d-open .app-shell * {
 @media (max-aspect-ratio: 1 / 1) and (max-height: 700px) {
   .planet3d__entry-card {
     gap: 8px;
+    --card-side: 14px;
     padding: 11px 14px 14px;
   }
 
@@ -619,6 +626,7 @@ body.planet3d-open .app-shell * {
     width: min(340px, 46vw);
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
+    --card-side: 14px;
     padding: 14px;
     gap: 9px;
   }
@@ -660,9 +668,18 @@ body.planet3d-open .app-shell * {
     padding-right: max(2vw, env(safe-area-inset-right));
   }
 
+  .planet3d__end {
+    left: auto;
+    right: max(2.5vw, env(safe-area-inset-right));
+    bottom: 50%;
+    width: min(360px, 31vw);
+    transform: translateY(50%);
+  }
+
   .planet3d__entry-card {
     width: min(400px, 36vw);
     max-width: none;
+    --card-side: 20px;
     padding: 20px;
   }
 

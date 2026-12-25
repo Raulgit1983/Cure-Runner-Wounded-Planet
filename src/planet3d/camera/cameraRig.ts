@@ -188,10 +188,10 @@ export const createCameraRig = (): CameraRig => {
       camera.aspect = aspect;
       room.width = width;
       room.height = height;
-      // Beside the planet on a phone on its side, under it everywhere else.
+      // Beside the planet wherever the picture is wide, under it on a tall one.
       const sideways = aspect >= 1 && height <= 520;
-      room.x = sideways ? 0.16 : 0;
-      room.title = sideways ? 0.07 : 0;
+      room.x = sideways ? 0.16 : aspect >= 1.25 ? 0.14 : 0;
+      room.title = sideways ? 0.03 : 0;
       room.y = sideways ? 0 : mix(0.165, 0.03, clamp01((height - 600) / 260));
       // On a low screen Tiburoncín would fly out of the top: a little farther.
       room.farther = sideways ? 0.2 : aspect < 1 ? 0.2 * (1 - clamp01((height - 640) / 160)) : 0;
