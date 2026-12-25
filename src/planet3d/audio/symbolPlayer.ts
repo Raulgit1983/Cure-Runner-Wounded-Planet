@@ -68,6 +68,8 @@ export const createSymbolPlayer = (context: BaseAudioContext | null, destination
     out.gain.value = LEVEL;
     out.connect(destination);
     const voices = createVoices(context, out);
+    // The echo falls on the small steps of this bar too, never between them.
+    voices.echoEvery(context.currentTime, BEAT * 0.75);
     for (let beat = 0; beat < 4; beat += 1) voices.heart(start + beat * BEAT, heartLevel(beat, 4) * 0.7);
     for (const { at, beats } of soundsInBar(symbol)) voices.lead(start + at * BEAT, beats * BEAT, G4, accentAt(at, beats));
     return { out, voices };
