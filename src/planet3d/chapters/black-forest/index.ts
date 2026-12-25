@@ -1,17 +1,16 @@
 import type { ChapterModule } from '../../contracts';
 import { createChapterMusic } from '../../audio/chapterMusic';
 import { songs } from '../../scores/songs';
-import { createPlanetWorld, planetDrawings } from '../../world/planetWorld';
 import { createFound } from './found';
 import { createHazards } from './hazards';
-import { skin } from './skin';
+import { createForestWorld } from './world';
 
 const written = songs['black-forest'];
 
-/** Placeholder world, final song. The builder of this chapter owns the folder. */
+/** Mateo's Black Forest: it is already watching and already breathing. */
 export const chapter: ChapterModule = {
-  drawings: planetDrawings,
+  drawings: [],
   music: { written, create: (context, destination) => createChapterMusic(written, context, destination) },
-  createWorld: (kit) => createPlanetWorld(kit, skin),
+  createWorld: (kit) => createForestWorld(kit),
   run: { createHazards, createFound }
 };

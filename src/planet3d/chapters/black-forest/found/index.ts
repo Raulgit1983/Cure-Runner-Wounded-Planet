@@ -1,5 +1,60 @@
-import type { Kit } from '../../../contracts';
-import { createPlaceholderFound } from '../../../play/placeholderFound';
+import { AdditiveBlending, BackSide, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, TorusGeometry } from 'three';
+import type { FoundObject, Kit } from '../../../contracts';
 
-/** Placeholder. Its builder replaces this folder. */
-export const createFound = (kit: Kit) => createPlaceholderFound(kit, 'pending-neutral');
+/**
+ * A plain ring of pale light. What is found in the forest is Raúl's to decide,
+ * so this has no symbol and no name on purpose. When he decides, his object
+ * takes the place of this file and nothing else changes.
+ */
+const PALE = '#dfe8e0';
+/** Whole height of the ring, in units. */
+const SIZE = 0.6;
+
+export const createFound = ({ disposer }: Kit): FoundObject => {
+  const node = new Group();
+  const wide = 0.045;
+  const ring = new TorusGeometry(SIZE / 2 - wide, wide, 10, 44);
+  const body = new Mesh(disposer.add(ring), disposer.add(new MeshBasicMaterial({ color: PALE })));
+  const line = new Mesh(
+    disposer.add(new TorusGeometry(SIZE / 2 - wide, wide + 0.02, 8, 44)),
+    disposer.add(new MeshBasicMaterial({ color: '#0b1420', side: BackSide }))
+  );
+  const power = { value: 0 };
+  const halo = new Mesh(
+    disposer.add(new PlaneGeometry(2.6, 2.6)),
+    disposer.add(
+      new ShaderMaterial({
+        name: 'forest-found-light',
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: { uPower: power, uTone: { value: new Color(PALE) } },
+        vertexShader: `varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform float uPower; uniform vec3 uTone; varying vec2 vAt;
+          void main() {
+            float r = length(vAt);
+            float around = exp(-pow((r - ${(SIZE / 2.6).toFixed(3)}) * 5.5, 2.0)) * 0.55 + exp(-r * r * 6.0) * 0.30;
+            gl_FragColor = vec4(uTone * around * uPower * smoothstep(1.0, 0.7, r), 1.0);
+          }`
+      })
+    )
+  );
+  halo.renderOrder = 3;
+  const turning = new Group();
+  turning.add(line, body);
+  node.add(halo, turning);
+  node.visible = false;
+  return {
+    node,
+    shown: 0,
+    glow: 0,
+    update(time, _seconds, camera, calm) {
+      node.visible = this.shown > 0.01;
+      node.quaternion.copy(camera.quaternion);
+      turning.rotation.y = calm ? 0 : Math.sin(time * 1.1) * 0.4;
+      turning.rotation.x = calm ? 0 : Math.sin(time * 0.8) * 0.18;
+      power.value = 0.4 + 0.6 * this.glow;
+    }
+  };
+};
