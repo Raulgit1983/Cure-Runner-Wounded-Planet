@@ -73,7 +73,7 @@ const HERO = 1.75;
 const SKY = { depth: 9, radius: 0.92, gap: 0.235 };
 const TRAIL = { heads: 48, size: 0.4, length: 8.5, speed: 2 };
 /** Tiburoncín flies beside him, a little ahead: to the right and up. */
-const BESIDE = { right: 1.75, up: -0.35 };
+const BESIDE = { right: 2.35, up: 0.25 };
 
 export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
   const beads = createBeads(kit);
@@ -186,6 +186,8 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
 
   const stage = (hero: HeroActor, shark: SharkActor, height: number) => {
     const { motion } = hero;
+    // On the entry card the three stand in for him; nobody does here.
+    hero.node.visible = true;
     motion.height = height;
     motion.floor = 0;
     motion.hitLockSeconds = motion.landingLockSeconds = 0;

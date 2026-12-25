@@ -149,11 +149,12 @@ export const createOrbit = (kit: Kit, heads: number): Orbit => {
           at.z += fz * bend;
           const lift = PLANET_RADIUS - 0.4 + 2.2 * smoothstep(0, 0.3, t);
           at.normalize().multiplyScalar(lift + (radius - lift) * away);
-          grown = 0.35 + 0.65 * smoothstep(0, 0.45, t);
+          // Those that pass by the hero stay small: his face is not theirs.
+          grown = (0.35 + 0.65 * smoothstep(0, 0.45, t)) * mix(1, 0.4, smoothstep(0.88, 0.97, at.y / at.length()));
         } else at.copy(slot);
         // Smaller where the line turns away: there the notes stand one behind
         // another, and at full size they would be a thicket.
-        grown *= mix(0.5, 1, smoothstep(0.1, 0.75, Math.abs(Math.cos((along - now) / RADIUS))));
+        grown *= mix(0.38, 1, smoothstep(0.1, 0.75, Math.abs(Math.cos((along - now) / RADIUS))));
         let loudest = 0;
         for (let head = 0; head < glows.length; head += 1) {
           const since = song - sign.sounds[head];

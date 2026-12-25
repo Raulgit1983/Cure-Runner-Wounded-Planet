@@ -12,6 +12,7 @@ import { createEffects } from '../play/effects';
 import { createSongMemory } from '../scores/songMemory';
 import { ENDING, orbitOf, stretchOf, type Stretch, type Taken } from './ending';
 import { createLastStretch } from './lastStretch';
+import { createLightRing } from './lightRing';
 import { createOrbit } from './orbit';
 
 /**
@@ -47,8 +48,12 @@ const FOUND = {
 };
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
-/** And this far to the side, as the lens sees it, so that no note and no treasure covers him. */
-const ASIDE = { tall: { right: -0.55, up: 0.7 }, wide: { right: -1.7, up: 0.1 } };
+/**
+ * And this far to the side, as the lens sees it, so that no note and no treasure
+ * covers him. Once they have met there are no more notes ahead, and on a tall
+ * phone he crosses to that side, where there is room.
+ */
+const ASIDE = { tall: { right: 0.3, up: 0.75 }, met: { right: 3.05, up: 0.2 }, wide: { right: -1.7, up: 0.1 } };
 /**
  * The ground curves away ahead, and it takes some of the climb out of a rising
  * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
@@ -69,6 +74,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const found = chapter.run.createFound(kit);
   const effects = createEffects(world, uniforms, kit.disposer);
   const lastStretch = createLastStretch(kit, world);
+  const ring = createLightRing(kit);
   const staff = createStaffHud();
   const bar = createRunBar(layer, () => host.pause(), staff.node);
   bar.setVisible(false);
@@ -80,7 +86,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const newRun = () => createRunModel({ lights, score: written, startBeats: clock.beats });
   let model: RunModel = newRun();
   const orbit = createOrbit(kit, model.course.noteCount);
-  world.node.add(notes.node, effects.node, found.node, lastStretch.node, orbit.node);
+  world.node.add(notes.node, effects.node, found.node, lastStretch.node, ring.node, orbit.node);
   let memory = createSongMemory(written);
   let phase: RunPhase = 'waiting';
   let pilot: Autopilot | null = null;
@@ -93,6 +99,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let ground = clock.beats;
   /** What he shows of a jump that the breath has slowed down. */
   let floating = 0;
+  /** He took it from the ground: he goes up to meet it. */
+  let lifted = false;
   /** How bright every light was when the world held its breath. */
   let turnedOn = 0;
   let sung = false;
@@ -106,6 +114,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let speed = 0;
   let nudge = 0;
   let aside = 0;
+  let crossed = 0;
   let hopped = 0;
   /** Last thing that hit him or was sent away, for the debug moments. */
   let lastHit: CourseHazard['form'] | 'shielded' | null = null;
@@ -251,6 +260,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     turnedOn = 0;
     ground = model.beats;
     floating = model.jumper.height;
+    lifted = floating < ENDING.lift && !calm();
+    cheer = 1.6;
     bar.setHint(false);
     // Nobody jumps any more; his feet still come down by themselves.
     model.release();
@@ -267,7 +278,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const { from, to } = ENDING.ring;
     if (finaleTime < from || turnedOn >= Math.PI) return;
     if (turnedOn === 0) world.emitWave(world.travel, 0, 2);
-    turnedOn = Math.min(Math.PI, 0.05 + ((finaleTime - from) / (to - from)) * Math.PI);
+    // It leaves slowly, while he is near; the far side it takes at a run.
+    turnedOn = Math.min(Math.PI, 0.05 + clamp01((finaleTime - from) / (to - from)) ** 1.5 * Math.PI);
     const reach = Math.cos(turnedOn);
     const x = Math.sin(world.travel);
     const y = Math.cos(world.travel);
@@ -362,7 +374,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const rate = finaleTime < breath * 0.75 ? slow : breathPace * (1 - smoothstep(breath * 0.75, still, finaleTime));
     ground += (seconds * rate * written.bpm) / 60;
     const down = model.jumper.height;
-    if (floating > down) floating += (down - floating) * (1 - Math.exp(-seconds * (finaleTime < breath ? 1.2 : 11)));
+    if (lifted && finaleTime < breath) floating += (ENDING.lift - floating) * (1 - Math.exp(-seconds * 7));
+    else if (floating > down) floating += (down - floating) * (1 - Math.exp(-seconds * (finaleTime < breath ? 1.2 : 11)));
     else floating = down;
     return (rate * written.bpm) / 60;
   };
@@ -415,7 +428,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     motion.height = ended ? (landed ? hop(still) : floating) : jumper.height;
     motion.floor = ended ? 0 : jumper.floor;
     motion.jumps = ended ? 0 : jumper.jumpsUsed;
-    motion.velocityY = ended ? 0 : jumper.velocityY;
+    motion.velocityY = !ended ? jumper.velocityY : landed || motion.height < 0.01 ? 0 : finaleTime < ENDING.breath ? -180 : 380;
     motion.grounded = ended ? motion.height < 0.01 : jumper.grounded;
     motion.hitLockSeconds = model.hitLock;
     motion.landingLockSeconds = ended ? 0 : model.landingLock;
@@ -481,11 +494,15 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const wantsAside = guarding ? 0 : near;
     aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
     if (aside > 0) {
-      if (aside < 0.02 && wantsAside === 0) aside = 0;
+      if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
       // A phone held sideways has room for him; a tall one would cut him off.
-      const place = rig.camera.aspect > 1.2 ? ASIDE.wide : ASIDE.tall;
+      const { tall, met, wide } = ASIDE;
+      const isWide = rig.camera.aspect > 1.2;
+      crossed += ((phase === 'finale' && !isWide ? 1 : 0) - crossed) * (1 - Math.exp(-seconds * 4.5));
+      const toRight = isWide ? wide.right : mix(tall.right, met.right, crossed);
+      const toTop = isWide ? wide.up : mix(tall.up, met.up, crossed);
       lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
-      shark.node.position.set(0, place.up * aside, 0).addScaledVector(lensRight, place.right * aside);
+      shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
     }
     effects.shield = guarding ? 1 : 0;
     const solid = model.invulnerable > 0.15 ? 0.86 : 1;
@@ -512,8 +529,9 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     hazards.update(model.course, seconds, retreat, ground, still);
     lastStretch.update(
       phase === 'waiting' ? -Infinity : stage.hero.motion.beats,
-      world.travel, seconds, ended ? smoothstep(0, 0.6, finaleTime) : 0, rig.camera, still
+      world.travel, seconds, ended ? smoothstep(0.1, 0.8, finaleTime) : 0, rig.camera, still
     );
+    ring.update(ended ? turnedOn : 0, still);
     if (orbit.ready) orbit.update(finaleTime, clock.beats - stretch.theme, rig.camera, still);
     placeFound();
     found.update(uniforms.uTime.value, seconds, rig.camera, still);

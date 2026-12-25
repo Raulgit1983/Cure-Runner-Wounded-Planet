@@ -10,12 +10,14 @@ import { phraseBeats, symbols } from '../game/notation';
 export const ENDING = {
   /** The world holds its breath: lights lower, everything slows down. */
   breath: 0.7,
-  breathLight: 0.78,
+  breathLight: 0.55,
   breathPace: 0.25,
   /** The ground has come to rest under him. */
   still: 1.15,
+  /** Who takes the object from the ground rises to it by himself, this high. */
+  lift: 0.8,
   /** The ring of light runs from his feet to the far side. */
-  ring: { from: 0.7, to: 2.6 },
+  ring: { from: 0.85, to: 4.7 },
   /** The camera leaves in two steps; Tiburoncín circles him in between. */
   halfWay: { from: 1.7, to: 3.1, at: 0.44 },
   loop: { from: 2.3, to: 4.3 },

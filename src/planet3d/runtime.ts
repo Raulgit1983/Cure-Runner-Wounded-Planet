@@ -1,5 +1,6 @@
-import { Group, ImageLoader, Scene, TextureLoader, WebGLRenderer, type Texture } from 'three';
+import { Group, ImageLoader, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from 'three';
 import type { PlayableCharacterId } from '@/game/content/playableCharacters';
+import { createFarSide, type FarShot } from './camera/farSide';
 import { createCameraRig, INTRO_SECONDS, INTRO_TITLE_SECONDS } from './camera/cameraRig';
 import { createVoyage } from './camera/voyage';
 import { createHero, createShark } from './characters';
@@ -99,6 +100,21 @@ export const preloadDrawings = async (urls: readonly string[]) => {
   await Promise.all(urls.map((url) => new ImageLoader().loadAsync(url)));
 };
 
+/** Places on the camera's way out that each shot passes, as shares of it. See `thinOut`. */
+const WAY_OUT: Readonly<Record<FarShot, readonly number[]>> = {
+  none: [],
+  opening: [0, 1, 0, 0.3, 0.55, 0.8, 1],
+  near: [0, 0.2, 0.4, 0.6],
+  far: [0.32, 0.5, 0.75, 1],
+  out: [1, 1]
+};
+/** Where the first half of the way out ends. */
+const HALF_OUT = 0.43;
+/** The limit of the design for one picture. */
+const MOST_TRIANGLES = 150_000;
+
+const places = (count: number) => Array.from({ length: count }, () => new Vector3());
+
 const deviceMemory = () => (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
 
 /** Phones that say they are small start one or two steps down the ladder. */
@@ -195,10 +211,35 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     let running = false;
     rig.introTime = 0;
 
+    /** Shots from far away show a whole world: what its far side hides is left out. */
+    const farSide = createFarSide();
+    const wayOut = { none: [], opening: places(7), near: places(4), far: places(4), out: places(2) } satisfies Record<FarShot, Vector3[]>;
+    /** This shot was over the limit, so the world drops its smallest ink. */
+    let lighter = false;
+    const thinOut = () => {
+      if (!world) return;
+      const { away } = rig;
+      const travelling = voyage.phase === 'leaving' || voyage.phase === 'arriving';
+      const shot: FarShot = away <= 0 ? 'none' : rig.opening > 0 || (travelling && away < 0.999) ? 'opening' : away > 0.999 ? 'out' : away > HALF_OUT ? 'far' : 'near';
+      const from = wayOut[shot];
+      for (let i = 0; i < from.length; i += 1) rig.onTheWay(WAY_OUT[shot][i], from[i]);
+      // To and from another world the camera goes on, straight back.
+      if (shot === 'opening' || shot === 'out') from[1].multiplyScalar(1.6);
+      // And it can leave from anywhere: from the entry card, for example.
+      if (shot === 'opening') from[2].copy(rig.camera.position);
+      farSide.update(world.ground, shot, from);
+      const heavy = away > 0.02 && (lighter || renderer.info.render.triangles > MOST_TRIANGLES);
+      if (heavy !== lighter) {
+        lighter = heavy;
+        world.setDetail(detail());
+      }
+    };
+    const detail = () => (lighter && ladder.settings.detail === 0 ? 1 : ladder.settings.detail);
+
     const applyQuality = () => {
       hero.castShadow = ladder.settings.castShadow;
       particles = ladder.settings.particles * (options.reducedMotion() ? 0.5 : 1);
-      world?.setDetail(ladder.settings.detail);
+      world?.setDetail(detail());
       pipeline.setSize(width, height, ladder.settings);
     };
 
@@ -242,6 +283,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       frame.heroId = hero.id;
       frame.beats = clock.beats;
       world.place(frame);
+      thinOut();
       hero.update(time, seconds, rig.camera, calm);
       shark.update(time, seconds, hero.motion.height, rig.camera, calm);
       player?.place(seconds);
@@ -377,6 +419,8 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     };
     const unmount = () => {
       player = null;
+      farSide.clear();
+      lighter = false;
       if (world) scene.remove(world.node);
       scene.add(nowhere);
       world = null;

@@ -2,11 +2,14 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CustomBlending,
   DynamicDrawUsage,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   ShaderMaterial,
   Vector3,
   type PerspectiveCamera
@@ -36,7 +39,7 @@ export interface Glyphs {
   end(): void;
 }
 
-type PartId = 'full' | 'open' | 'whole' | 'bar' | 'flag';
+type PartId = 'full' | 'open' | 'whole' | 'bar' | 'flag' | 'halo';
 type Point = readonly [number, number];
 
 const STEM = { left: 0.33, right: 0.5, foot: 0.1, top: 2.5 };
@@ -105,7 +108,9 @@ const create: Record<PartId, () => BufferGeometry> = {
       FLAG,
       FLAG.map((_, i): Point => (i % 2 ? [0.8, 0.6] : [-0.8, -0.6])),
       [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7]
-    )
+    ),
+  /** Light around a head that sounds. */
+  halo: () => shape([[-1, -1], [1, -1], [1, 1], [-1, 1]], [[0, 0], [0, 0], [0, 0], [0, 0]], [0, 1, 2, 0, 2, 3])
 };
 
 export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs => {
@@ -132,19 +137,18 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
     new ShaderMaterial({
       name: 'planet3d-glyph',
       side: 2,
-      uniforms: { uDetail: uniforms.uDetail, uProgress: uniforms.uProgress },
+      uniforms: { uDetail: uniforms.uDetail },
       vertexShader: vertexShader(false),
       fragmentShader: /* glsl */ `
-        uniform sampler2D uDetail; uniform float uProgress;
+        uniform sampler2D uDetail;
         varying float vGlow; varying vec2 vAt;
         void main() {
           float marks = texture2D(uDetail, vAt * 0.35 + 0.2).r;
           float high = smoothstep(-0.4, 0.4, vAt.y + vAt.x * 0.3);
+          // Always a full gold: white is only for the one that sounds.
           vec3 gold = mix(vec3(0.93, 0.50, 0.09), vec3(1.0, 0.78, 0.26), high);
-          // Paler against the orange dawn, as on the path.
-          gold = mix(gold, mix(vec3(1.0, 0.68, 0.20), vec3(1.0, 0.90, 0.52), high), smoothstep(0.62, 0.84, uProgress));
           gold *= 1.0 - marks * 0.22;
-          vec3 sounding = vec3(1.25, 1.18, 0.86);
+          vec3 sounding = vec3(1.45, 1.40, 1.16);
           gl_FragColor = vec4(mix(gold * 0.98, sounding, clamp(vGlow, 0.0, 1.0)), 1.0);
         }`
     })
@@ -159,18 +163,39 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
     })
   );
 
+  const halo = disposer.add(
+    new ShaderMaterial({
+      name: 'planet3d-glyph-halo',
+      transparent: true,
+      depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      vertexShader: vertexShader(false),
+      fragmentShader: /* glsl */ `
+        varying float vGlow; varying vec2 vAt;
+        void main() {
+          float r = length(vAt);
+          float cover = (smoothstep(1.0, 0.1, r) * 0.75 + smoothstep(0.10, 0.02, abs(r - 0.72)) * 0.55) * clamp(vGlow, 0.0, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.80, 0.36) * cover, cover * 0.7);
+        }`
+    })
+  );
+
   const node = new Group();
-  const capacities: Record<PartId, number> = { full: heads, open: 40, whole: 16, bar: heads * 2, flag: heads };
+  const capacities: Record<PartId, number> = { full: heads, open: 40, whole: 16, bar: heads * 2, flag: heads, halo: 24 };
   const createPart = (id: PartId) => {
     const capacity = capacities[id];
     const geometry = disposer.add(create[id]());
     const glow = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage);
     geometry.setAttribute('aGlow', glow);
-    const front = new InstancedMesh(geometry, body, capacity);
-    const line = new InstancedMesh(geometry, ink, capacity);
+    const light = id === 'halo';
+    const front = new InstancedMesh(geometry, light ? halo : body, capacity);
+    // Light has no ink line.
+    const line = light ? front : new InstancedMesh(geometry, ink, capacity);
     line.instanceMatrix = front.instanceMatrix;
     front.instanceMatrix.setUsage(DynamicDrawUsage);
-    for (const mesh of [line, front]) {
+    for (const mesh of light ? [front] : [line, front]) {
       mesh.frustumCulled = false;
       mesh.visible = false;
       disposer.add(mesh);
@@ -183,7 +208,8 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
     open: createPart('open'),
     whole: createPart('whole'),
     bar: createPart('bar'),
-    flag: createPart('flag')
+    flag: createPart('flag'),
+    halo: createPart('halo')
   };
   const everyPart = Object.values(parts);
 
@@ -214,6 +240,13 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
     part.count += 1;
   };
   const xs = new Float32Array(4);
+  /** Behind the note, so that its shape stays written on top of the light. */
+  const shineAt = (x: number, y: number, size: number, glow: number) => {
+    if (glow < 0.02) return;
+    origin.addScaledVector(out, -0.12);
+    put('halo', x, y, 1.9 * (0.6 + 0.4 * glow), 1.9 * (0.6 + 0.4 * glow), size, glow);
+    origin.addScaledVector(out, 0.12);
+  };
 
   return {
     node,
@@ -234,6 +267,7 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
       if (count === 1) {
         const glow = glows[0];
         const swell = 1 + 0.32 * glow;
+        shineAt(0, base, size, glow);
         put(spec.head === 'whole' ? 'whole' : spec.head === 'open' ? 'open' : 'full', 0, base, swell, swell, size, glow);
         if (spec.head !== 'whole') put('bar', STEM.left, base + STEM.foot, STEM.right - STEM.left, STEM.top - STEM.foot, size, glow);
         if (lone) put('flag', 0, base, 1, 1, size, glow);
@@ -245,6 +279,7 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
       for (let i = 0; i < count; i += 1) {
         xs[i] = x;
         x += spec.heads[i].beats >= 0.5 ? NEXT_HEAD.eighth : NEXT_HEAD.sixteenth;
+        shineAt(xs[i], steps[i] * STEP, size, glows[i]);
         put('full', xs[i], steps[i] * STEP, 1 + 0.32 * glows[i], 1 + 0.32 * glows[i], size, glows[i]);
       }
       const span = xs[count - 1];
