@@ -47,6 +47,8 @@ const FOUND = {
 };
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
+/** And this close when they meet the object, or he would hide behind it. */
+const ROOM_FOR_IT = 0.3;
 /**
  * The ground curves away ahead, and it takes some of the climb out of a rising
  * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
@@ -470,7 +472,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     rig.nudge = still ? 0 : nudge;
     shark.cheer += ((cheer > 0 ? 0.75 : 0) - shark.cheer) * (1 - Math.exp(-seconds * 5));
     const guarding = model.shield && phase === 'running';
-    const beside = Math.max(guarding ? 1 : 0, phase === 'finale' && finaleTime < ENDING.loop.from ? SIDE_BY_SIDE : arriving * SIDE_BY_SIDE);
+    const beside = Math.max(guarding ? 1 : 0, phase === 'finale' ? ROOM_FOR_IT : arriving * (stretch.meet - model.beats < 3 ? ROOM_FOR_IT : SIDE_BY_SIDE));
     shark.closeness += (beside - shark.closeness) * (1 - Math.exp(-seconds * 3.4));
     effects.shield = guarding ? 1 : 0;
     const solid = model.invulnerable > 0.15 ? 0.86 : 1;

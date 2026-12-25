@@ -41,6 +41,10 @@
   background: rgba(17, 19, 43, 0.85);
 }
 
+.planet3d__travel[data-filmed="true"][data-failed="true"] .planet3d__travel-title {
+  font-size: 26px;
+}
+
 @keyframes planet3d-late {
   to {
     opacity: 1;
