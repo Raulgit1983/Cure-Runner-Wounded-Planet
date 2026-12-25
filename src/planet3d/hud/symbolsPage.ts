@@ -204,7 +204,10 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
   const paintAll = () => {
     for (const { symbol, picture } of cards) {
       const sheet = penOf(picture);
-      if (sheet) drawCentred(sheet.pen, symbol, sheet.width / 2, sheet.height / 2, Math.min(13, sheet.height / 3.3), -1);
+      if (!sheet) continue;
+      const { pen, width, height } = sheet;
+      const { left, right } = inkBox(symbol);
+      drawCentred(pen, symbol, width / 2, height / 2, Math.min(13, height / 3.3, (width - 4) / (right - left)), -1);
     }
     paint();
   };

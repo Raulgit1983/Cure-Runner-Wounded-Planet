@@ -68,7 +68,8 @@
 
 .symbols-page__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* As wide as its longest name asks for: "semicorcheas" must not be cut. */
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   gap: 8px;
 }
 
@@ -110,6 +111,23 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
+}
+
+@media (max-width: 380px) {
+  .symbols-page__card {
+    grid-template-columns: 46px 1fr;
+    gap: 4px;
+    padding: 5px 6px;
+  }
+
+  .symbols-page__picture {
+    width: 46px;
+    height: 36px;
+  }
+
+  .symbols-page__name {
+    font-size: 14px;
+  }
 }
 
 /* A phone on its side: the board on the left, the symbols on the right. */
