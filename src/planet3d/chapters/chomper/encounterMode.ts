@@ -239,7 +239,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       songFrom = from;
       songBeats = last.beat + last.beats;
       lastBar = -1;
-      songLights.write(song, homesFor(rig.camera), rig.camera.aspect < 1);
+      songLights.write(song, homesFor(rig.camera), rig.camera.aspect < 0.65);
       shownBeat = clock.beats - from;
       restSeconds = Math.max(REST_SECONDS, ((from + songBeats - clock.beats) * 60) / written.bpm);
       host.music()?.finale(from, song);
@@ -413,7 +413,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     step,
     place(seconds) {
       const { value: time } = kit.uniforms.uTime;
-      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1 });
+      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1, laid: over === 'won' && calm() && shownBeat >= 0 });
       const rings = clock.beats < ringsUntil;
       const show = meeting.left > 0 || rings || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;

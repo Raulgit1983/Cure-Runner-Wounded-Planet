@@ -21,7 +21,7 @@ import { fourSongs } from '../../scores/fourSongs';
  */
 export interface SongLights {
   readonly node: Group;
-  /** Lays the song out; nothing shines yet. `upright`: the screen is taller than wide. */
+  /** Lays the song out; nothing shines yet. `upright`: the screen of a phone held upright. */
   write(notes: readonly EndingNote[], homeOf: (line: number) => TuneHome, upright: boolean): void;
   clear(): void;
   /** `beat`: how far the song is. */

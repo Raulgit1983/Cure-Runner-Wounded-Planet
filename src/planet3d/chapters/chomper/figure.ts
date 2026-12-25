@@ -30,6 +30,8 @@ export interface FigureView {
   wide: boolean;
   /** Seconds since the last note, -1 before. */
   resting: number;
+  /** Reduced motion: in this picture he already lies on the shore. */
+  laid: boolean;
 }
 export interface ArenaFigure {
   readonly node: Group;
@@ -87,7 +89,9 @@ const BITE_LIFT = 0.34;
 /** Reduced motion: he leans towards the hero, he does not cross the picture. */
 const CALM_REACH = 0.32;
 
-const choose = (s: ChomperSnapshot, { entry, resting }: FigureView): Act => {
+const choose = (s: ChomperSnapshot, { entry, resting, calm, laid }: FigureView): Act => {
+  // Reduced motion: he shows himself, and the next picture has him asleep. No way down.
+  if (resting >= 0 && calm) return laid ? acts.asleep : acts.still;
   if (resting >= 0) return resting < 0.7 ? acts.still : resting < 1.6 ? acts.settling : acts.asleep;
   if (s.phase === 'warning') return s.attack === 'low-wave' ? acts.lowWarn : s.attack === 'high-burst' ? (s.phaseProgress < 0.8 ? acts.highWarn : acts.highStrike) : acts.biteWarn;
   if (s.phase === 'attack') {
@@ -130,6 +134,7 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
   ];
   const mouth = new Vector3();
   let lit = 0;
+  let wasLaid = false;
 
   /** Moves a neck by its head; the coil stays where it is. */
   const pull = (control: number, x: number, y: number, z: number) => {
@@ -203,6 +208,11 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
       node.position.y = -PLANET_RADIUS * grown;
       if (seconds > 0) {
         const rate = calm ? act.rate * 0.7 : act.rate;
+        const { laid } = view;
+        if (laid && !wasLaid) {
+          points.set(act.pose);
+          speeds.fill(0);
+        }
         for (let i = 0; i < points.length; i += 1) spring(points, speeds, i, act.pose[i], rate, seconds);
         lit += (s.notes / 6 - lit) * (1 - Math.exp(-seconds * 2.5));
       }
@@ -222,6 +232,12 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
         pull(0, (ahead - shown[0]) * grip, (Math.max(0.4, heightOf(point.y)) + BITE_LIFT - shown[1]) * grip, -shown[2] * grip);
       }
       for (const entry of heads) poseHead(entry, act, s, view);
+      if (view.laid && !wasLaid && seconds > 0) {
+        // The heads run to the end of their turn before anybody sees them.
+        const ahead = { ...view, seconds: 1 / 30 };
+        for (let i = 0; i < 60; i += 1) for (const entry of heads) poseHead(entry, act, s, ahead);
+      }
+      if (seconds > 0) wasLaid = view.laid;
 
       body.lit = lit;
       body.throat = s.attack === 'high-burst' && s.phase === 'warning' ? clamp01(s.phaseProgress / 0.8) : 0;
