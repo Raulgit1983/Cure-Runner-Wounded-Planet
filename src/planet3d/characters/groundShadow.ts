@@ -7,14 +7,14 @@ import type { Disposer } from '../render/disposer';
  * lays the pose's own silhouette on the curved ground, away from the moon light.
  * It replaces a shadow map: same read, one quad, and the shape is Mateo's.
  */
-const groundVertex = /* glsl */ `
+const groundVertex = (follow: boolean) => /* glsl */ `
   varying vec2 vUv;
   uniform vec3 uCentre; uniform vec3 uAcross; uniform vec3 uAway; uniform float uLift;
   void main() {
     vUv = uv;
     vec3 p = uCentre + uAcross * position.x + uAway * position.y;
     p.y = sqrt(max(0.0, ${(PLANET_RADIUS * PLANET_RADIUS).toFixed(1)} - p.x * p.x - p.z * p.z)) + uLift;
-    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * ${follow ? 'modelMatrix * ' : ''}vec4(p, 1.0);
   }
 `;
 
@@ -22,6 +22,10 @@ export interface GroundShadow {
   readonly blob: Mesh;
   readonly cast: Mesh;
   castEnabled: boolean;
+  /** Height of what the shadow lies on: 0, or the top of a ledge. */
+  floor: number;
+  /** Height of the body now against its rest: a squashed one is lower and wider. */
+  squash: number;
   /** `x`/`z` on the ground, `height` above it, `size` of the drawing. */
   update(x: number, z: number, height: number, strength?: number, scale?: number): void;
   setSilhouette(texture: Texture): void;
@@ -35,6 +39,8 @@ export const createGroundShadow = (
     footline: number;
     across: Vector3;
     away: Vector3;
+    /** Goes where its parent is moved, turned and scaled. Without it: always on the planet's own ground. */
+    follow?: boolean;
   },
   silhouette: Texture,
   disposer: Disposer
@@ -58,7 +64,7 @@ export const createGroundShadow = (
         side: DoubleSide,
         depthWrite: false,
         uniforms: blobUniforms,
-        vertexShader: groundVertex,
+        vertexShader: groundVertex(options.follow === true),
         fragmentShader: `
           uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
           void main() {
@@ -89,7 +95,7 @@ export const createGroundShadow = (
         side: DoubleSide,
         depthWrite: false,
         uniforms: castUniforms,
-        vertexShader: groundVertex,
+        vertexShader: groundVertex(options.follow === true),
         fragmentShader: `
           uniform sampler2D uMap; uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
           void main() {
@@ -105,6 +111,8 @@ export const createGroundShadow = (
   blob.renderOrder = 5;
   cast.renderOrder = 5;
   let castEnabled = true;
+  let floor = 0;
+  let squash = 1;
 
   return {
     blob,
@@ -116,12 +124,27 @@ export const createGroundShadow = (
       castEnabled = value;
       cast.visible = value;
     },
+    get floor() {
+      return floor;
+    },
+    set floor(value) {
+      floor = value;
+      blobUniforms.uLift.value = 0.075 + value;
+      castUniforms.uLift.value = 0.07 + value;
+    },
+    get squash() {
+      return squash;
+    },
+    set squash(value) {
+      squash = value;
+    },
     setSilhouette(texture) {
       castUniforms.uMap.value = texture;
     },
     update(x, z, height, strength = 1, scale = 1) {
       const near = Math.exp(-height * 0.7);
-      const size = options.width * scale * (0.65 + 0.35 * near);
+      const wide = 1 / Math.sqrt(squash);
+      const size = options.width * scale * wide * (0.65 + 0.35 * near);
       blobUniforms.uCentre.value.set(x, 0, z);
       blobUniforms.uAcross.value.set(size, 0, 0);
       blobUniforms.uAway.value.set(0, 0, -size * 0.62);
@@ -129,8 +152,8 @@ export const createGroundShadow = (
       castUniforms.uCentre.value
         .set(x, 0, z)
         .addScaledVector(options.away, (height / options.canvas) * scale);
-      castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas * scale);
-      castUniforms.uAway.value.copy(options.away).multiplyScalar(scale);
+      castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas * scale * wide);
+      castUniforms.uAway.value.copy(options.away).multiplyScalar(scale * squash);
       castUniforms.uStrength.value = 0.5 * (0.35 + 0.65 * near) * strength;
     }
   };
