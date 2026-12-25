@@ -1,110 +1,118 @@
 import {
-  AdditiveBlending,
-  BackSide,
   BufferAttribute,
   BufferGeometry,
-  Color,
   DynamicDrawUsage,
   Group,
   InstancedBufferAttribute,
+  InstancedBufferGeometry,
   InstancedMesh,
-  LineBasicMaterial,
-  LineSegments,
   Matrix4,
-  PlaneGeometry,
+  Mesh,
   Points,
-  ShaderMaterial,
   Vector3
 } from 'three';
-import type { CourseNote, CourseView, CreateNoteField } from '../contracts';
-import { PLANET_RADIUS, planetPalette } from '../content/worldConfig';
+import type { CourseNote, CourseView, CreateNoteField, SymbolId } from '../contracts';
+import { PLANET_RADIUS } from '../content/worldConfig';
 import { clamp01, smoothstep } from '../core/random';
 import { symbols } from '../game/notation';
-import { lightingGlsl } from '../render/inkMaterials';
-import { BEAM, HEAD, partGeometry, STEM, type PartId } from './shapes';
+import { bandOf, BEAM, DOT, dotRaise, engrave, SPACE, staffStep, STEM, type Engraving } from './engrave';
+import { createNoteMaterials } from './noteMaterials';
+import { partGeometry, type PartId } from './shapes';
 
 /**
  * The music, written on the path as it is written on paper. Heads stand on
- * their beats, so the distance between two of them is the time between them.
- * First version by the integrator; the notation builder owns it from here.
+ * their beats, so the distance between two of them is the time between them,
+ * and as high as they sound. A head that is caught gives light for exactly as
+ * long as it is heard; then the symbol sinks into the ground it lit.
  */
-const CAPACITY: Record<PartId, number> = { headFull: 64, headOpen: 20, headWhole: 12, bar: 120, flag: 12, rest: 8 };
+const CAPACITY: Record<PartId, number> = { headFull: 64, headOpen: 16, headWhole: 8, bar: 120, flag: 16, rest: 8 };
 const HALOS = 96;
-const BANDS = 48;
-const BAND_STEP = 0.5;
-/** Where the opening and the finale are seen from; opposite the moon. */
-const TOWARDS_VIEWER = new Vector3(-0.9, 0, 0.44);
-const REST_HEIGHT = 1.5;
+const THREADS = 64;
+const BANDS = 64;
+
+/** World size of a head. Semicorcheas stand closer, so theirs are a little smaller. */
+const HEAD = 0.46;
+const SMALL_HEAD = 0.41;
+/** Beats ahead at which a symbol starts to grow, behind the horizon. */
+const APPEARS = 9;
+const GROWN = 6.5;
+/** Beats a missed symbol stays behind the hero. */
+const LEAVES = 2.6;
+/** Beats a caught one takes to sink once its value has been heard. */
+const SINKS = 0.3;
 /** Single symbols lean this far towards the camera. Groups lie in the track. */
 const YAW = 0.42;
-const TONE = { gold: 0, caught: 1, grey: 2 } as const;
+/** A rest has no pitch: it always hangs at the same height. */
+const REST_HEIGHT = 1.5;
+const REST_SIZE = 0.9;
+/** Its own pale colour, see `noteMaterials.ts`. */
+const REST_TONE = 2;
+/** Of a held note on the ground: half its width, its height, and one piece of it. */
+const BAND = { half: 0.24, high: 0.05, piece: 0.5 };
+/** Mark on the ground under every other head: this is its place in the bar. */
+const FOOT = 0.085;
+/** Where the opening and the finale are seen from; opposite the moon. */
+const TOWARDS_VIEWER = new Vector3(-0.9, 0, 0.44);
 
-export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
-  const material = disposer.add(
-    new ShaderMaterial({
-      name: 'planet3d-note',
-      uniforms: { ...uniforms },
-      vertexShader: /* glsl */ `
-        attribute float aTone;
-        varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying float vTone;
-        void main() {
-          mat4 place = modelMatrix * instanceMatrix;
-          vec4 world = place * vec4(position, 1.0);
-          vWorld = world.xyz; vLocal = position; vTone = aTone;
-          vNormalW = normalize(mat3(place) * normal);
-          gl_Position = projectionMatrix * viewMatrix * world;
-        }`,
-      fragmentShader: /* glsl */ `
-        ${lightingGlsl}
-        uniform sampler2D uDetail;
-        varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying float vTone;
-        void main() {
-          vec3 n = normalize(vNormalW);
-          vec3 view = normalize(cameraPosition - vWorld);
-          vec3 marks = texture2D(uDetail, vLocal.xy * 0.75 + 0.2).rgb;
-          vec3 gold = mix(vec3(0.90, 0.46, 0.07), vec3(1.0, 0.74, 0.22), smoothstep(-0.45, 0.5, vLocal.y + vLocal.x * 0.4));
-          // Against the orange dawn: paler, creamier, a thicker line around it.
-          float dawn = smoothstep(0.62, 0.84, uProgress) * (1.0 - 0.75 * uGlory.y);
-          gold = mix(gold, mix(vec3(1.0, 0.64, 0.17), vec3(1.0, 0.89, 0.50), smoothstep(-0.4, 0.35, vLocal.y + vLocal.x * 0.4)), dawn);
-          gold = mix(gold, vec3(1.0, 0.90, 0.62), clamp(vTone, 0.0, 1.0));
-          float grey = clamp(vTone - 1.0, 0.0, 1.0);
-          gold = mix(gold, vec3(0.27, 0.33, 0.52), grey);
-          gold *= 1.0 - marks.x * mix(0.30, 0.18, dawn);
-          vec3 lit = pencilLight(gold, n, view, marks) * 0.5;
-          float front = clamp(dot(n, view), 0.0, 1.0);
-          // Lit from inside: this is what the bloom picks up.
-          vec3 colour = lit + (gold * (0.76 + 0.10 * dawn + 0.26 * uPulse) + vec3(0.46, 0.30, 0.10) * pow(front, 6.0)) * (1.0 - 0.6 * grey);
-          gl_FragColor = vec4(colour, 1.0);
-        }`
-    })
-  );
-  const ink = disposer.add(
-    new ShaderMaterial({
-      name: 'planet3d-note-ink',
-      side: BackSide,
-      uniforms: { uInk: { value: new Color(planetPalette.ink) }, uProgress: uniforms.uProgress },
-      vertexShader: /* glsl */ `
-        uniform float uProgress;
-        attribute vec3 aHull;
-        void main() {
-          mat4 place = modelMatrix * instanceMatrix;
-          vec4 world = place * vec4(position, 1.0);
-          float away = distance(cameraPosition, world.xyz);
-          world.xyz += normalize(mat3(place) * aHull) * (0.016 + away * 0.0012) * (1.0 + 0.45 * smoothstep(0.62, 0.84, uProgress)) * min(1.0, length(place[2].xyz));
-          gl_Position = projectionMatrix * viewMatrix * world;
-        }`,
-      fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
-    })
-  );
+/** One symbol as it stands on the path. Worked out once, when it first appears. */
+interface Standing {
+  symbol: SymbolId;
+  /** World size of its heads. */
+  unit: number;
+  /** Beat of the frame it is drawn in: its head, or the middle of its group. */
+  middle: number;
+  xs: number[];
+  ys: number[];
+  engraving: Engraving;
+  dot: number;
+  /** Beat at which each head was seen caught; Infinity until then. */
+  touched: number[];
+}
 
+const standing = (notes: readonly CourseNote[], first: number, count: number, course: CourseView): Standing => {
+  const lead = notes[first];
+  const { symbol } = lead;
+  const unit = symbols[symbol].beams.length > 1 ? SMALL_HEAD : HEAD;
+  const middle = (lead.beat + notes[first + count - 1].beat) / 2;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const { beat, height } = notes[first + i];
+    const turn = (beat - middle) * course.beatAngle;
+    // Alone it turns about its own head; a group is measured from the ground.
+    xs.push(count === 1 ? 0 : (Math.sin(turn) * (PLANET_RADIUS + height)) / unit);
+    ys.push(count === 1 ? 0 : (Math.cos(turn) * (PLANET_RADIUS + height) - PLANET_RADIUS) / unit);
+  }
+  return {
+    symbol,
+    unit,
+    middle,
+    xs,
+    ys,
+    engraving: engrave(symbol, xs, ys),
+    dot: dotRaise(staffStep(lead.midi)),
+    touched: xs.map(() => Infinity)
+  };
+};
+
+/** The loose notes around the whole planet, in the opening and in the finale. */
+const loose = (symbol: SymbolId, xs: number[], ys: number[]) => ({ symbol, xs, ys, engraving: engrave(symbol, xs, ys) });
+const LOOSE = [loose('ee', [-1.1, 1], [-1.1, -0.75]), loose('e', [0], [-1]), loose('q', [0], [-1])];
+
+export const createNoteField: CreateNoteField = (kit) => {
+  const { disposer } = kit;
+  const materials = createNoteMaterials(kit);
   const node = new Group();
+  const changing = (count: number, size: number) =>
+    new InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(DynamicDrawUsage);
+
   const createPart = (id: PartId) => {
     const capacity = CAPACITY[id];
     const geometry = disposer.add(partGeometry[id]());
-    const tone = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage);
+    const tone = changing(capacity, 2);
     geometry.setAttribute('aTone', tone);
-    const body = new InstancedMesh(geometry, material, capacity);
-    const line = new InstancedMesh(geometry, ink, capacity);
+    const body = new InstancedMesh(geometry, materials.gold, capacity);
+    const line = new InstancedMesh(geometry, materials.ink, capacity);
     line.instanceMatrix = body.instanceMatrix;
     body.instanceMatrix.setUsage(DynamicDrawUsage);
     for (const mesh of [body, line]) {
@@ -127,92 +135,43 @@ export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
 
   // One soft halo per head, so gold still reads on the pale moon.
   const haloGeometry = disposer.add(new BufferGeometry());
-  const dynamic = (count: number, size: number) =>
-    new BufferAttribute(new Float32Array(count * size), size).setUsage(DynamicDrawUsage);
-  const haloPosition = dynamic(HALOS, 3);
-  const haloSize = dynamic(HALOS, 1);
-  const haloPower = dynamic(HALOS, 1);
+  const haloPosition = new BufferAttribute(new Float32Array(HALOS * 3), 3).setUsage(DynamicDrawUsage);
+  const haloLook = new BufferAttribute(new Float32Array(HALOS * 4), 4).setUsage(DynamicDrawUsage);
   haloGeometry.setAttribute('position', haloPosition);
-  haloGeometry.setAttribute('aSize', haloSize);
-  haloGeometry.setAttribute('aPower', haloPower);
-  const pointScale = { value: 1 };
-  const halos = new Points(
-    haloGeometry,
-    disposer.add(
-      new ShaderMaterial({
-        name: 'planet3d-note-halo',
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        uniforms: { uPulse: uniforms.uPulse, uProgress: uniforms.uProgress, uPointScale: pointScale },
-        vertexShader: /* glsl */ `
-          uniform float uPointScale; uniform float uPulse; attribute float aSize; attribute float aPower;
-          varying float vPower;
-          void main() {
-            vPower = aPower;
-            vec4 view = viewMatrix * vec4(position, 1.0);
-            gl_Position = projectionMatrix * view;
-            gl_PointSize = min(aSize * (1.0 + 0.16 * uPulse) * uPointScale / -view.z, 220.0);
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform float uProgress; varying float vPower;
-          void main() {
-            float r = length(gl_PointCoord - 0.5) * 2.0;
-            gl_FragColor = vec4(vec3(1.0, 0.62, 0.20) * exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r) * 0.42 * vPower * (1.0 - 0.6 * smoothstep(0.62, 0.84, uProgress)), 1.0);
-          }`
-      })
-    )
-  );
+  haloGeometry.setAttribute('aLook', haloLook);
+  const halos = new Points(haloGeometry, materials.halo);
   halos.frustumCulled = false;
   halos.renderOrder = 6;
   halos.onBeforeRender = (renderer, _scene, camera) => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.domElement.height;
-    pointScale.value = height * camera.projectionMatrix.elements[5] * 0.5;
+    materials.pointScale.value = height * camera.projectionMatrix.elements[5] * 0.5;
   };
 
-  // A thread from each head to the ground: its length is the pitch.
-  const threadGeometry = disposer.add(new BufferGeometry());
-  const threadPosition = dynamic(HALOS * 2, 3);
-  threadGeometry.setAttribute('position', threadPosition);
-  const threads = new LineSegments(
-    threadGeometry,
-    disposer.add(new LineBasicMaterial({ color: '#fff5ea', transparent: true, opacity: 0.35, depthWrite: false }))
-  );
+  const threadGeometry = disposer.add(new InstancedBufferGeometry());
+  threadGeometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0]), 3));
+  threadGeometry.setIndex([0, 1, 2, 1, 3, 2]);
+  const threadFoot = changing(THREADS, 4);
+  const threadHead = changing(THREADS, 4);
+  threadGeometry.setAttribute('aFoot', threadFoot);
+  threadGeometry.setAttribute('aHead', threadHead);
+  const threads = new Mesh(threadGeometry, materials.thread);
   threads.frustumCulled = false;
+  threads.renderOrder = 4;
 
-  // A band on the ground as long as the note lasts, under the feet that hear it.
-  const bandGeometry = disposer.add(new PlaneGeometry(1, 0.34).rotateX(-Math.PI / 2));
-  const bandTone = new InstancedBufferAttribute(new Float32Array(BANDS), 1).setUsage(DynamicDrawUsage);
-  bandGeometry.setAttribute('aTone', bandTone);
-  const bands = new InstancedMesh(
-    bandGeometry,
-    disposer.add(
-      new ShaderMaterial({
-        name: 'planet3d-note-band',
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -8,
-        uniforms: { uDetail: uniforms.uDetail },
-        vertexShader: `
-          attribute float aTone; varying float vTone; varying vec2 vAt;
-          void main() {
-            vTone = aTone; vAt = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-          }`,
-        fragmentShader: `
-          uniform sampler2D uDetail; varying float vTone; varying vec2 vAt;
-          void main() {
-            float edge = smoothstep(0.0, 0.16, min(vAt.y, 1.0 - vAt.y));
-            float marks = texture2D(uDetail, vAt * vec2(1.0, 0.34)).r;
-            gl_FragColor = vec4(vec3(1.0, 0.72, 0.24), edge * vTone * (1.0 - marks * 0.5));
-          }`
-      })
-    ),
-    BANDS
+  // A low strip with slanted sides: seen from far along the ground it still shows.
+  const bandGeometry = disposer.add(new BufferGeometry());
+  const section = [[-0.5, 0], [-0.44, 1], [0.44, 1], [0.5, 0]];
+  bandGeometry.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array(section.flatMap(([z, y]) => [-0.5, y, z, 0.5, y, z])), 3)
   );
+  bandGeometry.setIndex([0, 1, 2].flatMap((k) => [k * 2, k * 2 + 2, k * 2 + 1, k * 2 + 1, k * 2 + 2, k * 2 + 3]));
+  const bandSpan = changing(BANDS, 4);
+  const bandState = changing(BANDS, 4);
+  bandGeometry.setAttribute('aSpan', bandSpan);
+  bandGeometry.setAttribute('aState', bandState);
+  const bands = new InstancedMesh(bandGeometry, materials.band, BANDS);
   bands.instanceMatrix.setUsage(DynamicDrawUsage);
   bands.frustumCulled = false;
   bands.renderOrder = 3;
@@ -225,6 +184,8 @@ export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
   const out = new Vector3();
   const origin = new Vector3();
   const spot = new Vector3();
+  const known = new WeakMap<CourseNote, Standing>();
+  let unit = HEAD;
   let spiral = 0;
   let spiralCount = 34;
   let haloCount = 0;
@@ -243,136 +204,193 @@ export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
     origin.copy(up).multiplyScalar(PLANET_RADIUS + height);
   };
   /** One part at (x, y) of the frame, stretched and slanted. In head widths. */
-  const put = (id: PartId, x: number, y: number, width: number, height: number, tone: number, slant = 0, thick = 1) => {
+  const put = (id: PartId, x: number, y: number, width: number, height: number, lit: number, grey: number, slant = 0, thick = 1) => {
     const part = parts[id];
     if (part.count >= part.capacity || width <= 0.002) return;
     const e = matrix.elements;
-    e[0] = right.x * width + up.x * slant;
-    e[1] = right.y * width + up.y * slant;
-    e[2] = right.z * width + up.z * slant;
-    e[4] = up.x * height;
-    e[5] = up.y * height;
-    e[6] = up.z * height;
-    e[8] = out.x * thick;
-    e[9] = out.y * thick;
-    e[10] = out.z * thick;
-    e[12] = origin.x + (right.x * x + up.x * y) * HEAD;
-    e[13] = origin.y + (right.y * x + up.y * y) * HEAD;
-    e[14] = origin.z + (right.z * x + up.z * y) * HEAD;
+    const wide = width * unit;
+    const high = height * unit;
+    const deep = thick * unit;
+    e[0] = right.x * wide + up.x * slant * unit;
+    e[1] = right.y * wide + up.y * slant * unit;
+    e[2] = right.z * wide + up.z * slant * unit;
+    e[4] = up.x * high;
+    e[5] = up.y * high;
+    e[6] = up.z * high;
+    e[8] = out.x * deep;
+    e[9] = out.y * deep;
+    e[10] = out.z * deep;
+    e[12] = origin.x + (right.x * x + up.x * y) * unit;
+    e[13] = origin.y + (right.y * x + up.y * y) * unit;
+    e[14] = origin.z + (right.z * x + up.z * y) * unit;
     part.body.setMatrixAt(part.count, matrix);
-    part.tone.setX(part.count, tone);
+    part.tone.setXY(part.count, lit, grey);
     part.count += 1;
   };
-  const halo = (at: Vector3, size: number, power: number) => {
-    if (haloCount >= HALOS || size * power <= 0.02) return;
+  /** Stem of head `index`. Its end hides inside the beam. */
+  const putStem = ({ stems, beams }: Engraving, index: number, size: number, lit: number, grey: number) => {
+    const { x, from, to } = stems[index];
+    put('bar', x * size, from * size, STEM.width * size, (to - from - (beams.length ? 0.12 : 0)) * size, lit, grey, 0, 0.5 * size);
+  };
+  /** Beams of a group, or a lone flag. */
+  const putJoints = (symbol: SymbolId, { stems, beams }: Engraving, size: number, lit: number, grey: number) => {
+    for (let i = 0; i < beams.length; i += 1) {
+      const { x0, x1, y0, y1 } = beams[i];
+      put('bar', x0 * size, (y0 - BEAM.thick) * size, (x1 - x0) * size, BEAM.thick * size, lit, grey, (y1 - y0) * size, size);
+    }
+    if (symbols[symbol].flags) {
+      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, size, size, lit, grey, 0, 0.7 * size);
+    }
+  };
+  const halo = (at: Vector3, size: number, power: number, sounding: number, full = true) => {
+    if (haloCount >= HALOS || size * (power + sounding) <= 0.02) return;
     haloPosition.setXYZ(haloCount, at.x, at.y, at.z);
-    haloSize.setX(haloCount, size);
-    haloPower.setX(haloCount, power);
+    haloLook.setXYZW(haloCount, size, power, sounding, full ? 1 : 0);
     haloCount += 1;
   };
-
   const locate = (angle: number, height: number) => {
     const radius = PLANET_RADIUS + height;
     return spot.set(Math.sin(angle) * radius, Math.cos(angle) * radius, 0);
   };
 
-  /** Heads of one symbol, reused: x and y in the frame of its middle. */
-  const xs = new Float32Array(4);
-  const ys = new Float32Array(4);
-
-  const drawMark = (notes: readonly CourseNote[], first: number, count: number, course: CourseView, travel: number, pulse: number) => {
-    const lead = notes[first];
-    const spec = symbols[lead.symbol];
-    const here = travel / course.beatAngle;
-    const start = lead.beat - spec.heads[lead.head].at;
-    const ahead = start - here;
-    if (ahead < -2.6 - spec.beats || ahead > 9) return;
-    let caught = false;
-    for (let i = 0; i < count; i += 1) if (notes[first + i].state === 'collected') caught = true;
-    // Grows in behind the horizon; stays until its value has been heard.
-    const over = here - (start + spec.beats);
-    const size = smoothstep(9, 6.5, ahead) * (caught ? 1 - clamp01(over / 0.25) : smoothstep(2.6, 0.6, over));
-    if (size <= 0.01) return;
-
-    for (let i = 0; i < count; i += 1) {
-      const note = notes[first + i];
-      if (note.state === 'collected') continue;
-      const at = locate(note.beat * course.beatAngle - travel, note.height);
-      const missed = note.state === 'missed';
-      const quiet = note.quiet ? smoothstep(2.4, 1.2, note.beat - here) : 1;
-      halo(at, 0.95 * size, missed ? 0 : quiet * (count > 1 ? 0.6 : 1));
-      if (threadCount < HALOS && !missed) {
-        threadPosition.setXYZ(threadCount * 2, at.x, at.y, at.z);
-        const share = PLANET_RADIUS / (PLANET_RADIUS + note.height);
-        threadPosition.setXYZ(threadCount * 2 + 1, at.x * share, at.y * share, 0);
-        threadCount += 1;
-      }
+  /** A piece of a band, or the whole mark under a short note. Lengths in beats. */
+  const putBand = (beat: number, from: number, to: number, whole: number, half: number, lift: number, travel: number) => {
+    if (bandCount >= BANDS) return false;
+    stand((beat + (from + to) / 2) * beatAngle - travel, lift + 0.03, 0);
+    const wide = (to - from) * beatAngle * (PLANET_RADIUS + lift) * 1.004;
+    const e = matrix.elements;
+    e[0] = right.x * wide; e[1] = right.y * wide; e[2] = 0;
+    e[4] = up.x * BAND.high; e[5] = up.y * BAND.high; e[6] = 0;
+    e[8] = 0; e[9] = 0; e[10] = half * 2;
+    e[12] = origin.x; e[13] = origin.y; e[14] = origin.z;
+    bands.setMatrixAt(bandCount, matrix);
+    const arc = beatAngle * PLANET_RADIUS;
+    bandSpan.setXYZW(bandCount, from * arc, to * arc, whole * arc, half);
+    return true;
+  };
+  /** What the feet meet under a note: a ledge, if it is still standing, or the ground. */
+  const floorUnder = (beat: number, course: CourseView) => {
+    for (const ledge of course.ledges) {
+      if (ledge.state !== 'folded' && beat >= ledge.from && beat <= ledge.to) return ledge.height;
     }
-
-    const toneOf = (note: CourseNote) =>
-      note.state === 'missed' ? TONE.grey : note.state === 'collected' ? TONE.caught : TONE.gold;
-    const joined = caught ? TONE.caught : toneOf(lead);
-    const swell = 1 + pulse * 0.05;
-
-    if (count === 1) {
-      stand(lead.beat * course.beatAngle - travel, lead.height, YAW);
-      const id = spec.head === 'whole' ? 'headWhole' : spec.head === 'open' ? 'headOpen' : 'headFull';
-      const tone = toneOf(lead);
-      put(id, 0, 0, size * swell, size * swell, tone);
-      if (spec.head !== 'whole') {
-        put('bar', STEM.left * size, STEM.foot * size, (STEM.right - STEM.left) * size, (STEM.top - STEM.foot) * size, tone, 0, 0.8);
-      }
-      if (spec.flags) put('flag', 0, 0, size, size, tone, 0, 0.8);
-      if (spec.dotted) put('headFull', 0.92 * size, 0.2 * size, 0.28 * size, 0.38 * size, tone);
-      return;
-    }
-
-    const last = notes[first + count - 1];
-    const middle = (lead.beat + last.beat) / 2;
-    stand(middle * course.beatAngle - travel, 0, 0);
-    for (let i = 0; i < count; i += 1) {
-      const note = notes[first + i];
-      const turn = (note.beat - middle) * course.beatAngle;
-      const radius = PLANET_RADIUS + note.height;
-      xs[i] = (Math.sin(turn) * radius) / HEAD;
-      ys[i] = (Math.cos(turn) * radius - PLANET_RADIUS) / HEAD;
-      put('headFull', xs[i], ys[i], size * swell, size * swell, toneOf(note));
-    }
-    const span = Math.max(0.1, xs[count - 1] - xs[0]);
-    const slope = Math.max(-BEAM.slope, Math.min(BEAM.slope, ((ys[count - 1] - ys[0]) / span) * 0.5));
-    const shortest = BEAM.shortest[spec.beams.length - 1];
-    let raise = -Infinity;
-    for (let i = 0; i < count; i += 1) raise = Math.max(raise, ys[i] + shortest - slope * xs[i]);
-    for (let i = 0; i < count; i += 1) {
-      const foot = ys[i] + STEM.foot;
-      put('bar', xs[i] + STEM.left, foot, (STEM.right - STEM.left) * size, (raise + slope * (xs[i] + STEM.right) - foot) * size, joined, 0, 0.8);
-    }
-    spec.beams.forEach(([from, to], row) => {
-      const x = xs[from] + STEM.left;
-      const width = xs[to] + STEM.right - x;
-      put('bar', x, raise + slope * x - BEAM.thick - row * BEAM.next, width * size, BEAM.thick, joined, slope * width * size, 0.8);
-    });
+    return 0;
   };
 
-  const drawBand = (note: CourseNote, course: CourseView, travel: number) => {
-    const here = travel / course.beatAngle;
-    const end = note.beat + note.beats - 0.12;
-    if (note.beat - here > 9 || here - end > 2.6) return;
-    const ledge = course.ledges.find((entry) => entry.state !== 'folded' && note.beat >= entry.from && note.beat <= entry.to);
-    for (let beat = note.beat; beat < end - 0.01 && bandCount < BANDS; beat += BAND_STEP) {
-      const length = Math.min(BAND_STEP, end - beat);
-      stand((beat + length / 2) * course.beatAngle - travel, (ledge?.height ?? 0) + 0.035, 0);
-      const e = matrix.elements;
-      const width = length * course.beatAngle * (PLANET_RADIUS + (ledge?.height ?? 0)) * 1.01;
-      e[0] = right.x * width; e[1] = right.y * width; e[2] = 0;
-      e[4] = up.x; e[5] = up.y; e[6] = 0;
-      e[8] = 0; e[9] = 0; e[10] = 1;
-      e[12] = origin.x; e[13] = origin.y; e[14] = origin.z;
-      bands.setMatrixAt(bandCount, matrix);
-      const heard = note.state === 'collected' ? smoothstep(beat - 0.1, beat + 0.3, here) : 0;
-      const seen = smoothstep(9, 6.5, beat - here) * smoothstep(2.6, 1, here - end);
-      bandTone.setX(bandCount, seen * (note.state === 'missed' ? 0.08 : 0.25 + 0.7 * heard));
+  const drawMark = (first: number, count: number, course: CourseView, travel: number, calm: boolean) => {
+    const { notes } = course;
+    const lead = notes[first];
+    const here = travel / beatAngle;
+    const spec = symbols[lead.symbol];
+    // Far behind him the course forgets a group head by head: it is out of sight.
+    if (count !== spec.heads.length) return;
+    const start = lead.beat - spec.heads[lead.head].at;
+    const ahead = start - here;
+    const over = here - (start + spec.beats);
+    if (ahead > APPEARS || over > LEAVES) return;
+
+    let mark = known.get(lead);
+    if (!mark) known.set(lead, (mark = standing(notes, first, count, course)));
+    let caught = false;
+    for (let i = 0; i < count; i += 1) {
+      const collected = notes[first + i].state === 'collected';
+      if (collected && mark.touched[i] === Infinity) mark.touched[i] = here;
+      caught ||= collected;
+    }
+    const sink = caught ? clamp01(over / SINKS) : 0;
+    const size = smoothstep(APPEARS, GROWN, ahead) * (caught ? 1 - sink * sink : smoothstep(LEAVES, 0.6, over));
+    if (size <= 0.01) return;
+    unit = mark.unit;
+
+    // The ground under each head, its thread and its light.
+    const band = bandOf(lead);
+    for (let i = 0; i < count; i += 1) {
+      const note = notes[first + i];
+      const missed = note.state === 'missed';
+      const sounding = soundingNow(note, mark.touched[i], here);
+      const angle = note.beat * beatAngle - travel;
+      const floor = floorUnder(note.beat, course);
+      const seen = size * (missed ? 0.3 : 1);
+      if (threadCount < THREADS) {
+        const foot = locate(angle, floor);
+        threadFoot.setXYZW(threadCount, foot.x, foot.y, 0, note.height);
+        const head = locate(angle, note.height * (1 - sink));
+        threadHead.setXYZW(threadCount, head.x, head.y, 0, seen);
+        threadCount += 1;
+      }
+      if (!band && putBand(note.beat - FOOT, 0, FOOT * 2, FOOT * 2, FOOT * beatAngle * PLANET_RADIUS, floor, travel)) {
+        const got = mark.touched[i] <= here ? 1 : 0;
+        bandState.setXYZW(bandCount, got * (here >= note.beat ? 9 : 0), got, missed ? 1 : 0, size);
+        bandCount += 1;
+      }
+      const at = locate(angle, note.height * (1 - sink));
+      // Right after something to jump a note keeps its glow to itself until he is near.
+      const quiet = note.quiet ? smoothstep(2.4, 1.2, note.beat - here) : 1;
+      const waiting = note.state === 'waiting' ? quiet * (count > 1 ? 0.6 : 1) : 0;
+      halo(at, (0.95 + 0.75 * sounding) * size, waiting, sounding * size * (calm ? 0.7 : 1), spec.head === 'full');
+    }
+    if (band) drawBand(lead, band.to - band.from, mark.touched[0], here, course, travel);
+
+    const { xs, ys, engraving } = mark;
+    if (count === 1) stand(mark.middle * beatAngle - travel, lead.height * (1 - sink), YAW);
+    else stand(mark.middle * beatAngle - travel, 0, 0);
+    let joint = 0;
+    let allMissed = 1;
+    for (let i = 0; i < count; i += 1) {
+      const note = notes[first + i];
+      const sounding = soundingNow(note, mark.touched[i], here);
+      const grey = note.state === 'missed' ? 1 : 0;
+      if (!grey) allMissed = 0;
+      // Caught it stays warm; while it is heard it is nearly white.
+      const lit = Math.max(sounding, note.state === 'collected' ? 0.4 : 0);
+      joint = Math.max(joint, lit * 0.85);
+      const swell = size * (calm ? 1 : 1 + 0.18 * strikeOf(note, mark.touched[i], here));
+      const head = spec.head === 'whole' ? 'headWhole' : spec.head === 'open' ? 'headOpen' : 'headFull';
+      put(head, xs[i] * size, ys[i] * size, swell, swell, lit, grey, 0, spec.head === 'full' ? swell : swell * 0.7);
+      if (engraving.stems.length) putStem(engraving, i, size, lit * 0.85, caught ? 0 : grey);
+      if (spec.dotted) {
+        const dot = (DOT.radius * 2 + 0.06) * size;
+        put('headFull', (xs[i] + DOT.x) * size, (ys[i] + mark.dot) * size, dot * 0.95, dot * 1.36, lit, grey, 0, dot * 1.6);
+      }
+    }
+    putJoints(mark.symbol, engraving, size, joint, allMissed);
+  };
+
+  const drawBand = (note: CourseNote, whole: number, touched: number, here: number, course: CourseView, travel: number) => {
+    const end = note.beat + whole;
+    const seen = smoothstep(APPEARS, GROWN, note.beat - here) * smoothstep(note.state === 'collected' ? SINKS : LEAVES, 0, here - end);
+    const caught = touched <= here ? 1 : 0;
+    const filled = Math.max(0, Math.min(whole, here - note.beat)) * beatAngle * PLANET_RADIUS;
+    const floor = floorUnder(note.beat, course);
+    for (let from = 0; from < whole - 0.01; from += BAND.piece) {
+      if (!putBand(note.beat, from, Math.min(whole, from + BAND.piece), whole, BAND.half, floor, travel)) return;
+      bandState.setXYZW(bandCount, filled, caught, note.state === 'missed' ? 1 : 0, seen);
       bandCount += 1;
+    }
+  };
+
+  /** Around the whole planet, seen from far away. */
+  const drawSpiral = (time: number, camera: Parameters<ReturnType<CreateNoteField>['update']>[4], calm: boolean) => {
+    unit = HEAD;
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+    up.setFromMatrixColumn(camera.matrixWorld, 1);
+    out.setFromMatrixColumn(camera.matrixWorld, 2);
+    for (let i = 0; i < spiralCount; i += 1) {
+      const climb = (i / spiralCount + time * (calm ? 0.012 : 0.03)) % 1;
+      const theta = climb * Math.PI * 5 + (i % 2) * Math.PI + time * (calm ? 0.05 : 0.16);
+      const radius = 12.6 + Math.sin(climb * Math.PI) * 2.2;
+      origin.set(Math.cos(theta) * radius, -13 + climb * 32, Math.sin(theta) * radius);
+      // None of them passes in front of the hero.
+      const near = smoothstep(0.05, 0.4, origin.dot(TOWARDS_VIEWER) / radius);
+      const level = smoothstep(7, 9, origin.y) * smoothstep(19, 17, origin.y);
+      const size = 1.9 * spiral * Math.sin(climb * Math.PI) ** 0.6 * (1 - near * level);
+      if (size <= 0.02) continue;
+      halo(origin, 0.95 * size, 1, 0);
+      const { symbol, xs, ys, engraving } = LOOSE[i % LOOSE.length];
+      for (let k = 0; k < xs.length; k += 1) {
+        put('headFull', xs[k] * size, ys[k] * size, size, size, 0, 0, 0, size);
+        putStem(engraving, k, size, 0, 0);
+      }
+      putJoints(symbol, engraving, size, 0, 0);
     }
   };
 
@@ -393,8 +411,9 @@ export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
     locate(note, travel, at) {
       return at.copy(locate(note.beat * beatAngle - travel, note.height));
     },
-    update(course, travel, time, pulse, camera, calm) {
+    update(course, travel, time, _pulse, camera, calm) {
       beatAngle = course.beatAngle;
+      materials.beatArc.value = beatAngle * PLANET_RADIUS;
       haloCount = 0;
       threadCount = 0;
       bandCount = 0;
@@ -408,42 +427,20 @@ export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
           notes[first + count].mark === notes[first].mark &&
           notes[first + count].phrase === notes[first].phrase
         ) count += 1;
-        drawMark(notes, first, count, course, travel, calm ? 0 : pulse);
-        if (notes[first].beats >= 2) drawBand(notes[first], course, travel);
+        drawMark(first, count, course, travel, calm);
         first += count;
       }
-      const here = travel / course.beatAngle;
+      const here = travel / beatAngle;
+      unit = HEAD;
       for (const rest of course.rests) {
         const ahead = rest.beat - here;
-        const size = 0.85 * smoothstep(9, 6.5, ahead) * smoothstep(-2, -0.4, ahead);
-        stand(rest.beat * course.beatAngle - travel, REST_HEIGHT, YAW);
-        put('rest', 0, 0, size, size, TONE.grey, 0, 0.8);
+        // Silence is part of the bar: he runs through it and it is over with its beat.
+        const size = REST_SIZE * smoothstep(APPEARS, GROWN, ahead) * smoothstep(-1.2, -0.8, ahead);
+        if (size <= 0.01) continue;
+        stand(rest.beat * beatAngle - travel, REST_HEIGHT, YAW);
+        put('rest', 0, 0, size, size, 0, REST_TONE, 0, 0.7 * size);
       }
-
-      if (spiral > 0.01) {
-        for (let i = 0; i < spiralCount; i += 1) {
-          const climb = (i / spiralCount + time * (calm ? 0.012 : 0.03)) % 1;
-          const theta = climb * Math.PI * 5 + (i % 2) * Math.PI + time * (calm ? 0.05 : 0.16);
-          const radius = 12.6 + Math.sin(climb * Math.PI) * 2.2;
-          origin.set(Math.cos(theta) * radius, -13 + climb * 32, Math.sin(theta) * radius);
-          // None of them passes in front of the hero.
-          const near = smoothstep(0.05, 0.4, origin.dot(TOWARDS_VIEWER) / radius);
-          const level = smoothstep(7, 9, origin.y) * smoothstep(19, 17, origin.y);
-          const size = 1.9 * spiral * Math.sin(climb * Math.PI) ** 0.6 * (1 - near * level);
-          if (size <= 0.02) continue;
-          right.setFromMatrixColumn(camera.matrixWorld, 0);
-          up.setFromMatrixColumn(camera.matrixWorld, 1);
-          out.setFromMatrixColumn(camera.matrixWorld, 2);
-          halo(origin, 0.95 * size, 1);
-          const pair = i % 3 === 0;
-          for (const x of pair ? [-1, 0.9] : [0]) {
-            put('headFull', x * size, -size, size, size, TONE.gold, 0, size);
-            put('bar', (x + STEM.left) * size, (STEM.foot - 1) * size, 0.17 * size, 2.3 * size, TONE.gold, 0, 0.8 * size);
-          }
-          if (pair) put('bar', (STEM.left - 1) * size, 1.14 * size, 2.07 * size, BEAM.thick * size, TONE.gold, 0, 0.8 * size);
-          else if (i % 3 === 1) put('flag', 0, -size, size, size, TONE.gold, 0, 0.8 * size);
-        }
-      }
+      if (spiral > 0.01) drawSpiral(time, camera, calm);
 
       for (const part of everyPart) {
         part.body.count = part.count;
@@ -453,13 +450,34 @@ export const createNoteField: CreateNoteField = ({ uniforms, disposer }) => {
       }
       haloGeometry.setDrawRange(0, haloCount);
       haloPosition.needsUpdate = true;
-      haloSize.needsUpdate = true;
-      haloPower.needsUpdate = true;
-      threadGeometry.setDrawRange(0, threadCount * 2);
-      threadPosition.needsUpdate = true;
+      haloLook.needsUpdate = true;
+      threads.visible = threadCount > 0;
+      threadGeometry.instanceCount = threadCount;
+      threadFoot.needsUpdate = true;
+      threadHead.needsUpdate = true;
       bands.count = bandCount;
       bands.instanceMatrix.needsUpdate = true;
-      bandTone.needsUpdate = true;
+      bandSpan.needsUpdate = true;
+      bandState.needsUpdate = true;
     }
   };
+};
+
+/** Beat at which a caught head is heard: its own, or the touch if that came later. */
+const soundsFrom = (note: CourseNote, touched: number) => Math.max(note.beat, touched);
+/** 0..1: how much a head is sounding. It is out when its written value is over. */
+const soundingNow = (note: CourseNote, touched: number, here: number) => {
+  if (here < touched) return 0;
+  const from = soundsFrom(note, touched);
+  const end = note.beat + note.beats;
+  const tail = Math.min(0.12, note.beats * 0.3);
+  const ring = smoothstep(from - 0.05, from + 0.03, here) * smoothstep(end, end - tail, here);
+  // From the touch to the beat it only waits, already warm.
+  return ring * (0.72 + 0.28 * Math.exp(-Math.max(0, here - from) * 2.4));
+};
+/** 1 as it is struck, gone a quarter of a beat later. */
+const strikeOf = (note: CourseNote, touched: number, here: number) => {
+  if (here < touched) return 0;
+  const since = here - soundsFrom(note, touched);
+  return smoothstep(-0.05, 0.03, since) * smoothstep(0.28, 0.03, since);
 };

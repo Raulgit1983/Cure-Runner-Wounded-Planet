@@ -16,7 +16,7 @@ export const SPACE = 0.7;
 /** Half axes and tilt of the outer edge, and of the hole of the open heads. */
 export const HEADS = {
   full: { rx: 0.5, ry: 0.35, tilt: 0.36, hole: null },
-  open: { rx: 0.5, ry: 0.36, tilt: 0.36, hole: { rx: 0.42, ry: 0.17, tilt: 0.56 } },
+  open: { rx: 0.5, ry: 0.36, tilt: 0.36, hole: { rx: 0.42, ry: 0.2, tilt: 0.54 } },
   whole: { rx: 0.62, ry: 0.37, tilt: 0, hole: { rx: 0.29, ry: 0.21, tilt: 2.2 } }
 } as const;
 export type HeadShape = keyof typeof HEADS;

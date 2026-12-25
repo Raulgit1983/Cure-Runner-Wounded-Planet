@@ -1,99 +1,140 @@
 import { BufferAttribute, BufferGeometry, ShapeUtils, Vector2, Vector3 } from 'three';
+import { FLAG, headRing, REST, type HeadShape, type Point } from './engrave';
 
 /**
- * The parts every written symbol is made of. Coordinates are in head widths
- * with the origin at the centre of the head: that point sits on the beat.
+ * The parts every symbol on the path is put together from, cut out of something
+ * thick. Outlines come from `engrave.ts`; one unit is the width of a head.
  */
-export const HEAD = 0.46;
-export const STEM = { left: 0.32, right: 0.49, foot: 0.1, top: 2.4 };
-export const BEAM = { thick: 0.26, next: 0.42, slope: 0.18, shortest: [2.1, 2.5] };
-const DEPTH = 0.16;
-
-type Point = readonly [number, number];
-
-const ellipse = (rx: number, ry: number, tilt: number, wobble = 0): Point[] =>
-  Array.from({ length: 22 }, (_, i) => {
-    const theta = (i / 22) * Math.PI * 2;
-    const reach = 1 + wobble * Math.sin(theta * 3 + 0.4);
-    const x = Math.cos(theta) * rx * reach;
-    const y = Math.sin(theta) * ry * reach;
-    return [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)];
-  });
-
-/** Cuts an outline, with an optional hole, out of something thick. */
-const cut = (outline: readonly Point[], hole: readonly Point[] = []) => {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const hulls: number[] = [];
-  const indices: number[] = [];
-  const push = (p: Vector2, z: number, n: Vector3, h: Vector3) => {
-    positions.push(p.x * HEAD, p.y * HEAD, z * HEAD);
-    normals.push(...n.toArray());
-    hulls.push(...h.toArray());
-    return positions.length / 3 - 1;
-  };
-  const contours = [outline, hole].filter((ring) => ring.length).map((ring, index) => {
-    const points = ring.map(([x, y]) => new Vector2(x, y));
-    // Outer edge one way round, hole the other: outward always points to air.
-    if (ShapeUtils.isClockWise(points) === (index === 0)) points.reverse();
-    return points;
-  });
-  const outward = contours.map((points) =>
-    points.map((_, i) => {
-      const before = points[(i + points.length - 1) % points.length];
-      const after = points[(i + 1) % points.length];
-      return new Vector2(after.y - before.y, before.x - after.x).normalize();
-    })
-  );
-  const faces = ShapeUtils.triangulateShape(contours[0], contours.slice(1));
-  for (const face of [1, -1]) {
-    const ids = contours.flatMap((points, ring) =>
-      points.map((p, i) => {
-        const o = outward[ring][i];
-        return push(p, face * DEPTH, new Vector3(o.x * 0.55, o.y * 0.55, face).normalize(), new Vector3(o.x, o.y, face * 0.7).normalize());
-      })
-    );
-    for (const [a, b, c] of faces) {
-      if (face > 0) indices.push(ids[a], ids[b], ids[c]);
-      else indices.push(ids[a], ids[c], ids[b]);
-    }
-  }
-  contours.forEach((points, ring) => {
-    const rim = points.map((p, i) => {
-      const o = outward[ring][i];
-      const n = new Vector3(o.x, o.y, 0);
-      return [1, -1].map((face) => push(p, face * DEPTH, n, new Vector3(o.x, o.y, face * 0.7).normalize()));
-    });
-    for (let i = 0; i < points.length; i += 1) {
-      const [a, b] = rim[i];
-      const [c, d] = rim[(i + 1) % points.length];
-      indices.push(a, b, c, b, d, c);
-    }
-  });
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
-  geometry.setAttribute('aHull', new BufferAttribute(new Float32Array(hulls), 3));
-  geometry.setIndex(indices);
-  return geometry;
-};
-
 export type PartId = 'headFull' | 'headOpen' | 'headWhole' | 'bar' | 'flag' | 'rest';
 
-const FLAG: Point[] = [
-  [0.33, 2.4], [0.48, 2.42], [0.6, 2.1], [0.92, 1.8], [1.04, 1.42], [0.94, 1.1], [0.88, 1.38], [0.7, 1.64], [0.44, 1.8]
-];
-const REST: Point[] = [
-  [-0.28, 1.15], [-0.16, 1.15], [0.34, 0.5], [0.3, 0.38], [0.13, 0.16], [0.11, 0], [0.22, -0.22], [0.46, -0.52],
-  [0.4, -0.6], [0.2, -0.52], [0.02, -0.56], [-0.07, -0.72], [-0.02, -0.9], [0.12, -1.1], [0.05, -1.17], [-0.27, -0.93],
-  [-0.38, -0.66], [-0.28, -0.4], [-0.04, -0.28], [-0.3, 0.1], [-0.35, 0.24], [-0.28, 0.38], [-0.05, 0.64], [-0.05, 0.76],
-  [-0.3, 1.06]
-];
+/** Half the thickness of a cut-out. */
+const DEPTH = 0.16;
+
+/** Vertices with their normal and the direction the ink around them grows in. */
+const collect = () => {
+  const positions: number[] = [];
+  const hulls: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  return {
+    indices,
+    push(x: number, y: number, z: number, normal: Vector3, hull: Vector3) {
+      positions.push(x, y, z);
+      normals.push(normal.x, normal.y, normal.z);
+      hulls.push(hull.x, hull.y, hull.z);
+      return positions.length / 3 - 1;
+    },
+    build() {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+      geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
+      geometry.setAttribute('aHull', new BufferAttribute(new Float32Array(hulls), 3));
+      geometry.setIndex(indices);
+      return geometry;
+    }
+  };
+};
+
+/**
+ * A note head: a pressed pebble, flat behind and rounded towards the runner, so
+ * light rolls over it. With a hole it becomes a rounded ring.
+ */
+const pebble = (shape: HeadShape, points = 22) => {
+  const out = collect();
+  const edge = headRing(shape, 'edge', points, 0.03);
+  // Seen from the side the thickness covers part of the hole, so it is cut wider.
+  const hole = headRing(shape, 'hole', points).map(([x, y]): Point => [x, y * 1.06]);
+  const open = hole.length > 0;
+  /** From the back of the outer edge, over the front, to the middle or the hole. */
+  const profile: ReadonlyArray<{ in: number; z: number; side: number; front: number; hull: Point }> = open
+    ? [
+        { in: 0, z: -DEPTH, side: 1, front: 0, hull: [1, -1] },
+        { in: 0, z: DEPTH * 0.45, side: 1, front: 0.6, hull: [1, 1] },
+        { in: 0.5, z: DEPTH * 1.05, side: 0, front: 1, hull: [0, 1] },
+        { in: 1, z: DEPTH * 0.45, side: -1, front: 0.6, hull: [-1, 1] },
+        { in: 1, z: -DEPTH, side: -1, front: 0, hull: [-1, -1] },
+        { in: 0, z: -DEPTH, side: 0, front: -1, hull: [1, -1] }
+      ]
+    : [
+        { in: 0, z: -DEPTH, side: 1, front: 0, hull: [1, -1] },
+        { in: 0, z: DEPTH * 0.4, side: 1, front: 0.7, hull: [1, 1] },
+        { in: 0.36, z: DEPTH, side: 0.45, front: 1, hull: [0, 1] },
+        { in: 1, z: DEPTH * 1.2, side: 0, front: 1, hull: [0, 1] }
+      ];
+  const rings = profile.map(({ in: inwards, z, side, front, hull }) =>
+    edge.map(([x, y], i) => {
+      const [toX, toY] = open ? hole[i] : [0, 0];
+      const away = Math.atan2(y, x);
+      const sideways = new Vector3(Math.cos(away), Math.sin(away), 0);
+      return out.push(
+        x + (toX - x) * inwards,
+        y + (toY - y) * inwards,
+        z,
+        sideways.clone().multiplyScalar(side).setZ(front).normalize(),
+        sideways.clone().multiplyScalar(hull[0]).setZ(hull[1])
+      );
+    })
+  );
+  const next = (i: number) => (i + 1) % points;
+  rings.slice(1).forEach((ring, k) => {
+    const before = rings[k];
+    for (let i = 0; i < points; i += 1) {
+      const [a, b, c, d] = [before[i], before[next(i)], ring[i], ring[next(i)]];
+      out.indices.push(a, b, c);
+      // The last ring of a full head is a single point: one triangle is enough.
+      if (open || k < rings.length - 2) out.indices.push(b, d, c);
+    }
+  });
+  if (!open) {
+    const back = new Vector3(0, 0, -1);
+    const flat = edge.map(([x, y]) => out.push(x, y, -DEPTH, back, new Vector3(x, y, 0).normalize().setZ(-1)));
+    for (let i = 1; i < points - 1; i += 1) out.indices.push(flat[0], flat[i + 1], flat[i]);
+  }
+  return out.build();
+};
+
+/** Any other outline, cut out straight, with the front edge a little worn. */
+const cut = (outline: readonly Point[]) => {
+  const out = collect();
+  const points = outline.map(([x, y]) => new Vector2(x, y));
+  if (ShapeUtils.isClockWise(points)) points.reverse();
+  const count = points.length;
+  /** Out of the corner, long enough to keep the ink equally wide on both sides. */
+  const outward = points.map((point, i) => {
+    const edge = (from: Vector2, to: Vector2) => new Vector2(to.y - from.y, from.x - to.x).normalize();
+    const before = edge(points[(i + count - 1) % count], point);
+    const after = edge(point, points[(i + 1) % count]);
+    const middle = before.clone().add(after);
+    return middle.multiplyScalar(1 / Math.max(0.5, middle.lengthSq() / 2));
+  });
+  const faces = ShapeUtils.triangulateShape(points, []);
+  for (const side of [1, -1]) {
+    const ids = points.map((p, i) => {
+      const o = outward[i];
+      return out.push(p.x, p.y, side * DEPTH, new Vector3(o.x * 0.5, o.y * 0.5, side).normalize(), new Vector3(o.x, o.y, side));
+    });
+    for (const [a, b, c] of faces) {
+      if (side > 0) out.indices.push(ids[a], ids[b], ids[c]);
+      else out.indices.push(ids[a], ids[c], ids[b]);
+    }
+  }
+  const rim = points.map((p, i) => {
+    const o = outward[i];
+    const normal = new Vector3(o.x, o.y, 0).normalize();
+    return [1, -1].map((side) => out.push(p.x, p.y, side * DEPTH, normal, new Vector3(o.x, o.y, side)));
+  });
+  for (let i = 0; i < count; i += 1) {
+    const [a, b] = rim[i];
+    const [c, d] = rim[(i + 1) % count];
+    out.indices.push(a, b, c, b, d, c);
+  }
+  return out.build();
+};
 
 export const partGeometry: Record<PartId, () => BufferGeometry> = {
-  headFull: () => cut(ellipse(0.5, 0.35, 0.36, 0.045)),
-  headOpen: () => cut(ellipse(0.5, 0.35, 0.36, 0.045), ellipse(0.39, 0.19, 0.6)),
-  headWhole: () => cut(ellipse(0.62, 0.37, 0), ellipse(0.3, 0.2, 2.15)),
+  headFull: () => pebble('full'),
+  headOpen: () => pebble('open'),
+  headWhole: () => pebble('whole'),
   /** One by one from its lower left corner: stems and beams, stretched. */
   bar: () => cut([[0, 0], [1, 0], [1, 1], [0, 1]]),
   flag: () => cut(FLAG),

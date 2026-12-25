@@ -1,0 +1,209 @@
+import { AdditiveBlending, BackSide, Color, DoubleSide, ShaderMaterial } from 'three';
+import type { Kit } from '../contracts';
+import { PLANET_RADIUS, planetPalette } from '../content/worldConfig';
+import { lightingGlsl } from '../render/inkMaterials';
+
+/** How the written music is painted: gold, its ink line, halos, threads, bands. */
+export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
+  /** aTone.x: 0 = gold, 1 = sounding. aTone.y: 1 = passed by, matte and dark; 2 = a rest, matte and pale. */
+  const gold = disposer.add(
+    new ShaderMaterial({
+      name: 'planet3d-note',
+      uniforms: { ...uniforms },
+      vertexShader: /* glsl */ `
+        attribute vec2 aTone;
+        varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vTone;
+        void main() {
+          mat4 place = modelMatrix * instanceMatrix;
+          vec4 world = place * vec4(position, 1.0);
+          vWorld = world.xyz; vLocal = position; vTone = aTone;
+          vNormalW = mat3(normalize(place[0].xyz), normalize(place[1].xyz), normalize(place[2].xyz)) * normal;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }`,
+      fragmentShader: /* glsl */ `
+        ${lightingGlsl}
+        uniform sampler2D uDetail;
+        varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vTone;
+        void main() {
+          vec3 n = normalize(vNormalW);
+          vec3 view = normalize(cameraPosition - vWorld);
+          vec3 marks = texture2D(uDetail, vLocal.xy * 0.75 + 0.2).rgb;
+          float high = smoothstep(-0.45, 0.5, vLocal.y + vLocal.x * 0.4);
+          vec3 gold = mix(vec3(0.90, 0.46, 0.07), vec3(1.0, 0.74, 0.22), high);
+          // Against the orange dawn: paler, creamier, a thicker line around it.
+          float dawn = smoothstep(0.62, 0.84, uProgress) * (1.0 - 0.75 * uGlory.y);
+          gold = mix(gold, mix(vec3(1.0, 0.64, 0.17), vec3(1.0, 0.89, 0.50), high), dawn);
+          gold = mix(gold, vec3(1.0, 0.88, 0.56), vTone.x);
+          float grey = min(1.0, vTone.y);
+          gold = mix(gold, mix(vec3(0.30, 0.34, 0.50), vec3(0.52, 0.60, 0.86), step(1.5, vTone.y)), grey);
+          gold *= 1.0 - marks.x * mix(0.30, 0.16, max(dawn, vTone.x));
+          vec3 lit = pencilLight(gold, n, view, marks) * 0.5;
+          float front = clamp(dot(n, view), 0.0, 1.0);
+          // Lit from inside: this is what the bloom picks up.
+          float own = 0.76 + 0.10 * dawn + 0.12 * uPulse + 0.16 * vTone.x;
+          vec3 colour = lit + (gold * own + vec3(0.46, 0.30, 0.10) * pow(front, 6.0)) * (1.0 - (vTone.y > 1.5 ? 0.35 : 0.62) * grey);
+          gl_FragColor = vec4(colour, 1.0);
+        }`
+    })
+  );
+
+  const ink = disposer.add(
+    new ShaderMaterial({
+      name: 'planet3d-note-ink',
+      side: BackSide,
+      uniforms: { uInk: { value: new Color(planetPalette.ink) }, uProgress: uniforms.uProgress },
+      vertexShader: /* glsl */ `
+        uniform float uProgress;
+        attribute vec3 aHull;
+        void main() {
+          mat4 place = modelMatrix * instanceMatrix;
+          vec4 world = place * vec4(position, 1.0);
+          float away = distance(cameraPosition, world.xyz);
+          float size = length(place[2].xyz);
+          // Stems and beams are stretched boxes: the line keeps its own width.
+          mat3 turn = mat3(normalize(place[0].xyz), normalize(place[1].xyz), place[2].xyz / size);
+          float wide = (0.011 + away * 0.0011) * (1.0 + 0.45 * smoothstep(0.62, 0.84, uProgress)) * min(1.0, size * 3.5);
+          world.xyz += turn * aHull * wide;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }`,
+      fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
+    })
+  );
+
+  /** Pixels per world unit at distance one, for the points. */
+  const pointScale = { value: 1 };
+  /** aLook: size, strength, how much it is sounding, and 1 for a filled head. */
+  const halo = disposer.add(
+    new ShaderMaterial({
+      name: 'planet3d-note-halo',
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uPulse: uniforms.uPulse, uProgress: uniforms.uProgress, uPointScale: pointScale },
+      vertexShader: /* glsl */ `
+        uniform float uPointScale; uniform float uPulse; attribute vec4 aLook;
+        varying float vPower; varying float vSounding; varying float vFull;
+        void main() {
+          vPower = aLook.y; vSounding = aLook.z; vFull = aLook.w;
+          vec4 view = viewMatrix * vec4(position, 1.0);
+          gl_PointSize = min(aLook.x * (1.0 + 0.16 * uPulse) * uPointScale / -view.z, 240.0);
+          // While it sounds the hero stands on it: its light comes to the front.
+          view.xyz *= 1.0 - 1.5 * min(1.0, vSounding * 4.0) / length(view.xyz);
+          gl_Position = projectionMatrix * view;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uProgress; varying float vPower; varying float vSounding; varying float vFull;
+        void main() {
+          float r = length(gl_PointCoord - 0.5) * 2.0;
+          float dawn = 1.0 - 0.6 * smoothstep(0.62, 0.84, uProgress);
+          float soft = exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r);
+          // An open head must stay open while it shines: its light is a ring.
+          float core = mix(exp(-pow((r - 0.52) * 7.0, 2.0)) * 0.5, exp(-r * r * 26.0), vFull);
+          soft *= mix(0.8 - 0.4 * exp(-r * r * 14.0), 1.0, vFull);
+          vec3 colour = vec3(1.0, 0.62, 0.20) * soft * 0.42 * vPower * dawn;
+          colour += (vec3(1.0, 0.80, 0.42) * soft * 0.5 + vec3(1.0, 0.88, 0.6) * core * 0.4) * vSounding;
+          gl_FragColor = vec4(colour, 1.0);
+        }`
+    })
+  );
+
+  /**
+   * From the ground up to each head. It is solid up to the home note and then
+   * has one dash per step of the scale: the higher, the more dashes.
+   */
+  const thread = disposer.add(
+    new ShaderMaterial({
+      name: 'planet3d-note-thread',
+      side: DoubleSide,
+      defines: { RADIUS: PLANET_RADIUS.toFixed(1) },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec4 aFoot; attribute vec4 aHead;
+        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine;
+        void main() {
+          vec3 foot = (modelMatrix * vec4(aFoot.xyz, 1.0)).xyz;
+          vec3 head = (modelMatrix * vec4(aHead.xyz, 1.0)).xyz;
+          vec3 at = mix(foot, head, position.y);
+          vec3 look = cameraPosition - at;
+          float away = length(look);
+          vec3 side = normalize(cross(head - foot, look));
+          at += side * position.x * max(0.03, away * 0.0032);
+          // Counted from the ground, also where the thread starts on a ledge.
+          vHigh = mix(length(aFoot.xyz) - RADIUS, aFoot.w, position.y);
+          vStrength = aHead.w;
+          vAcross = position.x;
+          vFine = smoothstep(26.0, 16.0, away);
+          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine;
+        void main() {
+          float step_ = (vHigh - 0.62) / 0.26;
+          float along = abs(fract(step_) - 0.5) * 2.0;
+          float dash = smoothstep(0.86, 0.62, along);
+          dash = mix(1.0, dash, step(0.0, step_) * vFine);
+          float edge = 1.0 - smoothstep(0.55, 1.0, abs(vAcross));
+          gl_FragColor = vec4(1.0, 0.95, 0.86, 0.5 * dash * edge * vStrength);
+        }`
+    })
+  );
+
+  const beatArc = { value: 1 };
+  /**
+   * A shallow channel on the ground, as long as the note lasts. It is empty
+   * before; it fills with light under the feet while the note sounds.
+   * aSpan: this piece from, to; whole length; half width. aState: filled up to,
+   * caught, passed by, in sight.
+   */
+  const band = disposer.add(
+    new ShaderMaterial({
+      name: 'planet3d-note-band',
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -8,
+      uniforms: { uDetail: uniforms.uDetail, uPulse: uniforms.uPulse, uBeatArc: beatArc },
+      vertexShader: /* glsl */ `
+        attribute vec4 aSpan; attribute vec4 aState;
+        varying vec2 vAt; varying vec4 vState; varying vec2 vSize; varying float vTop;
+        void main() {
+          vAt = vec2(mix(aSpan.x, aSpan.y, position.x + 0.5), position.z * 2.0 * aSpan.w);
+          vSize = aSpan.zw; vState = aState; vTop = position.y;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uDetail; uniform float uPulse; uniform float uBeatArc;
+        varying vec2 vAt; varying vec4 vState; varying vec2 vSize; varying float vTop;
+        void main() {
+          float halfWide = vSize.y;
+          float r = halfWide * 0.8;
+          vec2 corner = abs(vAt - vec2(vSize.x * 0.5, 0.0)) - vec2(vSize.x * 0.5, halfWide) + r;
+          float inside = r - length(max(corner, 0.0)) - min(max(corner.x, corner.y), 0.0);
+          if (inside < 0.0) discard;
+          float marks = texture2D(uDetail, vAt * vec2(0.5, 0.9)).r;
+          float line = 1.0 - smoothstep(0.035, 0.06, inside);
+          // One notch per beat inside the note.
+          float beat = abs(vAt.x - floor(vAt.x / uBeatArc + 0.5) * uBeatArc);
+          float notch = (1.0 - smoothstep(0.02, 0.045, beat)) * step(uBeatArc * 0.5, vAt.x) * step(vAt.x, vSize.x - uBeatArc * 0.5);
+          float caught = vState.y;
+          float full = smoothstep(vState.x + 0.05, vState.x - 0.05, vAt.x) * caught;
+          float lip = exp(-pow((vAt.x - vState.x) * 5.0, 2.0)) * caught * step(0.02, vState.x);
+          vec3 empty = mix(vec3(0.07, 0.05, 0.11), vec3(0.95, 0.50, 0.10), (0.30 + 0.42 * caught) * (1.0 - 0.9 * vState.z));
+          vec3 light = vec3(1.10, 0.64, 0.15) * (1.02 + 0.14 * uPulse) + vec3(0.4, 0.34, 0.16) * lip;
+          // Brighter along its middle, like the light of the head it belongs to.
+          light += vec3(0.30, 0.34, 0.22) * exp(-pow(vAt.y / halfWide * 2.2, 2.0));
+          vec3 colour = mix(empty, light, full) * (1.0 - marks * mix(0.34, 0.26, full));
+          colour = mix(colour, vec3(0.025, 0.02, 0.03), max(line, notch * 0.75));
+          colour *= 0.82 + 0.18 * vTop;
+          float solid = mix(0.72, 1.0, full);
+          solid = mix(solid, 0.35, vState.z);
+          solid = max(solid, max(line, notch) * mix(0.85, 0.4, vState.z));
+          gl_FragColor = vec4(colour, solid * vState.w);
+        }`
+    })
+  );
+
+  return { gold, ink, halo, pointScale, thread, band, beatArc };
+};
