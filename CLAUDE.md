@@ -21,6 +21,29 @@ branch and never touches `main`.
 
 State of the December pass: `docs/memory/CONTINUE_HERE.md`.
 
+### Second mandate, same day — the whole game in 3D
+
+After playing the December pass on his own device, Raúl asked for more
+(full text and plan: `docs/memory/december-2026/journey3d-brief.md`):
+
+- **The complete game in 3D**, on the engine of `src/planet3d/`: the three
+  worlds, Chomper and the final poster. The 2D game stays whole.
+- **Our own 3D versions of every character** are authorized. This is a dated
+  exception to "Mateo's art is the source" below, not its repeal: each 3D
+  character must be recognisable as Mateo's, his drawings stay in the game
+  untouched, and no file under `src/assets` or `public` is modified. Raúl's
+  reason: "ver que de una cosa se puede convertir en otra y seguir
+  evolucionando es algo hermoso."
+- **Written music must be true.** A note on screen is the note value it shows:
+  it sounds what it is worth, sits where the beat puts it, and higher means
+  higher in pitch. The song assembles itself from what the player collects, in
+  time with the beat. This is the educational layer Raúl asked for; it is
+  learned by playing, never by a lesson on screen.
+- **"Súbela directa."** Raúl answered the question about a pull request by
+  asking for the complete version to be uploaded directly once it is ready, so
+  he can share it with Mateo. That one upload of that version is authorized;
+  it is not a standing permission to touch `main`.
+
 ## Historical authority — 2026-09-05 (Claude/Fable part superseded on 2026-12-25)
 
 Raúl now assigns implementation directly to **Codex/Astra**, alongside art and
@@ -272,6 +295,7 @@ Music principles:
 - Sounds should support gameplay clarity.
 - Rhythm should help the player anticipate movement, pickups and hazards.
 - Silence/noise contrast can carry educational meaning.
+- Written music is true (2026-12-25): a symbol shown is the value that sounds — a negra lasts a beat, two beamed corcheas are two half beats, four semicorcheas fill one beat, a blanca holds two — placed where the beat puts it, with height as pitch.
 
 Possible musical learning themes:
 
@@ -473,6 +497,7 @@ These three rules sit above ordinary implementation decisions. When a task seems
 - The hero, companions, and backdrops originate from Mateo's own sketches (the developer's son) and are refined *from* those sketches — never replaced by a different visual language.
 - Any new art (future levels, hazards, collectibles) must stay inside Mateo's established palette, line weight, and level of detail. Do not "level up" toward a more generic, commercial, or technically polished style.
 - If new art, an asset swap, or a refactor makes something look visually different from how it looked before, treat that as a regression to report, not an upgrade to keep.
+- Dated exception (2026-12-25): Raúl authorized 3D versions of the characters and worlds for the 3D journey. They are interpretations that must stay recognisably Mateo's; the 2D game and the gallery keep his drawings exactly as they are.
 
 ### Values are felt, never taught
 
