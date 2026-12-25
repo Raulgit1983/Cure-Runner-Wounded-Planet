@@ -652,13 +652,13 @@ body.planet3d-open .app-shell * {
   .planet3d__entry {
     align-content: center;
     justify-items: end;
-    padding-right: max(4vw, env(safe-area-inset-right));
+    padding-right: max(2vw, env(safe-area-inset-right));
   }
 
   .planet3d__entry-card {
-    width: min(400px, 40vw);
+    width: min(400px, 36vw);
     max-width: none;
-    padding: 22px;
+    padding: 20px;
   }
 
   .planet3d__entry-name {
