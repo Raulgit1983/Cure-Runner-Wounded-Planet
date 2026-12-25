@@ -14,6 +14,7 @@ import {
   Vector3
 } from 'three';
 import { PLANET_RADIUS } from '../../content/worldConfig';
+import type { PerspectiveCamera } from 'three';
 import type { Direction, Kit, World } from '../../contracts';
 import { between, clamp01, createRandom, mix, smoothstep } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
@@ -412,7 +413,15 @@ const createBacklight = ({ uniforms, disposer }: Kit) => {
   return mesh;
 };
 
-export const createArena = (kit: Kit): World => {
+export interface Arena extends World {
+  /**
+   * The gathering at the end has its own shot: whoever stages it moves the camera
+   * here, after the rig and before the sky and the figures are placed for it.
+   */
+  shoot: ((camera: PerspectiveCamera) => void) | null;
+}
+
+export const createArena = (kit: Kit): Arena => {
   const { uniforms, disposer } = kit;
   const node = new Group();
   const ground = new Group();
@@ -450,6 +459,7 @@ export const createArena = (kit: Kit): World => {
   const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   return {
+    shoot: null,
     node,
     ground,
     lights: growth.lights,
@@ -513,6 +523,7 @@ export const createArena = (kit: Kit): World => {
       }
     },
     place({ time, calm, particles, rig }) {
+      this.shoot?.(rig.camera);
       applyMood(awake);
       uniforms.uFillSky.value.multiplyScalar(1 + rig.opening * 0.35);
       uniforms.uFillGround.value.multiplyScalar(1 + rig.opening * 0.35);
