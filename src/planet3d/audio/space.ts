@@ -49,7 +49,7 @@ export interface Place {
 }
 
 export const ROOM: Place = {
-  seconds: 0.62,
+  seconds: 0.52,
   seed: 0x3a17,
   decay: [0.48, 0.52, 0.38, 0.2],
   colour: [0.5, 1, 0.95, 0.6],
@@ -64,7 +64,7 @@ export const ROOM: Place = {
   close: 0.75
 };
 export const HALL: Place = {
-  seconds: 2.5,
+  seconds: 1.95,
   seed: 0x71c3,
   decay: [1.75, 2.15, 1.5, 0.7],
   colour: [0.7, 1, 0.9, 0.6],
@@ -250,7 +250,8 @@ export const createSpace = (context: BaseAudioContext, destination: AudioNode = 
   limiter.ratio.value = 4;
   limiter.attack.value = 0.006;
   limiter.release.value = 0.2;
-  limiter.connect(destination);
+  // A hair under full scale, for the first moment of a knock the limiter is still waking up for.
+  limiter.connect(gain(0.9, destination));
   // The curve leans to one side; what stands still of that is taken away again.
   const level = filter('highpass', 24, 0.7, limiter);
   const tube = keep(context.createWaveShaper());
@@ -274,22 +275,33 @@ export const createSpace = (context: BaseAudioContext, destination: AudioNode = 
   const room = roomFor(ROOM, 190);
   const hall = roomFor(HALL, 230);
 
-  // The echo goes a little to the left, a little to the right, and is duller each time.
+  // The echo: one tape with two tracks that change places each time round, so it
+  // goes a little to the left, a little to the right, and is duller each time.
+  // The loop has one single way out: with two, a browser may begin it at either.
   const echo = channels(gain(1), 1);
-  const heard = channels(gain(1), 2);
+  const tape = channels(keep(context.createDelay(ECHO.longest + 0.1)), 2);
+  tape.delayTime.value = 0.4;
+  const worn = channels(filter('highpass', 130, 0.5), 2);
+  tape.connect(channels(filter('lowpass', ECHO.tone, 0.5, worn), 2));
+  const tracks = keep(context.createChannelSplitter(2));
+  worn.connect(tracks);
+  const loop = keep(context.createChannelMerger(2));
+  tracks.connect(loop, 0, 1);
+  tracks.connect(loop, 1, 0);
+  loop.connect(channels(gain(ECHO.again, tape), 2));
+  const first = keep(context.createChannelMerger(2));
+  echo.connect(first, 0, 0);
+  first.connect(tape);
+  // The motor of an old machine, never quite even.
+  turning(0.61, ECHO.wow, tape.delayTime);
+  turning(0.23, ECHO.wow, tape.delayTime);
   const echoSides = keep(context.createChannelMerger(2));
-  const tape = [-0.4, 0.4].map((side, index) => {
-    const line = keep(context.createDelay(ECHO.longest + 0.1));
-    line.delayTime.value = 0.4;
-    const mud = channels(filter('highpass', 130, 0.5), 1);
-    line.connect(filter('lowpass', ECHO.tone, 0.5, mud));
-    placed(mud, side, 1, echoSides);
-    // The motor of an old tape machine, never quite even.
-    turning([0.61, 0.47][index], ECHO.wow, line.delayTime);
-    return { line, mud };
+  const heard = channels(gain(1), 2);
+  [-0.4, 0.4].forEach((side, track) => {
+    const from = gain(1);
+    tracks.connect(from, track);
+    placed(from, side, 1, echoSides);
   });
-  tape.forEach(({ mud }, index) => mud.connect(gain(ECHO.again, tape[1 - index].line)));
-  echo.connect(tape[0].line);
   echoSides.connect(heard).connect(mix);
 
   // Three players for one string: each a few cents from the others, always moving.
@@ -322,7 +334,7 @@ export const createSpace = (context: BaseAudioContext, destination: AudioNode = 
   let wantedSince = 0;
   const setEcho = (at: number) => {
     echoSeconds = wanted;
-    for (const { line } of tape) line.delayTime.setValueAtTime(wanted, at);
+    tape.delayTime.setValueAtTime(wanted, at);
   };
 
   return {

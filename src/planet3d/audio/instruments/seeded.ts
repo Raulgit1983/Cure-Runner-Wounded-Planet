@@ -67,7 +67,7 @@ export const ring = (table: Float32Array, rate: number, { from = 0, hertz, level
         turnX = fade * Math.cos(turn);
         turnY = fade * Math.sin(turn);
       }
-      if (Math.abs(x) + Math.abs(y) < level * 1e-5) return;
+      if (Math.abs(x) + Math.abs(y) < Math.abs(level) * 1e-5) return;
     }
     table[i] += touch ? y * Math.min(1, past / (touch * rate)) : y;
     const next = x * turnX - y * turnY;

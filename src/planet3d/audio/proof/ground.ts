@@ -84,12 +84,12 @@ const groove = (withSpace: boolean): Scene => ({
       }
       return here;
     };
-    const skin = place(0.16, 0.03);
-    const wood = place(0.22, 0.1);
-    const breath = place(0.1, 0.35);
-    const lead = place(0.18, 0.16, 0.26);
-    const pad = createPad(kit, withSpace ? space.ensemble : space.mix, 0.09);
-    if (withSpace) space.ensembleOut.connect(send(context, 0.25, space.hall));
+    const skin = place(0.2, 0.05);
+    const wood = place(0.3, 0.16);
+    const breath = place(0.1, 0.5);
+    const lead = place(0.22, 0.28, 0.3);
+    const pad = createPad(kit, withSpace ? space.ensemble : space.mix, 0.1);
+    if (withSpace) space.ensembleOut.connect(send(context, 0.35, space.hall));
     const sub = createSub(kit);
     const dust = createDust(kit, place(0.2, 0.2));
     const air = createAir(kit, place(0, 0.3), 'forest');
@@ -105,10 +105,10 @@ const groove = (withSpace: boolean): Scene => ({
         pad.chord(at(from), CHORDS[bar % 4]);
         pad.brightness(now, bar / (bars - 1));
       });
-      drums.heart(skin, at(from), 0.4);
-      drums.heart(skin, at(from + 2), 0.32);
-      sub(skin, { at: at(from), seconds: BEAT * 1.4, midi: BASS[bar % 4], level: 0.2 });
-      sub(skin, { at: at(from + 2.5), seconds: BEAT * 0.9, midi: BASS[bar % 4], level: 0.17 });
+      drums.heart(skin, at(from), 0.32);
+      drums.heart(skin, at(from + 2), 0.26);
+      sub(skin, { at: at(from), seconds: BEAT * 1.4, midi: BASS[bar % 4], level: 0.14 });
+      sub(skin, { at: at(from + 2.5), seconds: BEAT * 0.9, midi: BASS[bar % 4], level: 0.12 });
       if (bar >= 2) for (let step = 0; step < 8; step += 1) drums.shake(wood, at(from + step / 2), step % 2 ? 0.075 : 0.035);
       if (bar >= 4) for (const beat of [1, 3]) drums.knock(wood, at(from + beat), 0.11);
       if (bar >= 4) for (const beat of [1, 3]) drums.brush(wood, at(from + beat), 0.07);
@@ -136,6 +136,18 @@ export const scenes: Record<string, Scene> = {
   stumble: { seconds: 1, build: ({ drums }, out) => drums.stumble(out, 0.1, 0.3) },
   shield: { seconds: 1.4, build: dry(0.3) },
   sub: { seconds: 7, build: ({ kit }, out) => [28, 31, 36, 41, 47].forEach((midi, i) => createSub(kit)(out, { at: 0.1 + i * 1.3, seconds: i === 4 ? 0.25 : 1, midi, level: 0.3 })) },
+  // For the ear: the white keys from E to E, then the four chords of the first planet.
+  subScale: {
+    seconds: 0.2 + 24 * BEAT,
+    build: ({ kit }, out) => {
+      const sub = createSub(kit);
+      [28, 29, 31, 33, 35, 36, 38, 40].forEach((midi, i) => sub(out, { at: 0.1 + i * BEAT, seconds: BEAT, midi, level: 0.3 }));
+      BASS.forEach((midi, i) => {
+        sub(out, { at: 0.1 + (8 + i * 4) * BEAT, seconds: BEAT * 2, midi, level: 0.3 });
+        sub(out, { at: 0.1 + (10.5 + i * 4) * BEAT, seconds: BEAT * 1.5, midi, level: 0.24 });
+      });
+    }
+  },
   pad: {
     seconds: 16,
     build: ({ kit, when }, out) => {

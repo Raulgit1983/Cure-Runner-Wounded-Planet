@@ -35,10 +35,10 @@ export interface Percussion {
 
 const samplesOf = (seconds: number, rate: number) => Math.round(seconds * rate);
 
-/** Skin of a frame drum: the tones of a round membrane, in multiples of its lowest one. */
+/** Skin of a frame drum: the tones of a round membrane, in multiples of its lowest one. Some begin by going down. */
 const SKIN: ReadonlyArray<readonly [ratio: number, level: number, decay: number]> = [
-  [1.59, 0.62, 0.085], [2.14, 0.58, 0.07], [2.65, 0.54, 0.06], [3.16, 0.54, 0.052], [3.6, 0.52, 0.045],
-  [4.06, 0.46, 0.04], [4.83, 0.36, 0.032], [5.65, 0.22, 0.024], [6.7, 0.12, 0.017]
+  [1.59, 0.62, 0.085], [2.14, -0.56, 0.07], [2.3, 0.36, 0.066], [2.65, 0.5, 0.06], [2.92, -0.46, 0.054],
+  [3.5, 0.52, 0.046], [4.06, -0.46, 0.04], [4.83, 0.36, 0.032], [5.65, -0.22, 0.024], [6.7, 0.12, 0.017]
 ];
 export const SKIN_HERTZ = 94;
 
@@ -52,7 +52,7 @@ export const heartTable = (rate: number, firm: number) => {
       hertz: SKIN_HERTZ * ratio, level: level * (0.62 + 0.38 * firm) * firm ** (index * 0.12), decay, bend: 0.09
     });
   });
-  bump(table, rate, seeded(0x51a7 + Math.round(firm * 100)), 0, 420 + 380 * firm, 1.6 + 2.2 * firm, 0.011);
+  bump(table, rate, seeded(0x51a7 + Math.round(firm * 100)), 0, 420 + 380 * firm, 5 + 6 * firm, 0.007);
   return finish(table, samplesOf(0.003, rate), samplesOf(0.09, rate));
 };
 
