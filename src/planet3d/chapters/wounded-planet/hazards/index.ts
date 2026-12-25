@@ -68,14 +68,15 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
   });
   /** How many of each family have come in this run, to take turns. */
   const come: Record<Family, number> = { narrow: 0, wide: 0, high: 0 };
-  let lastBeat = -Infinity;
+  let lastId = -Infinity;
   const moment: Moment = { beats: 0, near: 0, calmed: 0, crumpled: 0, home: 0, life: 1, id: 0 };
 
   const welcome = (hazard: CourseHazard, beatAngle: number) => {
     const free = pieces.find((piece) => !piece.used);
     if (!free) return;
-    if (hazard.beat < lastBeat) come.narrow = come.wide = come.high = 0;
-    lastBeat = hazard.beat;
+    // Beats go on from one lap to the next, the numbers begin again: a new lap.
+    if (hazard.id <= lastId) come.narrow = come.wide = come.high = 0;
+    lastId = hazard.id;
     const family = familyOf(hazard);
     free.used = true;
     free.id = hazard.id;
