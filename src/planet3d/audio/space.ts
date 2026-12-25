@@ -1,0 +1,368 @@
+import { bandpass, onePole, seeded, toBuffer } from './instruments/seeded';
+
+/**
+ * Where the band plays: a small wooden room, a hall the size of the sky, an
+ * echo that keeps the beat, a chorus for strings, and the way out to the
+ * speaker. One object for a whole song. The rooms are computed here when a
+ * world loads: a few first reflections, then a cloud of them that dies away,
+ * its top before its middle, never the same left and right.
+ *
+ * Everything sent to an input at full strength comes back about as loud as it
+ * went in, spread over its time: a send of 0.2 is a room 14 dB under the dry
+ * sound. The dry sound itself goes to `mix`.
+ */
+export interface Space {
+  /** Everything ends here. Its gain is the volume of the whole song. */
+  readonly mix: GainNode;
+  /** Sends. Connect a gain of 0.05 to 0.4 to them. */
+  readonly room: GainNode;
+  readonly hall: GainNode;
+  readonly echo: GainNode;
+  /** An insert for strings and pads: send them here instead of to `mix`. */
+  readonly ensemble: GainNode;
+  /** What comes out of the ensemble; already in `mix`, and can be sent to a room too. */
+  readonly ensembleOut: GainNode;
+  /** The echo comes every `seconds`. A tempo that bends for a moment does not bend it. */
+  echoEvery(now: number, seconds: number): void;
+  dispose(): void;
+}
+
+export interface Place {
+  seconds: number;
+  seed: number;
+  /** Seconds until 60 dB less: under 400 Hz, around 1 kHz, 3 kHz and above 5 kHz. */
+  decay: readonly [number, number, number, number];
+  /** How strong each of those four is at the start. */
+  colour: readonly [number, number, number, number];
+  /** Air and wood swallow the top: a lowpass that starts at the first and halves every so many seconds. */
+  dulls: readonly [hertz: number, halves: number];
+  /** Nothing comes back before this. */
+  gap: number;
+  /** How long the cloud takes to become thick. */
+  thick: number;
+  /** First reflections: when, how strong, and from where (-1 left, 1 right). */
+  walls: ReadonlyArray<readonly [at: number, level: number, side: number]>;
+  /** How dull a wall is, as a lowpass in Hz. */
+  wood: number;
+  /** Energy of the first reflections against the cloud. */
+  close: number;
+}
+
+export const ROOM: Place = {
+  seconds: 0.52,
+  seed: 0x3a17,
+  decay: [0.48, 0.52, 0.38, 0.2],
+  colour: [0.5, 1, 0.95, 0.6],
+  dulls: [11000, 0.1],
+  gap: 0.004,
+  thick: 0.012,
+  walls: [
+    [0.0053, 1, -0.6], [0.0079, 0.86, 0.7], [0.0117, 0.74, 0.25], [0.0151, 0.66, -0.8],
+    [0.0203, 0.56, 0.85], [0.0262, 0.46, -0.35], [0.0331, 0.38, 0.5], [0.0427, 0.3, -0.7]
+  ],
+  wood: 3400,
+  close: 0.75
+};
+export const HALL: Place = {
+  seconds: 1.95,
+  seed: 0x71c3,
+  decay: [1.75, 2.15, 1.5, 0.7],
+  colour: [0.7, 1, 0.9, 0.6],
+  dulls: [12000, 0.42],
+  gap: 0.016,
+  thick: 0.07,
+  walls: [
+    [0.0171, 1, 0.6], [0.0234, 0.86, -0.7], [0.0313, 0.76, -0.2], [0.0389, 0.68, 0.85],
+    [0.0467, 0.6, -0.85], [0.0573, 0.5, 0.3]
+  ],
+  wood: 4200,
+  close: 0.16
+};
+/** Borders between the four colours of a cloud. */
+const BORDERS = [400, 1900, 5000] as const;
+const DULLEST = 1400;
+/** What left and right share of each colour. Low sounds come from everywhere, as they do in a room. */
+const SHARED = [0.75, 0.42, 0.34, 0.3] as const;
+
+/** The answer of a place to one single click, left and right. Each side is as strong as the click in the middle of the voice. */
+export const answerOf = (place: Place, rate: number): [Float32Array, Float32Array] => {
+  const length = Math.round(place.seconds * rate);
+  const from = Math.round(place.gap * rate);
+  const left = new Float32Array(length);
+  const right = new Float32Array(length);
+  const thickens = Math.exp(-1 / (place.thick * rate));
+  const [slow, middle, quick] = BORDERS.map((hertz) => onePole(hertz, rate));
+  const [fade0, fade1, fade2, fade3] = place.decay.map((seconds) => Math.exp(-Math.log(1000) / (seconds * rate)));
+  /** One noise, cut in four colours that fade each at its own pace, into one side or both. */
+  const cloud = (next: () => number, into: readonly Float32Array[], share: (colour: number) => number) => {
+    let [level0, level1, level2, level3] = place.colour.map((level, colour) => level * share(colour));
+    let state0 = 0;
+    let state1 = 0;
+    let state2 = 0;
+    let first0 = 0;
+    let first1 = 0;
+    let first2 = 0;
+    let thin = 1;
+    let near = 0;
+    let far = 0;
+    let dull = 1;
+    const [one, other = null] = into;
+    for (let i = from; i < length; i += 1) {
+      // What is above each border goes on to the next one.
+      let rest = next();
+      first0 += (rest - first0) * slow;
+      state0 += (first0 - state0) * slow;
+      rest -= state0;
+      first1 += (rest - first1) * middle;
+      state1 += (first1 - state1) * middle;
+      rest -= state1;
+      first2 += (rest - first2) * quick;
+      state2 += (first2 - state2) * quick;
+      rest -= state2;
+      if ((i - from) % 64 === 0) dull = onePole(Math.max(DULLEST, place.dulls[0] * 2 ** (-(i - from) / (place.dulls[1] * rate))), rate);
+      near += ((state0 * level0 + state1 * level1 + state2 * level2 + rest * level3) * (1 - thin) - near) * dull;
+      far += (near - far) * dull;
+      one[i] += far;
+      if (other) other[i] += far;
+      level0 *= fade0;
+      level1 *= fade1;
+      level2 *= fade2;
+      level3 *= fade3;
+      thin *= thickens;
+    }
+  };
+  const own = (colour: number) => Math.sqrt(1 - SHARED[colour] ** 2);
+  cloud(seeded(place.seed), [left, right], (colour) => SHARED[colour]);
+  cloud(seeded(place.seed * 3 + 1), [left], own);
+  cloud(seeded(place.seed * 7 + 5), [right], own);
+
+  const energy = (table: Float32Array) => {
+    let sum = 0;
+    for (let i = 0; i < length; i += 1) sum += table[i] * table[i];
+    return sum;
+  };
+  /** How strong a table is where tunes are, against the click that asked for it. */
+  const strength = (table: Float32Array) => {
+    const heard = bandpass(900, 0.6, rate);
+    const click = bandpass(900, 0.6, rate);
+    let sum = 0;
+    let one = 0;
+    for (let i = 0; i < length; i += 1) {
+      const value = heard(table[i]);
+      sum += value * value;
+      if (i > 1000) continue;
+      const straight = click(i ? 0 : 1);
+      one += straight * straight;
+    }
+    return Math.sqrt(sum / one);
+  };
+  const scale = (table: Float32Array, factor: number) => {
+    for (let i = 0; i < length; i += 1) table[i] *= factor;
+  };
+  // The walls, each one a soft knock of its own instead of a bare click.
+  const early = [new Float32Array(length), new Float32Array(length)];
+  const dull = onePole(place.wood, rate);
+  for (const [at, level, side] of place.walls) {
+    early.forEach((table, ear) => {
+      const near = Math.sqrt((1 + side * (ear ? 1 : -1)) / 2);
+      // The far ear hears it a third of a millisecond later.
+      const start = Math.round((at + 0.00035 * (1 - near)) * rate);
+      let first = 0;
+      let second = 0;
+      for (let i = start; i < start + 0.003 * rate && i < length; i += 1) {
+        first += ((i === start ? 1 : 0) - first) * dull;
+        second += (first - second) * dull;
+        table[i] += second * level * (0.3 + 0.7 * near);
+      }
+    });
+  }
+  [left, right].forEach((table, ear) => {
+    scale(table, 1 / Math.sqrt(energy(table)));
+    scale(early[ear], Math.sqrt(place.close / energy(early[ear])));
+    for (let i = 0; i < length; i += 1) {
+      const end = Math.min(1, (length - 1 - i) / (0.12 * length));
+      table[i] = (table[i] + early[ear][i]) * end;
+    }
+    scale(table, 1 / strength(table));
+  });
+  return [left, right];
+};
+
+/** Straight for quiet sounds, rounder the louder they are, with a little of the even partials of a tube. */
+const LEAN = 0.16;
+export const DRIVE_ROOM = 4;
+export const warmth = (x: number) => {
+  const rest = Math.tanh(LEAN);
+  return (Math.tanh(x * 0.9 + LEAN) - rest) / (0.9 * (1 - rest * rest));
+};
+
+/** The echo as the first planet had it. */
+export const ECHO = { again: 0.34, tone: 2100, longest: 1.1, wow: 0.0005 };
+/** A tempo has to stay this long before the echo follows it: a stumble is over sooner. */
+const BELIEVES = 1.1;
+
+export const createSpace = (context: BaseAudioContext, destination: AudioNode = context.destination): Space => {
+  const nodes: AudioNode[] = [];
+  const keep = <T extends AudioNode>(node: T) => {
+    nodes.push(node);
+    return node;
+  };
+  const gain = (value: number, to?: AudioNode) => {
+    const node = keep(context.createGain());
+    node.gain.value = value;
+    if (to) node.connect(to);
+    return node;
+  };
+  const filter = (type: BiquadFilterType, frequency: number, q: number, to?: AudioNode) => {
+    const node = keep(context.createBiquadFilter());
+    node.type = type;
+    node.frequency.value = frequency;
+    node.Q.value = q;
+    if (to) node.connect(to);
+    return node;
+  };
+  /** Always as many channels, whatever arrives: a room that changes its mind clicks. */
+  const channels = <T extends AudioNode>(node: T, count: number) => {
+    node.channelCount = count;
+    node.channelCountMode = 'explicit';
+    return node;
+  };
+  const running: OscillatorNode[] = [];
+  const turning = (hertz: number, depth: number, to: AudioParam, wave?: PeriodicWave) => {
+    const oscillator = keep(context.createOscillator());
+    if (wave) oscillator.setPeriodicWave(wave);
+    oscillator.frequency.value = hertz;
+    oscillator.connect(gain(depth)).connect(to);
+    oscillator.start();
+    running.push(oscillator);
+  };
+  /** Places a single voice between two speakers, with nothing a browser may lack: -1 left, 1 right. */
+  const placed = (from: AudioNode, side: number, level: number, to: ChannelMergerNode) => {
+    const turn = ((side + 1) * Math.PI) / 4;
+    from.connect(gain(level * Math.cos(turn) * Math.SQRT2)).connect(to, 0, 0);
+    from.connect(gain(level * Math.sin(turn) * Math.SQRT2)).connect(to, 0, 1);
+  };
+
+  // The way out: warm, then the limiter.
+  const limiter = keep(context.createDynamicsCompressor());
+  limiter.threshold.value = -14;
+  limiter.knee.value = 14;
+  limiter.ratio.value = 4;
+  limiter.attack.value = 0.006;
+  limiter.release.value = 0.2;
+  // A hair under full scale, for the first moment of a knock the limiter is still waking up for.
+  limiter.connect(gain(0.9, destination));
+  // The curve leans to one side; what stands still of that is taken away again.
+  const level = filter('highpass', 24, 0.7, limiter);
+  const tube = keep(context.createWaveShaper());
+  tube.curve = Float32Array.from({ length: 8193 }, (_, i) => warmth((i / 4096 - 1) * DRIVE_ROOM));
+  tube.connect(level);
+  // Room above full scale, so that the end of the curve is never reached.
+  const mix = channels(gain(1), 2);
+  mix.connect(gain(1 / DRIVE_ROOM, tube));
+
+  // Two rooms.
+  const roomFor = (place: Place, mud: number) => {
+    const convolver = keep(context.createConvolver());
+    // The tables already have their right strength.
+    convolver.normalize = false;
+    convolver.buffer = toBuffer(context, answerOf(place, context.sampleRate));
+    convolver.connect(mix);
+    const input = channels(gain(1), 2);
+    input.connect(channels(filter('highpass', mud, 0.6, convolver), 2));
+    return input;
+  };
+  const room = roomFor(ROOM, 190);
+  const hall = roomFor(HALL, 230);
+
+  // The echo: one tape with two tracks that change places each time round, so it
+  // goes a little to the left, a little to the right, and is duller each time.
+  // The loop has one single way out: with two, a browser may begin it at either.
+  const echo = channels(gain(1), 1);
+  const tape = channels(keep(context.createDelay(ECHO.longest + 0.1)), 2);
+  tape.delayTime.value = 0.4;
+  const worn = channels(filter('highpass', 130, 0.5), 2);
+  tape.connect(channels(filter('lowpass', ECHO.tone, 0.5, worn), 2));
+  const tracks = keep(context.createChannelSplitter(2));
+  worn.connect(tracks);
+  const loop = keep(context.createChannelMerger(2));
+  tracks.connect(loop, 0, 1);
+  tracks.connect(loop, 1, 0);
+  loop.connect(channels(gain(ECHO.again, tape), 2));
+  const first = keep(context.createChannelMerger(2));
+  echo.connect(first, 0, 0);
+  first.connect(tape);
+  // The motor of an old machine, never quite even.
+  turning(0.61, ECHO.wow, tape.delayTime);
+  turning(0.23, ECHO.wow, tape.delayTime);
+  const echoSides = keep(context.createChannelMerger(2));
+  const heard = channels(gain(1), 2);
+  [-0.4, 0.4].forEach((side, track) => {
+    const from = gain(1);
+    tracks.connect(from, track);
+    placed(from, side, 1, echoSides);
+  });
+  echoSides.connect(heard).connect(mix);
+
+  // Three players for one string: each a few cents from the others, always moving.
+  const ensemble = channels(gain(1), 1);
+  const ensembleOut = channels(gain(1), 2);
+  const strings = keep(context.createChannelMerger(2));
+  strings.connect(ensembleOut).connect(mix);
+  placed(ensemble, 0, 0.86, strings);
+  // The lowest tones stay with the one in the middle.
+  const air = channels(filter('highpass', 170, 0.5), 1);
+  ensemble.connect(air);
+  [[-0.9, 0.0083], [0.1, 0.0117], [0.9, 0.0151]].forEach(([side, seconds], index) => {
+    const line = keep(context.createDelay(0.05));
+    line.delayTime.value = seconds;
+    air.connect(line);
+    // A slow turn with a small quick one on top, a third of the way round for each player.
+    const real = new Float32Array(12);
+    const imag = new Float32Array(12);
+    for (const [partial, strength] of [[1, 1], [11, 0.055]]) {
+      const phase = (index * partial * 2 * Math.PI) / 3;
+      real[partial] = strength * Math.sin(phase);
+      imag[partial] = strength * Math.cos(phase);
+    }
+    turning(0.53, 0.0011, line.delayTime, context.createPeriodicWave(real, imag, { disableNormalization: true }));
+    placed(line, side, 0.26, strings);
+  });
+
+  let echoSeconds = 0;
+  let wanted = 0;
+  let wantedSince = 0;
+  const setEcho = (at: number) => {
+    echoSeconds = wanted;
+    tape.delayTime.setValueAtTime(wanted, at);
+  };
+
+  return {
+    mix,
+    room,
+    hall,
+    echo,
+    ensemble,
+    ensembleOut,
+    echoEvery(now, seconds) {
+      const asked = Math.min(ECHO.longest, seconds);
+      if (Math.abs(asked - wanted) > 0.004) {
+        wanted = asked;
+        wantedSince = now;
+      }
+      if (Math.abs(wanted - echoSeconds) < 0.002) return;
+      if (!echoSeconds) {
+        setEcho(now);
+      } else if (now - wantedSince >= BELIEVES) {
+        // Moving the head of a tape is heard, so the echo closes its eyes while it moves.
+        heard.gain.setTargetAtTime(0, now, 0.03);
+        setEcho(now + 0.16);
+        heard.gain.setTargetAtTime(1, now + 0.18, 0.06);
+      }
+    },
+    dispose() {
+      for (const oscillator of running) oscillator.stop();
+      for (const node of nodes) node.disconnect();
+    }
+  };
+};

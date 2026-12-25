@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import type { InstrumentKit } from './kit';
+import {
+  brushTable,
+  createPercussion,
+  heartTable,
+  KNOCK_HERTZ,
+  knockTable,
+  shakerTable,
+  shieldTable,
+  SKIN_HERTZ,
+  stumbleTable,
+  swellTable
+} from './percussion';
+import { alike, seeded } from './seeded';
+
+const RATE = 44100;
+
+/** Strength of one frequency in a table. */
+const at = (table: Float32Array, hertz: number, from = 0, to = table.length) => {
+  let x = 0;
+  let y = 0;
+  for (let i = from; i < to; i += 1) {
+    const turn = (2 * Math.PI * hertz * i) / RATE;
+    x += table[i] * Math.cos(turn);
+    y += table[i] * Math.sin(turn);
+  }
+  return Math.hypot(x, y);
+};
+/** Share of the energy between two frequencies, by a coarse walk over the spectrum. */
+const share = (table: Float32Array, low: number, high: number) => {
+  let inside = 0;
+  let all = 0;
+  const step = 1 / (table.length / RATE);
+  for (let hertz = step; hertz < 16000; hertz += Math.max(step, 20)) {
+    const power = at(table, hertz) ** 2;
+    all += power;
+    if (hertz >= low && hertz < high) inside += power;
+  }
+  return inside / all;
+};
+const energy = (table: Float32Array) => table.reduce((sum, value) => sum + value * value, 0);
+const loudestAt = (table: Float32Array) => table.reduce((best, value, i) => (Math.abs(value) > Math.abs(table[best]) ? i : best), 0) / RATE;
+
+const all: Record<string, () => Float32Array> = {
+  'a soft heart': () => heartTable(RATE, 0.35),
+  'a firm heart': () => heartTable(RATE, 1),
+  'a shaker': () => shakerTable(RATE, 0),
+  'a brush': () => brushTable(RATE, 0),
+  'a knock': () => knockTable(RATE, 0),
+  'a breath': () => swellTable(RATE, 0.54)[0],
+  'the other side of the breath': () => swellTable(RATE, 0.54)[1],
+  'a stumble': () => stumbleTable(RATE),
+  'a shield': () => shieldTable(RATE)
+};
+
+describe.each(Object.entries(all))('%s', (_name, make) => {
+  const table = make();
+  it('starts and ends at nothing and never passes 1', () => {
+    const most = table.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
+    expect(most).toBeLessThanOrEqual(1);
+    expect(most).toBeGreaterThan(0.7);
+    expect(Math.abs(table[0])).toBeLessThan(1e-3);
+    expect(Math.abs(table[table.length - 1])).toBeLessThan(1e-3);
+  });
+  it('is the same every time', () => {
+    expect(make()).toEqual(table);
+  });
+});
+
+describe('the heart', () => {
+  it('has the body a phone can say, not only a low sweep', () => {
+    const table = heartTable(RATE, 1);
+    expect(share(table, 150, 400)).toBeGreaterThan(0.35);
+    expect(share(table, 40, 150)).toBeGreaterThan(0.3);
+    expect(share(table, 1500, 16000)).toBeLessThan(0.02);
+  });
+  it('rings on the tones of a round skin', () => {
+    const table = heartTable(RATE, 1);
+    const late = [Math.round(0.05 * RATE), Math.round(0.3 * RATE)] as const;
+    for (const ratio of [1.59, 2.14]) {
+      const here = at(table, SKIN_HERTZ * ratio, ...late);
+      expect(here).toBeGreaterThan(at(table, SKIN_HERTZ * ratio * 1.14, ...late));
+      expect(here).toBeGreaterThan(at(table, SKIN_HERTZ * ratio * 0.87, ...late));
+    }
+  });
+  it('is darker when it is soft', () => {
+    expect(share(heartTable(RATE, 0.35), 350, 1500)).toBeLessThan(share(heartTable(RATE, 1), 350, 1500) * 0.7);
+  });
+});
+
+describe('shaker, brush and knock', () => {
+  it('keeps each in its own place of the spectrum', () => {
+    expect(share(shakerTable(RATE, 1), 4500, 9500)).toBeGreaterThan(0.75);
+    expect(share(brushTable(RATE, 1), 1800, 6500)).toBeGreaterThan(0.7);
+    const knock = knockTable(RATE, 1);
+    for (const hertz of KNOCK_HERTZ) expect(at(knock, hertz)).toBeGreaterThan(at(knock, (KNOCK_HERTZ[0] + KNOCK_HERTZ[1]) / 2 + 40));
+    expect(share(knock, 700, 1700)).toBeGreaterThan(0.7);
+  });
+  it('is short, and there almost at once', () => {
+    for (let sister = 0; sister < 7; sister += 1) {
+      const table = shakerTable(RATE, sister);
+      expect(table.length / RATE).toBeGreaterThan(0.03);
+      expect(table.length / RATE).toBeLessThan(0.0601);
+      expect(loudestAt(table)).toBeLessThan(0.02);
+      expect(loudestAt(brushTable(RATE, sister))).toBeLessThan(0.035);
+      expect(loudestAt(knockTable(RATE, sister))).toBeLessThan(0.005);
+    }
+  });
+  it('gives sisters that differ and are equally loud', () => {
+    const sisters = alike(Array.from({ length: 7 }, (_, sister) => shakerTable(RATE, sister)));
+    const loud = sisters.map(energy);
+    expect(Math.max(...loud) / Math.min(...loud)).toBeLessThan(1.25);
+    for (const table of sisters) expect(table.every((value) => Math.abs(value) <= 1)).toBe(true);
+    expect(sisters[0].slice(100, 200)).not.toEqual(sisters[1].slice(100, 200));
+  });
+});
+
+describe('the breath', () => {
+  it('grows all the way and is over at once', () => {
+    const [table] = swellTable(RATE, 1.08);
+    const quarter = Math.floor(table.length / 4);
+    const parts = [0, 1, 2, 3].map((part) => energy(table.subarray(part * quarter, (part + 1) * quarter)));
+    expect(parts[1]).toBeGreaterThan(parts[0] * 4);
+    expect(parts[2]).toBeGreaterThan(parts[1] * 3);
+    expect(parts[3]).toBeGreaterThan(parts[2] * 2);
+    expect(loudestAt(table)).toBeGreaterThan(0.85);
+  });
+  it('is wide, and still there in one speaker', () => {
+    const [left, right] = swellTable(RATE, 0.54);
+    const together = left.reduce((sum, value, i) => sum + value * right[i], 0) / Math.sqrt(energy(left) * energy(right));
+    expect(together).toBeGreaterThan(0.3);
+    expect(together).toBeLessThan(0.85);
+  });
+});
+
+describe('the accidents', () => {
+  it('trips softly: three hops, each softer, nothing low to be afraid of', () => {
+    const table = stumbleTable(RATE);
+    const part = (from: number, to: number) => energy(table.subarray(from * RATE, to * RATE));
+    expect(part(0, 0.05)).toBeGreaterThan(part(0.125, 0.175));
+    expect(part(0.125, 0.175)).toBeGreaterThan(part(0.215, 0.265));
+    expect(share(table, 20, 130)).toBeLessThan(0.05);
+    expect(share(table, 1500, 16000)).toBeLessThan(0.02);
+  });
+  it('makes the bubble out of D and A', () => {
+    const table = shieldTable(RATE);
+    const late = [Math.round(0.15 * RATE), Math.round(0.6 * RATE)] as const;
+    for (const hertz of [587.3, 881]) {
+      expect(at(table, hertz, ...late)).toBeGreaterThan(5 * at(table, hertz * 1.12, ...late));
+    }
+  });
+});
+
+describe('the hands', () => {
+  interface Played { start: number; end: number; speed: number; table: { length: number } }
+  const stage = () => {
+    const played: Played[] = [];
+    const node = () => ({ gain: { value: 0 }, connect: (to: unknown) => to, disconnect: () => undefined });
+    const kit = {
+      context: {
+        sampleRate: 8000,
+        createGain: node,
+        createBufferSource: () => ({ ...node(), playbackRate: { value: 1 }, buffer: null }),
+        createBuffer: (_channels: number, length: number, rate: number) => ({
+          length, duration: length / rate, getChannelData: () => new Float32Array(length)
+        })
+      },
+      soon: (at: number) => Math.max(0.002, at),
+      run: (source: { playbackRate: { value: number }; buffer: { length: number } }, start: number, end: number) =>
+        played.push({ start, end, speed: source.playbackRate.value, table: source.buffer })
+    } as unknown as InstrumentKit;
+    return { played, drums: createPercussion(kit), out: node() as unknown as AudioNode };
+  };
+
+  it('ends a breath on its beat, whatever its length', () => {
+    const { played, drums, out } = stage();
+    drums.swell(out, 4, 0.2, 1.07);
+    drums.swell(out, 6, 0.2, 0.5);
+    drums.swell(out, 0.4, 0.2, 1);
+    for (const [index, beat] of [4, 6, 0.4].entries()) expect(played[index].end).toBeCloseTo(beat, 3);
+    // Too late to breathe in: better nothing.
+    drums.swell(out, 0.1, 0.2, 1);
+    expect(played).toHaveLength(3);
+  });
+  it('never uses the same shake twice in a row, and always the same ones', () => {
+    const [one, other] = [stage(), stage()];
+    for (let i = 0; i < 60; i += 1) for (const { drums, out } of [one, other]) drums.shake(out, 1 + i, 0.1);
+    const tables = one.played.map(({ table }) => table);
+    tables.forEach((table, i) => i && expect(table).not.toBe(tables[i - 1]));
+    expect(new Set(tables).size).toBeGreaterThanOrEqual(5);
+    expect(one.played.map(({ speed }) => speed)).toEqual(other.played.map(({ speed }) => speed));
+  });
+  it('asks for noise between -1 and 1 without a lean', () => {
+    const next = seeded(7);
+    const values = Array.from({ length: 20000 }, next);
+    expect(Math.max(...values.map(Math.abs))).toBeLessThanOrEqual(1);
+    expect(Math.abs(values.reduce((sum, value) => sum + value, 0) / values.length)).toBeLessThan(0.02);
+  });
+});
