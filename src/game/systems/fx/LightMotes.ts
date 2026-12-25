@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
 
+import { addSoftGlow, lightSoftGlow, sizeSoftGlow } from './softGlow';
+
+const FLASH_PX = 22;
+const FLASH_COLOR = 0xfaffef;
+const FLASH_ALPHA = 0.3;
+
 export interface LightMoteOptions {
   count: number;
   spread: number;
@@ -16,20 +22,21 @@ export interface LightMoteOptions {
  */
 export class LightMotes {
   private readonly idle: Phaser.GameObjects.Ellipse[] = [];
+  private readonly idleFlashes: Phaser.GameObjects.Image[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {}
 
   emit(x: number, y: number, options: LightMoteOptions) {
-    const flash = this.take(x, y, 22, 22, 0xfaffef, 0.22, options.depth);
+    const flash = this.takeFlash(x, y).setDepth(options.depth);
 
     this.scene.tweens.add({
       targets: flash,
-      scaleX: 2.2,
-      scaleY: 2.2,
+      scaleX: flash.scaleX * 2.2,
+      scaleY: flash.scaleY * 2.2,
       alpha: 0,
       duration: Math.max(180, Math.round(options.durationMs * 0.72)),
       ease: 'Cubic.easeOut',
-      onComplete: () => this.release(flash)
+      onComplete: () => this.idleFlashes.push(flash.setVisible(false))
     });
 
     for (let index = 0; index < options.count; index += 1) {
@@ -54,6 +61,15 @@ export class LightMotes {
         onComplete: () => this.release(mote)
       });
     }
+  }
+
+  private takeFlash(x: number, y: number) {
+    const flash =
+      this.idleFlashes.pop() ?? addSoftGlow(this.scene, x, y, FLASH_PX, FLASH_PX, FLASH_COLOR, FLASH_ALPHA);
+
+    return lightSoftGlow(sizeSoftGlow(flash, FLASH_PX, FLASH_PX), FLASH_COLOR, FLASH_ALPHA)
+      .setPosition(x, y)
+      .setVisible(true);
   }
 
   private take(

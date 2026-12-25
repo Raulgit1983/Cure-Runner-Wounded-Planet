@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 
 import { journeyConfig } from '@/game/content/journeyConfig';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
+import { showStageAmbience } from '@/ui/stageAmbience';
 
 import { featherBands } from './backdropGrade';
 import {
@@ -155,7 +156,11 @@ export class BlackForestBackdropRenderer implements StageBackdrop {
       this.groundFade.fillStyle(SKY_BOTTOM, 1).fillRect(0, 100, width, 260);
       this.groundFade.fillGradientStyle(SKY_BOTTOM, SKY_BOTTOM, SKY_BOTTOM, SKY_BOTTOM, 1, 1, 0, 0);
       this.groundFade.fillRect(0, 360, width, 142);
+      // The floor sinks into the night the phone shows below the canvas.
+      this.groundFade.fillGradientStyle(SKY_BOTTOM, SKY_BOTTOM, SKY_BOTTOM, SKY_BOTTOM, 0, 0, 1, 1);
+      this.groundFade.fillRect(0, height - 56, width, 56);
     }
+    showStageAmbience({ topColor: SKY_TOP, bottomColor: SKY_BOTTOM });
 
     // No tint anywhere below this line: the plate and the cut-outs keep the RGB
     // and the alpha they were authored with.

@@ -16,6 +16,7 @@ import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { runTelemetryStore } from '@/game/services/telemetry/runTelemetryStore';
 import { sessionState } from '@/game/state/sessionState';
 import type { MoodSnapshot } from '@/game/systems/emotion/EmotionController';
+import { addSoftGlow, lightSoftGlow } from '@/game/systems/fx/softGlow';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
 import {
   collectibleDefinitions,
@@ -43,7 +44,7 @@ interface RunnerEntity {
   supportInsetX?: number;
   supportOffsetY?: number;
   container: Phaser.GameObjects.Container;
-  halo?: Phaser.GameObjects.Ellipse;
+  halo?: Phaser.GameObjects.Image;
   primary: PaintableShape[];
   secondary: PaintableShape[];
   inactive: boolean;
@@ -550,9 +551,7 @@ export class RunnerLoopSystem {
   ): RunnerEntity {
     const definition = collectibleDefinitions[variant];
     const container = this.scene.add.container(0, 0).setDepth(definition.depth);
-    const halo = this.scene.add
-      .ellipse(0, 0, 38, 38, mood.sparkColor, mood.sparkHaloAlpha * 0.88)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const halo = addSoftGlow(this.scene, 0, 0, 38, 38, mood.sparkColor, mood.sparkHaloAlpha * 0.88);
 
     const primary: PaintableShape[] = [];
     const secondary: PaintableShape[] = [];
@@ -716,9 +715,10 @@ export class RunnerLoopSystem {
   ): RunnerEntity {
     const height = 18;
     const container = this.scene.add.container(0, 0).setDepth(3.25);
-    const halo = this.scene.add
-      .ellipse(0, 2, width * 0.78, 22, mood.sparkColor, this.stage.traits.paletteVariant === 'cool' ? 0.1 : 0.06)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const halo = addSoftGlow(
+      this.scene, 0, 2, width * 0.78, 22, mood.sparkColor,
+      this.stage.traits.paletteVariant === 'cool' ? 0.1 : 0.06
+    );
 
     const primary: PaintableShape[] = [];
     const secondary: PaintableShape[] = [];
@@ -1002,7 +1002,9 @@ export class RunnerLoopSystem {
     const cool = this.stage.traits.paletteVariant === 'cool';
     entity.container.setScale((hoverScale + this.chainBurst * (cool ? 0.05 : 0.032)) * 1.08);
     // The warm, connected silhouette does the work; the halo is just a whisper.
-    entity.halo?.setFillStyle(0xf6d58c, mood.sparkHaloAlpha * 0.18 + this.chainBurst * 0.02);
+    if (entity.halo) {
+      lightSoftGlow(entity.halo, 0xf6d58c, mood.sparkHaloAlpha * 0.18 + this.chainBurst * 0.02);
+    }
 
     if (entity.inactive && entity.container.alpha !== MISSED_NOTE_ALPHA) {
       entity.container.setAlpha(
@@ -1014,7 +1016,9 @@ export class RunnerLoopSystem {
   private paintPlatform(entity: RunnerEntity, _mood: MoodSnapshot, _time: number) {
     // Stable support edge: no visual stretching away from the real support.
     entity.container.setRotation(0).setScale(1);
-    entity.halo?.setFillStyle(0xa5d6ca, 0.025);
+    if (entity.halo) {
+      lightSoftGlow(entity.halo, 0xa5d6ca, 0.025);
+    }
   }
 
   private paintHazard(entity: RunnerEntity, mood: MoodSnapshot, time: number) {

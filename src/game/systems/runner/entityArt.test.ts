@@ -7,7 +7,7 @@ function fixture() {
     fillStyle: vi.fn().mockReturnThis(), fillEllipse: vi.fn().mockReturnThis(),
     lineStyle: vi.fn().mockReturnThis(), strokeEllipse: vi.fn().mockReturnThis(),
     lineBetween: vi.fn().mockReturnThis(), fillPoints: vi.fn().mockReturnThis(),
-    strokePoints: vi.fn().mockReturnThis()
+    strokePoints: vi.fn().mockReturnThis(), fillCircle: vi.fn().mockReturnThis()
   };
   const scene = { add: { graphics: vi.fn(() => g) } };
   return { g, scene: scene as unknown as Phaser.Scene, add: scene.add.graphics };

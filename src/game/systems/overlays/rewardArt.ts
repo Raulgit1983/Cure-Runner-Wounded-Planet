@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 
+import { strokeInk } from '@/game/systems/fx/inkStroke';
+
 /** Artwork only: preserves the two existing ingredient identities and anchors. */
 export function createRewardArt(scene: Phaser.Scene, kind: 'nota-sol' | 'moonlight-shard') {
   const g = scene.add.graphics();
@@ -25,7 +27,7 @@ export function createRewardArt(scene: Phaser.Scene, kind: 'nota-sol' | 'moonlig
   } else {
     const outline = [{ x: 0, y: -40 }, { x: 28, y: -8 }, { x: 18, y: 24 }, { x: 0, y: 42 }, { x: -22, y: 17 }, { x: -27, y: -9 }];
     g.fillStyle(0x1c334b, 1).fillPoints(outline, true);
-    g.lineStyle(3, 0xb5dfec, 1).strokePoints(outline, true);
+    strokeInk(g, outline, 3, 0xb5dfec, true);
     g.fillStyle(0xafd4de, 1).fillPoints([{ x: 0, y: -37 }, { x: 2, y: 8 }, { x: -24, y: -9 }], true);
     g.fillStyle(0x608ea7, 1).fillPoints([{ x: 0, y: -37 }, { x: 25, y: -8 }, { x: 2, y: 8 }], true);
     g.fillStyle(0x80b9c5, 1).fillPoints([{ x: -24, y: -9 }, { x: 2, y: 8 }, { x: 0, y: 38 }, { x: -20, y: 16 }], true);

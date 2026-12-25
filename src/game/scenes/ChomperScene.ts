@@ -15,6 +15,8 @@ import { CHOMPER_BITE_PATH } from '@/game/systems/boss/chomperBitePath';
 import { PanelArming } from '@/game/systems/overlays/panelArming';
 import { vibrateOnHit } from '@/ui/hitVibration';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
+import { CURTAIN_MS, closeCurtain, openCurtain } from '@/ui/sceneCurtain';
+import { showStageAmbience } from '@/ui/stageAmbience';
 import { UI_FONT_STACK } from '@/ui/phaserTextStyle';
 
 /** Fourth encounter, retaining the v4 movement approved on mobile. */
@@ -84,6 +86,8 @@ export class ChomperScene extends Phaser.Scene {
     this.lastWarningCycle = -1;
     this.cameras.main.resetFX();
     this.cameras.main.setBackgroundColor('#070c18');
+    showStageAmbience({ topColor: 0x070c18, bottomColor: 0x070c18 });
+    openCurtain();
     window.dispatchEvent(new CustomEvent('mateo:ui-screen', { detail: { screen: 'chapter' } }));
     window.dispatchEvent(new CustomEvent('mateo:focus-mode', { detail: { active: false } }));
     window.dispatchEvent(new CustomEvent('mateo:victory-state', { detail: { active: false } }));
@@ -193,8 +197,11 @@ export class ChomperScene extends Phaser.Scene {
   private goHome() {
     if (this.leaving) return;
     this.leaving = true;
-    sessionState.restartRun();
-    this.scene.start('level-entry', { stage: 'wounded-planet' });
+    closeCurtain();
+    this.time.delayedCall(CURTAIN_MS, () => {
+      sessionState.restartRun();
+      this.scene.start('level-entry', { stage: 'wounded-planet' });
+    });
   }
 
   private render(s: ChomperSnapshot) {

@@ -5,6 +5,7 @@ import { journeyConfig } from '@/game/content/journeyConfig';
 import { runnerConfig } from '@/game/content/runnerConfig';
 import type { JourneyBackdropKind } from '@/game/content/journeyStages';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
+import { setAmbienceVeil, showStageAmbience } from '@/ui/stageAmbience';
 
 import { depthRampBands, horizonY, type GradeShape } from './backdropGrade';
 import {
@@ -78,8 +79,6 @@ export interface ImageBackdropPlan {
   floor: {
     fillColor: number;
     fillAlpha: number;
-    lineColor: number;
-    lineAlpha: number;
   };
 }
 
@@ -135,9 +134,7 @@ export const IMAGE_BACKDROP_PLANS: Partial<Record<JourneyBackdropKind, ImageBack
     },
     floor: {
       fillColor: 0x1a1410,
-      fillAlpha: 0.72,
-      lineColor: 0x6f6252,
-      lineAlpha: 0.38
+      fillAlpha: 0.72
     }
   },
   'moonlight-mountain': {
@@ -158,12 +155,13 @@ export const IMAGE_BACKDROP_PLANS: Partial<Record<JourneyBackdropKind, ImageBack
     },
     floor: {
       fillColor: 0x101a29,
-      fillAlpha: 0.68,
-      lineColor: 0x7fa6bd,
-      lineAlpha: 0.4
+      fillAlpha: 0.68
     }
   }
 };
+
+/** Long enough that the plate's top edge reads as night, not as a line. */
+const TOP_FEATHER = 52;
 
 export class ImageBackdropRenderer implements StageBackdrop {
   private readonly page: Phaser.GameObjects.Graphics;
@@ -249,12 +247,28 @@ export class ImageBackdropRenderer implements StageBackdrop {
     // It does not move `runnerConfig.visual.groundLineY`; it reads it.
     this.floor = scene.add.graphics().setDepth(0.14);
     this.paintFloor();
+    // A plate held in a focal frame ends inside the canvas, so only the page
+    // tone reaches the edges there.
+    const edgePlate = plan.plate.focalFrame
+      ? undefined
+      : (scene.textures.get(plan.plate.textureKey).getSourceImage() as CanvasImageSource);
+    showStageAmbience({
+      topColor: plan.pageColor,
+      bottomColor: plan.pageColor,
+      plate: edgePlate,
+      floor: { color: plan.floor.fillColor, alpha: plan.floor.fillAlpha },
+      veil: {
+        color: plan.veil.color,
+        topShare: BACKDROP_GRADE_SHAPE.topAlpha,
+        bottomShare: BACKDROP_GRADE_SHAPE.playAlpha * (1 - plan.floor.fillAlpha)
+      }
+    });
     if (plan.plate.focalFrame) {
       this.terrain = scene.add.graphics().setDepth(0.08);
       const base = this.layout.centerY + this.layout.height / 2;
       const top = this.layout.centerY - this.layout.height / 2;
       this.terrain.fillGradientStyle(plan.pageColor, plan.pageColor, plan.pageColor, plan.pageColor, 1, 1, 0, 0);
-      this.terrain.fillRect(-2, top - 1, this.view.width + 4, 13);
+      this.terrain.fillRect(-2, top - 1, this.view.width + 4, TOP_FEATHER);
       this.terrain.fillGradientStyle(plan.pageColor, plan.pageColor, plan.pageColor, plan.pageColor, 0, 0, 1, 1);
       this.terrain.fillRect(-2, base - 72, this.view.width + 4, 74);
       // Quiet graphite strata connect the source foothills to the support line.
@@ -345,7 +359,9 @@ export class ImageBackdropRenderer implements StageBackdrop {
       const energy = musicalPulse.sample();
       this.moonLight.setX(centerX).setAlpha(energy * (prefersReducedMotion() ? .065 : .20));
     }
-    this.veil.setAlpha(veilAlpha(this.environmentLevel, this.plan.veil));
+    const veil = veilAlpha(this.environmentLevel, this.plan.veil);
+    this.veil.setAlpha(veil);
+    setAmbienceVeil(veil);
 
     if (this.arcs && this.arcsWeight) {
       const pulse = arcPulse(this.signal);
@@ -395,15 +411,15 @@ export class ImageBackdropRenderer implements StageBackdrop {
   }
 
   /**
-   * A quiet paper/ink shelf under the play, with one hand-drawn wobble so it
-   * reads as a drawn edge rather than a UI bar. Geometry only — the ground line
-   * itself is the runner's, and is only read here.
+   * A quiet paper/ink shelf under the play. Its drawn edge and pencil marks are
+   * `GroundMarks`, because those travel with the run and this does not. The
+   * ground line itself is the runner's, and is only read here.
    */
   private paintFloor() {
     const width = this.view.width;
     const height = this.view.height;
     const floorY = runnerConfig.visual.groundLineY;
-    const { fillColor, fillAlpha, lineColor, lineAlpha } = this.plan.floor;
+    const { fillColor, fillAlpha } = this.plan.floor;
 
     this.floor.clear();
     // Fade into the shelf instead of drawing a flat opaque rectangle. This
@@ -420,15 +436,5 @@ export class ImageBackdropRenderer implements StageBackdrop {
       fillAlpha
     );
     this.floor.fillRect(-20, floorY, width + 40, height - floorY + 20);
-    this.floor.lineStyle(3, lineColor, lineAlpha);
-    this.floor.beginPath();
-    this.floor.moveTo(0, floorY + 9);
-    this.floor.lineTo(width * 0.14, floorY + 3);
-    this.floor.lineTo(width * 0.31, floorY + 11);
-    this.floor.lineTo(width * 0.48, floorY + 5);
-    this.floor.lineTo(width * 0.66, floorY + 13);
-    this.floor.lineTo(width * 0.84, floorY + 6);
-    this.floor.lineTo(width, floorY + 10);
-    this.floor.strokePath();
   }
 }

@@ -40,6 +40,16 @@ export interface JourneyStageTraits {
   offersSecondChance: boolean;
   /** Which finish ingredient this stage hands over. */
   ingredient: 'nota-sol' | 'moonlight-shard' | 'pending-neutral';
+  /**
+   * How the auxiliary floor under the hero reads: the pencil marks that travel
+   * with the run, and an optional pale pool of light at the feet for a floor so
+   * dark that a shadow cannot show where the hero stands.
+   */
+  ground: {
+    markColor: number;
+    markAlpha: number;
+    contact?: { color: number; alpha: number };
+  };
 }
 
 export interface JourneyLevelProfile {
@@ -532,7 +542,8 @@ export const journeyStages: Record<JourneyStageKey, JourneyStageDefinition> = {
       paletteVariant: 'warm',
       sharkIntro: 'phrase',
       offersSecondChance: false,
-      ingredient: 'nota-sol'
+      ingredient: 'nota-sol',
+      ground: { markColor: 0x9a8871, markAlpha: 0.5 }
     },
     entry: {
       eyebrow: 'Nivel 1',
@@ -583,7 +594,8 @@ export const journeyStages: Record<JourneyStageKey, JourneyStageDefinition> = {
       paletteVariant: 'cool',
       sharkIntro: 'progress',
       offersSecondChance: true,
-      ingredient: 'moonlight-shard'
+      ingredient: 'moonlight-shard',
+      ground: { markColor: 0x7fa6bd, markAlpha: 0.38 }
     },
     entry: {
       eyebrow: 'Nivel 2',
@@ -656,7 +668,12 @@ export const journeyStages: Record<JourneyStageKey, JourneyStageDefinition> = {
       // decision, and nobody has decided this stage should have one.
       offersSecondChance: false,
       // [PENDIENTE DE RAÚL] The real ingredient for this world is undecided.
-      ingredient: 'pending-neutral'
+      ingredient: 'pending-neutral',
+      ground: {
+        markColor: 0x7d99a4,
+        markAlpha: 0.36,
+        contact: { color: 0xa9c3cf, alpha: 0.17 }
+      }
     },
     entry: {
       eyebrow: 'Nivel 3',

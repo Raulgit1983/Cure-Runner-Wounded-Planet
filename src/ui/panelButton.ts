@@ -19,7 +19,9 @@ export const createPanelButton = (
   panel.fillRoundedRect(-width * 0.5, -23, width, 46, 14);
   panel.strokeRoundedRect(-width * 0.5, -23, width, 46, 14);
   panel.fillStyle(0xf4ffd8, 0.03);
-  panel.fillRoundedRect(-width * 0.5 + 8, -10, width - 16, 8, 10);
+  // A sheen along the top edge, clear of the label. The radius may never exceed
+  // half the height, or Phaser smears the shape.
+  panel.fillRoundedRect(-width * 0.5 + 10, -19, width - 20, 8, 4);
 
   const text = uiText(scene, 0, 0, label, {
       fontFamily: 'Trebuchet MS, Verdana, sans-serif',

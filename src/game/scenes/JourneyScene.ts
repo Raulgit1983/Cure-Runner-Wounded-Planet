@@ -44,7 +44,9 @@ import type { StageBackdrop } from '@/game/systems/backdrop/StageBackdrop';
 import { AlfreditoPower } from '@/game/systems/character/AlfreditoPower';
 import { CharacterAnimator } from '@/game/systems/character/CharacterAnimator';
 import { EmotionController } from '@/game/systems/emotion/EmotionController';
+import { GroundMarks } from '@/game/systems/fx/GroundMarks';
 import { LightMotes } from '@/game/systems/fx/LightMotes';
+import { addSoftGlow, lightSoftGlow, sizeSoftGlow } from '@/game/systems/fx/softGlow';
 import { GuidanceDirector } from '@/game/systems/guidance/GuidanceDirector';
 import { DiscoveryFlow } from '@/game/systems/overlays/DiscoveryFlow';
 import { FailFlow } from '@/game/systems/overlays/FailFlow';
@@ -60,6 +62,7 @@ import { RunnerFx } from '@/game/systems/runner/RunnerFx';
 import { RunnerLoopSystem, type RunnerLoopSnapshot } from '@/game/systems/runner/RunnerLoopSystem';
 import { vibrateOnHit } from '@/ui/hitVibration';
 import { prefersReducedMotion } from '@/ui/reducedMotion';
+import { CURTAIN_MS, closeCurtain, openCurtain } from '@/ui/sceneCurtain';
 
 interface StageTexture {
   key: string;
@@ -125,6 +128,10 @@ const SUPPORTIVE_LINES = [
   'Hay camino.'
 ] as const;
 const SHARK_LINES = ['Respira.', 'Arriba.', 'Toma aire.'] as const;
+const HERO_AURA_WIDTH = 110;
+const HERO_AURA_HEIGHT = 66;
+const HERO_CONTACT_WIDTH = 104;
+const HERO_CONTACT_HEIGHT = 20;
 const HERO_FOOTING_VISUAL_OFFSET_Y = 4;
 /**
  * The runner's contract for "where the floor is": a grounded hero's support
@@ -159,8 +166,11 @@ export class JourneyScene extends Phaser.Scene {
   private character: PlayableCharacter = getCharacter(undefined);
 
   private backdropRenderer!: StageBackdrop;
+  private groundMarks!: GroundMarks;
   private heroShadow!: Phaser.GameObjects.Ellipse;
-  private heroAura!: Phaser.GameObjects.Ellipse;
+  /** Pale pool under the feet, only where the floor is too dark for a shadow. */
+  private heroContact?: Phaser.GameObjects.Image;
+  private heroAura!: Phaser.GameObjects.Image;
   /**
    * A Sprite (not an Image) purely so `Phaser.Animations` can drive the run
    * cycle. Position, origin, depth, alpha, scale and rotation are still owned
@@ -262,9 +272,9 @@ export class JourneyScene extends Phaser.Scene {
   }
 
   create() {
-    // Ensure camera starts clean after scene.restart() —
-    // previous fadeOut may leave residual alpha on the new camera.
+    // Ensure camera starts clean after scene.restart().
     this.cameras.main.resetFX();
+    openCurtain();
 
     const heroY = runnerConfig.hero.runY;
     const heroX = runnerConfig.hero.screenX;
@@ -297,11 +307,18 @@ export class JourneyScene extends Phaser.Scene {
     this.emitFocusMode(false);
     this.emitUiScreen('playing');
     this.backdropRenderer = this.createStageBackdrop();
+    this.groundMarks = new GroundMarks(this, this.stage.traits.ground);
+    const { contact } = this.stage.traits.ground;
+    this.heroContact = contact
+      ? addSoftGlow(
+          this, heroX, runnerConfig.visual.groundLineY + 7, HERO_CONTACT_WIDTH, HERO_CONTACT_HEIGHT,
+          contact.color, contact.alpha
+        ).setDepth(0.9)
+      : undefined;
     this.heroShadow = this.add
       .ellipse(heroX, runnerConfig.visual.groundLineY + 8, 112, 22, 0x120b14, 0.18)
       .setDepth(1);
-    this.heroAura = this.add
-      .ellipse(heroX - 8, heroY + 10, 110, 66, 0xa4ff68, 0.035)
+    this.heroAura = addSoftGlow(this, heroX - 8, heroY + 10, HERO_AURA_WIDTH, HERO_AURA_HEIGHT, 0xa4ff68, 0.035)
       .setDepth(2)
       .setVisible(false);
 
@@ -355,8 +372,8 @@ export class JourneyScene extends Phaser.Scene {
         this.emitFocusMode(false);
         this.emitVictoryState(false);
         this.emitUiScreen('chapter');
-        this.cameras.main.fadeOut(220, 9, 16, 26);
-        this.time.delayedCall(220, () => {
+        closeCurtain();
+        this.time.delayedCall(CURTAIN_MS, () => {
           sessionState.restartRun();
           this.scene.start(this.scene.manager.keys['level-entry'] ? 'level-entry' : 'journey', {
             stage: nextStageKey
@@ -371,6 +388,8 @@ export class JourneyScene extends Phaser.Scene {
           if (!this.scene.manager.keys.chomper) this.scene.add('chomper', ChomperScene, false);
           this.emitFocusMode(false);
           this.emitVictoryState(false);
+          closeCurtain();
+          await new Promise<void>((resolve) => this.time.delayedCall(CURTAIN_MS, resolve));
           this.scene.start('chomper');
           return true;
         } catch {
@@ -381,8 +400,8 @@ export class JourneyScene extends Phaser.Scene {
       replayCurrentStage: () => {
         this.emitFocusMode(false);
         this.emitVictoryState(false);
-        this.cameras.main.fadeOut(220, 9, 16, 26);
-        this.time.delayedCall(220, () => {
+        closeCurtain();
+        this.time.delayedCall(CURTAIN_MS, () => {
           sessionState.restartRun();
           this.scene.restart({ stage: this.stageKey });
         });
@@ -677,15 +696,16 @@ export class JourneyScene extends Phaser.Scene {
     this.heroAura.setVisible(auraAlpha > 0.004);
 
     if (this.heroAura.visible) {
-      this.heroAura
-        .setPosition(this.hero.x - 8, this.hero.y + 8)
-        .setScale(
+      sizeSoftGlow(
+        this.heroAura,
+        HERO_AURA_WIDTH *
           (renderMood.auraSize / 122) *
-            (1 + this.feedback.chain * 0.12 + loopSnapshot.collectBurst * 0.05 + loopSnapshot.finishRevealProgress * 0.14),
-          0.7 + environmentLevel * 0.18 + this.feedback.awakening * 0.06
-        )
-        .setRotation(this.hero.rotation * 0.35)
-        .setFillStyle(renderMood.auraColor, auraAlpha);
+          (1 + this.feedback.chain * 0.12 + loopSnapshot.collectBurst * 0.05 + loopSnapshot.finishRevealProgress * 0.14),
+        HERO_AURA_HEIGHT * (0.7 + environmentLevel * 0.18 + this.feedback.awakening * 0.06)
+      )
+        .setPosition(this.hero.x - 8, this.hero.y + 8)
+        .setRotation(this.hero.rotation * 0.35);
+      lightSoftGlow(this.heroAura, renderMood.auraColor, auraAlpha);
     }
 
     this.heroShadow
@@ -703,6 +723,12 @@ export class JourneyScene extends Phaser.Scene {
         1
       );
 
+    if (this.heroContact) {
+      sizeSoftGlow(this.heroContact, HERO_CONTACT_WIDTH * this.heroShadow.scaleX, HERO_CONTACT_HEIGHT)
+        .setPosition(this.heroShadow.x, this.heroShadow.y);
+    }
+
+    this.groundMarks.update(loopSnapshot.distanceTravelled);
     this.runnerFx.update(deltaSeconds, loopSnapshot);
     this.updateHitReaction();
 
@@ -869,7 +895,7 @@ export class JourneyScene extends Phaser.Scene {
       true
     );
     bubble.fillStyle(0xf4ffd8, 0.035);
-    bubble.fillRoundedRect(-22, -13, 30, 7, 6);
+    bubble.fillRoundedRect(-22, -13, 30, 7, 3);
 
     const text = uiText(this, 0, -5, FIRST_HIT_REACTION, {
         fontFamily: 'Trebuchet MS, Verdana, sans-serif',
@@ -889,9 +915,7 @@ export class JourneyScene extends Phaser.Scene {
   }
 
   private createShark() {
-    const glow = this.add
-      .ellipse(0, 2, 92, 66, 0xd9f1dc, 0.032)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const glow = addSoftGlow(this, 0, 2, 92, 66, 0xd9f1dc, 0.032);
     const shark = this.add
       .image(0, 0, SHARK_TEXTURE_KEY)
       .setScale(-0.084, 0.084)

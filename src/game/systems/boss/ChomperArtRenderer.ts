@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CHOMPER_ART, CHOMPER_PUPPET_PIVOT, CHOMPER_RED } from '@/game/content/chomperArt';
+import { addSoftGlow } from '@/game/systems/fx/softGlow';
 import type { ChomperAttack, ChomperSnapshot } from './ChomperEncounter';
 import { resolveChomperArtPose } from './chomperArtPose';
 
@@ -86,14 +87,10 @@ export class ChomperArtRenderer {
   constructor(scene: Phaser.Scene) {
     scene.add.image(0, TOP, CHOMPER_ART.plate.key).setOrigin(0).setDisplaySize(360, 540);
     const pivot = CHOMPER_PUPPET_PIVOT;
-    const outer = scene.add.ellipse(-34, -151, 292, 454, 0x589f95, 0.045)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const middle = scene.add.ellipse(-34, -151, 238, 392, 0x7bc4b2, 0.05)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const heart = scene.add.ellipse(-28, -155, 168, 292, 0xe5c565, 0.032)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const body = addSoftGlow(scene, -34, -151, 266, 424, 0x6ab2a4, 0.095);
+    const heart = addSoftGlow(scene, -28, -155, 168, 292, 0xe5c565, 0.032);
     this.backlight = scene.add.container(
-      pivot.x * SCALE, TOP + pivot.y * SCALE, [outer, middle, heart]
+      pivot.x * SCALE, TOP + pivot.y * SCALE, [body, heart]
     );
     const rim = createPuppetRig(scene, true);
     this.rimPuppet = rim.puppet;

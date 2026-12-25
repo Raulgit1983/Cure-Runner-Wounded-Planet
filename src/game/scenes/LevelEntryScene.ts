@@ -10,30 +10,32 @@ import {
   type PlayableCharacterId
 } from '@/game/content/playableCharacters';
 import { localPreferenceStore } from '@/game/services/persistence/localPreferenceStore';
+import { addSoftGlow } from '@/game/systems/fx/softGlow';
 import { UI_FONT_STACK, uiTextResolution } from '@/ui/phaserTextStyle';
+import { CURTAIN_MS, closeCurtain, openCurtain } from '@/ui/sceneCurtain';
+import { showStageAmbience } from '@/ui/stageAmbience';
 
 // --- 360x640 layout ----------------------------------------------------------
-// The character carousel needs a real band of screen, so the entry art is
-// capped smaller than its stage config asks for and the copy card is a little
-// shorter. Title, copy and CTA all keep their own space; nothing overlaps.
-const EYEBROW_Y = 56;
-const TITLE_Y = 92;
-const SEPARATOR_Y = 126;
-const ART_CENTER_Y = 202;
+// Top to bottom: where you are, the drawing, who plays, what to do, the way in.
+// Each block owns its rows (the art's float and the button's breath included),
+// so nothing overlaps at any phone size: the canvas scales as a whole.
+const EYEBROW_Y = 34;
+const TITLE_Y = 64;
+const SEPARATOR_Y = 91;
+const ART_CENTER_Y = 170;
 const ART_MAX_WIDTH = 186;
 const ART_MAX_HEIGHT = 124;
-const CAROUSEL_CENTER_Y = 334;
+const CAROUSEL_CENTER_Y = 312;
 const CAROUSEL_SLOT_OFFSET_X = 100;
-const CAROUSEL_BAND_HEIGHT = 156;
-const CAROUSEL_NAME_Y = 414;
-const CAROUSEL_DOTS_Y = 432;
-const CAROUSEL_HINT_Y = 448;
-const COPY_CARD_Y = 464;
-const COPY_CARD_HEIGHT = 100;
-/** Offsets inside the copy card; keep framing clear of the decorative bar. */
-const COPY_FRAMING_OFFSET_Y = 28;
-const COPY_DETAIL_OFFSET_Y = 68;
-const CTA_Y = 586;
+const CAROUSEL_BAND_HEIGHT = 146;
+const CAROUSEL_NAME_Y = 393;
+const CAROUSEL_DOTS_Y = 411;
+const CAROUSEL_HINT_Y = 427;
+const COPY_CARD_Y = 446;
+const COPY_CARD_HEIGHT = 96;
+const COPY_FRAMING_OFFSET_Y = 26;
+const COPY_DETAIL_OFFSET_Y = 64;
+const CTA_Y = 588;
 
 // Portrait boxes: the active card sits in the 110-132px range, sized by the
 // character's own mobileScale so Divu does not pretend to be Devi's size.
@@ -50,6 +52,8 @@ const SWIPE_THRESHOLD_PX = 26;
 const TAP_SLOP_PX = 12;
 const ARROW_HIT_SIZE = 46;
 const SWIPE_HINT_TEXT = 'Desliza para elegir';
+/** The backdrop gradient's first and last row, carried into the bands. */
+const ENTRY_AMBIENCE = { topColor: 0x071018, bottomColor: 0x141b26 } as const;
 
 /**
  * Per-level entry interstitial.
@@ -95,9 +99,9 @@ export class LevelEntryScene extends Phaser.Scene {
     backdrop.fillGradientStyle(0x071018, 0x071018, 0x121822, 0x151d28, 1, 1, 1, 1);
     backdrop.fillRect(0, 0, width, height);
 
-    this.add
-      .ellipse(centerX, Math.round(height * 0.42), 200, 200, entry.primaryColor, 0.035)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    addSoftGlow(this, centerX, Math.round(height * 0.42), 200, 200, entry.primaryColor, 0.035);
+    showStageAmbience(ENTRY_AMBIENCE);
+    openCurtain();
 
     uiText(this, centerX, Math.round(height * 0.5 - 64), entry.loading.eyebrow, {
         fontFamily: UI_FONT_STACK,
@@ -167,7 +171,8 @@ export class LevelEntryScene extends Phaser.Scene {
     this.children.removeAll(true);
     this.cameras.main.resetFX();
     this.cameras.main.setBackgroundColor('#091018');
-    this.cameras.main.fadeIn(260, 8, 12, 18);
+    showStageAmbience(ENTRY_AMBIENCE);
+    openCurtain();
 
     const backdrop = this.add.graphics();
     backdrop.fillGradientStyle(0x071018, 0x071018, 0x121822, 0x151d28, 1, 1, 1, 1);
@@ -175,12 +180,8 @@ export class LevelEntryScene extends Phaser.Scene {
 
     // Soft ambient glows only — top and bottom — kept very low so they read as
     // gentle light, never as a dominant vertical green column on mobile.
-    this.add
-      .ellipse(centerX, Math.round(height * 0.32), 220, 190, entry.primaryColor, 0.03)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    this.add
-      .ellipse(centerX, Math.round(height * 0.76), 250, 78, entry.primaryColor, 0.035)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    addSoftGlow(this, centerX, ART_CENTER_Y, 230, 170, entry.primaryColor, 0.07);
+    addSoftGlow(this, centerX, CAROUSEL_CENTER_Y + 10, 200, 130, entry.primaryColor, 0.05);
 
     const eyebrow = uiText(this, centerX, EYEBROW_Y, entry.eyebrow, {
         fontFamily: UI_FONT_STACK,
@@ -210,25 +211,6 @@ export class LevelEntryScene extends Phaser.Scene {
     const artBoxWidth = Math.min(entry.art.maxWidth, ART_MAX_WIDTH);
     const artBoxHeight = Math.min(entry.art.maxHeight, ART_MAX_HEIGHT);
 
-    const artShadow = this.add
-      .ellipse(
-        centerX,
-        ART_CENTER_Y + artBoxHeight * 0.46,
-        Math.max(120, artBoxWidth * 0.72),
-        26,
-        0x030507,
-        0.34
-      )
-      .setAlpha(0);
-
-    const artHalo = this.add
-      .ellipse(centerX, ART_CENTER_Y - 6, artBoxWidth * 1.04, artBoxHeight * 0.94, entry.accentColor, 0.11)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0);
-
-    artHalo.setVisible(false);
-    artShadow.setVisible(false);
-
     let artImage: Phaser.GameObjects.Image | null = null;
 
     if (this.textures.exists(entry.art.textureKey)) {
@@ -253,8 +235,6 @@ export class LevelEntryScene extends Phaser.Scene {
     copyCard.lineStyle(2, entry.accentColor, 0.18);
     copyCard.fillRoundedRect(centerX - 156, copyCardY, 312, copyCardHeight, 24);
     copyCard.strokeRoundedRect(centerX - 156, copyCardY, 312, copyCardHeight, 24);
-    copyCard.fillStyle(entry.primaryColor, 0.07);
-    copyCard.fillRoundedRect(centerX - 116, copyCardY + 12, 232, 14, 7);
 
     const framing = uiText(this, centerX, copyCardY + COPY_FRAMING_OFFSET_Y, entry.framing, {
         fontFamily: UI_FONT_STACK,
@@ -269,7 +249,8 @@ export class LevelEntryScene extends Phaser.Scene {
       .setResolution(uiTextResolution())
       .setAlpha(0);
 
-    const detail = uiText(this, centerX, copyCardY + COPY_DETAIL_OFFSET_Y, entry.detail, {
+    // One instruction per line when a stage has two.
+    const detail = uiText(this, centerX, copyCardY + COPY_DETAIL_OFFSET_Y, entry.detail.replace('. ', '.\n'), {
         fontFamily: UI_FONT_STACK,
         fontSize: '15px',
         color: '#d4dde4',
@@ -284,9 +265,7 @@ export class LevelEntryScene extends Phaser.Scene {
     // path of light, replacing the raw divider line for a calmer, more premium
     // transition that echoes the planet's returning light.
     const separator = this.add.container(centerX, SEPARATOR_Y).setAlpha(0);
-    const separatorHalo = this.add
-      .ellipse(0, 0, 84, 14, entry.accentColor, 0.1)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const separatorHalo = addSoftGlow(this, 0, 0, 84, 14, entry.accentColor, 0.14);
     const separatorCore = this.add
       .ellipse(0, 0, 7, 7, entry.accentColor, 0.85)
       .setBlendMode(Phaser.BlendModes.ADD);
@@ -310,19 +289,15 @@ export class LevelEntryScene extends Phaser.Scene {
     const ctaHeight = 48;
     const ctaX = centerX;
 
-    ctaPanel.fillStyle(0x121a21, 0.94);
-    ctaPanel.lineStyle(2, entry.accentColor, 0.24);
-    ctaPanel.fillRoundedRect(-ctaWidth * 0.5, -ctaHeight * 0.5, ctaWidth, ctaHeight, 14);
-    ctaPanel.strokeRoundedRect(-ctaWidth * 0.5, -ctaHeight * 0.5, ctaWidth, ctaHeight, 14);
-    ctaPanel.fillStyle(entry.accentColor, 0.05);
-    ctaPanel.fillRoundedRect(-ctaWidth * 0.5 + 8, -ctaHeight * 0.5 + 6, ctaWidth - 16, 8, 4);
+    // Solid, like "Jugar" on the cover: the one thing on this screen to press.
+    ctaPanel.fillStyle(entry.accentColor, 1);
+    ctaPanel.fillRoundedRect(-ctaWidth * 0.5, -ctaHeight * 0.5, ctaWidth, ctaHeight, ctaHeight * 0.5);
 
     const ctaText = uiText(this, 0, 0, entry.cta, {
         fontFamily: UI_FONT_STACK,
-        fontSize: '16px',
-        color: '#f7f6ec',
-        stroke: '#0a1015',
-        strokeThickness: 1,
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: '#14232d',
         align: 'center'
       })
       .setOrigin(0.5)
@@ -380,14 +355,6 @@ export class LevelEntryScene extends Phaser.Scene {
       alpha: 1,
       duration: 360,
       delay: 320,
-      ease: 'Quad.easeOut'
-    });
-
-    this.tweens.add({
-      targets: [artShadow, artHalo],
-      alpha: 1,
-      duration: 420,
-      delay: 260,
       ease: 'Quad.easeOut'
     });
 
@@ -765,8 +732,8 @@ export class LevelEntryScene extends Phaser.Scene {
     }
 
     this.transitioning = true;
-    this.cameras.main.fadeOut(200, 9, 14, 20);
-    this.time.delayedCall(200, () => {
+    closeCurtain();
+    this.time.delayedCall(CURTAIN_MS, () => {
       this.scene.start('journey', { stage: this.stageKey });
     });
   }

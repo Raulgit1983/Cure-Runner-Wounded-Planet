@@ -73,7 +73,7 @@ app.innerHTML = `
             </div>
           </div>
 
-          <span class="entry-shell__callout" id="entry-loading">
+          <span class="entry-shell__callout" id="entry-loading" role="status">
             <span class="entry-shell__eyebrow" data-role="entry-eyebrow">${globalWelcomeContent.loading.eyebrow}</span>
             <strong class="entry-shell__title" data-role="entry-title">${globalWelcomeContent.loading.title}</strong>
             <span class="entry-shell__copy" data-role="entry-copy">${globalWelcomeContent.loading.copy}</span>
@@ -160,11 +160,27 @@ const entryHelpDismiss = document.querySelector<HTMLButtonElement>('#entry-help-
 const entryHelpStart = document.querySelector<HTMLButtonElement>('#entry-help-start');
 const entryFullscreenToggle = document.querySelector<HTMLButtonElement>('#entry-fullscreen-toggle');
 let bootInFlight = false;
+/** A touch past the 220 ms fade in global.css, so the cover is gone when it goes. */
+const COVER_FADE_MS = 240;
+/** Boot may still be fetching ~1.5 MB over mobile data; it reports its own failures. */
+const COVER_FALLBACK_MS = 25000;
 
 type FlowScreenState = 'welcome' | 'loading' | 'chapter' | 'playing';
 
 const setFlowScreen = (screen: FlowScreenState) => {
   gameFrame?.setAttribute('data-flow-screen', screen);
+};
+
+/**
+ * Counts from the first frame that shows the fade: the first Phaser frame can
+ * block the page for longer than the whole fade lasts.
+ */
+const removeCoverAfterFade = () => {
+  if (!entryShell?.isConnected) return;
+
+  window.requestAnimationFrame(() => {
+    window.setTimeout(() => entryShell.remove(), COVER_FADE_MS);
+  });
 };
 
 const handleUiScreen = (event: Event) => {
@@ -180,11 +196,7 @@ const handleUiScreen = (event: Event) => {
     setEntryHelpOpen(false);
     entryShell?.setAttribute('data-state', 'ready');
 
-    if (entryShell?.isConnected) {
-      window.setTimeout(() => {
-        entryShell.remove();
-      }, 60);
-    }
+    removeCoverAfterFade();
   }
 };
 
@@ -270,10 +282,48 @@ const bootGame = async (trigger: string) => {
   window.setTimeout(() => {
     if (entryShell?.isConnected) {
       entryShell.setAttribute('data-state', 'ready');
-      window.setTimeout(() => entryShell?.remove(), 220);
+      removeCoverAfterFade();
     }
-  }, 4000);
+  }, COVER_FALLBACK_MS);
   return true;
+};
+
+/**
+ * Every way in (the cover button and the help dialog) starts here, so a failed
+ * download always ends on a readable cover that a tap reloads. A second attempt
+ * without reloading would only get the browser's cached import failure back.
+ */
+const startGame = (trigger: string) => {
+  void bootGame(trigger).catch((error: unknown) => {
+    logStartDebug('failed', {
+      trigger,
+      error: error instanceof Error ? error.message : 'unknown',
+    });
+    setFlowScreen('welcome');
+    entryShell?.setAttribute('data-state', 'error');
+
+    if (entryEyebrow) {
+      entryEyebrow.textContent = 'Error';
+    }
+
+    if (entryTitle) {
+      entryTitle.textContent = 'No se abrió.';
+    }
+
+    if (entryCopy) {
+      entryCopy.textContent = 'Toca para recargar.';
+    }
+
+    const reload = () => window.location.reload();
+    // An instant failure (no network) must be read before the tap that caused it
+    // can count as the answer.
+    window.setTimeout(() => {
+      entryShell?.addEventListener('click', reload);
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') reload();
+      });
+    }, 500);
+  });
 };
 
 const startFromEntry = (event: PointerEvent | KeyboardEvent) => {
@@ -309,28 +359,7 @@ const startFromEntry = (event: PointerEvent | KeyboardEvent) => {
 
   event.preventDefault();
 
-  void bootGame(event.type).catch((error: unknown) => {
-    bootInFlight = false;
-    setEntryEnabled(true);
-    setFlowScreen('welcome');
-    entryShell?.setAttribute('data-state', 'idle');
-    logStartDebug('failed: start reset', {
-      type: event.type,
-      error: error instanceof Error ? error.message : 'unknown',
-    });
-
-    if (entryEyebrow) {
-      entryEyebrow.textContent = 'Error';
-    }
-
-    if (entryTitle) {
-      entryTitle.textContent = 'No se abrió.';
-    }
-
-    if (entryCopy) {
-      entryCopy.textContent = 'Toca para recargar.';
-    }
-  });
+  startGame(event.type);
 };
 
 entryButton?.addEventListener('pointerdown', startFromEntry);
@@ -359,7 +388,7 @@ entryHelp?.addEventListener('pointerdown', (event) => {
 entryHelpStart?.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   event.stopPropagation();
-  void bootGame('welcome-help');
+  startGame('welcome-help');
 });
 
 entryFullscreenToggle?.addEventListener('pointerdown', async (event) => {

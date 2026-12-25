@@ -17,6 +17,7 @@ import {
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import type { RunnerLoopSnapshot } from '@/game/systems/runner/RunnerLoopSystem';
 import type { LightMoteOptions } from '@/game/systems/fx/LightMotes';
+import { addSoftGlow, lightSoftGlow, sizeSoftGlow } from '@/game/systems/fx/softGlow';
 import { PanelArming } from '@/game/systems/overlays/panelArming';
 import { confirmExit } from '@/ui/confirmExit';
 import { createPanelButton } from '@/ui/panelButton';
@@ -27,6 +28,8 @@ const FINISH_INGREDIENT_ZONE_X = FINISH_REWARD_ZONE_X + 36;
 const FINISH_INGREDIENT_ZONE_Y = FINISH_REWARD_ZONE_Y + 16;
 const FINISH_PANEL_REVEAL_AT = 0.94;
 const FINISH_SEQUENCE_SPEED = 1.85;
+const GLOW_WIDTH = 128;
+const GLOW_HEIGHT = 248;
 
 /**
  * Hero-drive constants. Exported because `JourneyScene.update()` reads the
@@ -63,11 +66,11 @@ export interface FinishFlowHost {
   getHeroPosition(): { x: number; y: number };
   /** Blocks replay while a return-home is already queued (scene-owned latch). */
   isReturnHomeQueued(): boolean;
-  /** fadeOut + sessionState.restartRun() + scene.start(next) — a scene-level decision. */
+  /** Curtain + sessionState.restartRun() + scene.start(next) — a scene-level decision. */
   advanceToStage(nextStageKey: JourneyStageKey): void;
   /** Lazy scene import; false keeps the continuation button usable after a load failure. */
   advanceToEncounter(encounter: 'chomper'): Promise<boolean>;
-  /** fadeOut + sessionState.restartRun() + scene.restart(current) — a scene-level decision. */
+  /** Curtain + sessionState.restartRun() + scene.restart(current) — a scene-level decision. */
   replayCurrentStage(): void;
   returnToStart(): void;
 }
@@ -118,7 +121,7 @@ export interface FinishFlowHost {
  */
 export class FinishFlow {
   private readonly scrim: Phaser.GameObjects.Rectangle;
-  private readonly glow: Phaser.GameObjects.Ellipse;
+  private readonly glow: Phaser.GameObjects.Image;
   private readonly ingredient: Phaser.GameObjects.Container;
   private readonly reward: Phaser.GameObjects.Container;
   private readonly message: Phaser.GameObjects.Container;
@@ -147,9 +150,9 @@ export class FinishFlow {
     this.scrim = scene.add
       .rectangle(width * 0.5, journeyConfig.logicalSize.height * 0.5, width, journeyConfig.logicalSize.height, 0x0a0d12, 0)
       .setDepth(5.8);
-    this.glow = scene.add
-      .ellipse(width - 20, 192, 128, 248, this.isMoonlight ? 0xcef2ff : 0xf2ffce, 0)
-      .setBlendMode(Phaser.BlendModes.ADD)
+    this.glow = addSoftGlow(
+      scene, width - 20, 192, GLOW_WIDTH, GLOW_HEIGHT, this.isMoonlight ? 0xcef2ff : 0xf2ffce, 0
+    )
       .setDepth(0.6);
     this.ingredient = this.createIngredient(width - 52, 188);
     this.reward = this.createIngredient(width * 0.5, 0).setAlpha(0).setScale(0.9).setDepth(5.5);
@@ -273,23 +276,23 @@ export class FinishFlow {
     const rewardColor = this.isMoonlight ? 0xf4fcff : 0xf7ffec;
     const rewardAccentColor = this.isMoonlight ? 0xc5efff : 0x9fffba;
 
-    this.glow
-      .setPosition(
-        FINISH_REWARD_ZONE_X + 12,
-        Phaser.Math.Linear(FINISH_REWARD_ZONE_Y + 8, FINISH_REWARD_ZONE_Y - 8, rewardReveal)
-      )
-      .setScale(
-        1 + loopSnapshot.finishRevealProgress * 0.14 + rewardReveal * 0.32,
-        1 + loopSnapshot.surfaceProgress * 0.1 + rewardReveal * 0.28
-      )
-      .setFillStyle(
-        0xf2ffce,
-        0.008 +
-          loopSnapshot.surfaceProgress * 0.05 +
-          loopSnapshot.finishRevealProgress * 0.07 +
-          this.pulse * 0.03 +
-          rewardReveal * 0.09
-      );
+    sizeSoftGlow(
+      this.glow,
+      GLOW_WIDTH * (1 + loopSnapshot.finishRevealProgress * 0.14 + rewardReveal * 0.32),
+      GLOW_HEIGHT * (1 + loopSnapshot.surfaceProgress * 0.1 + rewardReveal * 0.28)
+    ).setPosition(
+      FINISH_REWARD_ZONE_X + 12,
+      Phaser.Math.Linear(FINISH_REWARD_ZONE_Y + 8, FINISH_REWARD_ZONE_Y - 8, rewardReveal)
+    );
+    lightSoftGlow(
+      this.glow,
+      0xf2ffce,
+      0.008 +
+        loopSnapshot.surfaceProgress * 0.05 +
+        loopSnapshot.finishRevealProgress * 0.07 +
+        this.pulse * 0.03 +
+        rewardReveal * 0.09
+    );
 
     this.scrim.setAlpha(Phaser.Math.Linear(this.scrim.alpha, scrimTarget, 0.08));
 
@@ -582,18 +585,12 @@ export class FinishFlow {
    * and obviously a placeholder to replace once that decision is made.
    */
   private createPendingIngredient(x: number, y: number) {
-    const halo = this.scene.add
-      .ellipse(0, 0, 104, 104, 0xdcecd2, 0.16)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const haloCore = this.scene.add
-      .ellipse(0, 2, 70, 70, 0xf4fbec, 0.2)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const halo = addSoftGlow(this.scene, 0, 0, 104, 104, 0xdcecd2, 0.16);
+    const haloCore = addSoftGlow(this.scene, 0, 2, 70, 70, 0xf4fbec, 0.2);
     const shell = this.scene.add
       .ellipse(0, 2, 54, 54, 0x111a15, 0.82)
       .setStrokeStyle(2, 0xd7e8c9, 0.34);
-    const core = this.scene.add
-      .ellipse(0, 2, 22, 22, 0xf4fbec, 0.9)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const core = addSoftGlow(this.scene, 0, 2, 26, 26, 0xf4fbec, 0.8);
     const spark = this.scene.add
       .ellipse(0, 2, 9, 9, 0xffffff, 0.95);
 
