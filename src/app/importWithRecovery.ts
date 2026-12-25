@@ -50,7 +50,15 @@ export const importWithRecovery = async <T>(loader: () => Promise<T>) => {
     if (typeof window !== 'undefined') retryFlag.clear();
     return loaded;
   } catch (error) {
-    if (typeof window !== 'undefined' && isRecoverableChunkError(error) && !retryFlag.isSet() && retryFlag.set()) {
+    // Offline, a reload would swap the game for the browser's error page. The
+    // check comes first so the one retry is not spent while there is no network.
+    if (
+      typeof window !== 'undefined' &&
+      isRecoverableChunkError(error) &&
+      window.navigator?.onLine !== false &&
+      !retryFlag.isSet() &&
+      retryFlag.set()
+    ) {
       window.location.reload();
 
       return new Promise<never>(() => undefined);

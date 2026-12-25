@@ -6,6 +6,9 @@ import type { Disposer } from '../render/disposer';
 import { createGroundShadow } from './groundShadow';
 import { createSpriteMaterial, loadDrawing } from './spriteMaterial';
 
+/** Tiburoncín's drawing, as the 2D game shows it. */
+export const sharkDrawingUrl = sharkUrl;
+
 /** Measured from the alpha channel: the drawing fills x 50-1060, y 47-885. */
 const SOURCE = { width: 1088, height: 900 };
 const BODY_WIDTH = 1.5;

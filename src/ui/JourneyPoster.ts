@@ -2,6 +2,7 @@ import { confirmExit } from './confirmExit';
 import type Phaser from 'phaser';
 import { openCollaborationMessage } from './CollaborationMessage';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
+import { openPlanet3D } from '@/planet3d';
 import { planetText } from '@/planet3d/content/planetText';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 
@@ -104,7 +105,6 @@ export class JourneyPoster {
     input.enabled = false;
     game.pause();
     try {
-      const { openPlanet3D } = await import('@/planet3d');
       await openPlanet3D({ onClose: restore });
     } catch {
       restore();

@@ -8,6 +8,7 @@ import { createReactiveAudioLayer } from '@/game/services/audio/reactiveAudioLay
 import { localProgressStore } from '@/game/services/persistence/localProgressStore';
 import { runTelemetryStore } from '@/game/services/telemetry/runTelemetryStore';
 import { sessionState } from '@/game/state/sessionState';
+import { openPlanet3D } from '@/planet3d';
 import { planetText } from '@/planet3d/content/planetText';
 import { createHud } from '@/ui/createHud';
 
@@ -456,8 +457,7 @@ const openPlanetFromWelcome = async () => {
   if (bootInFlight) return;
   // Synchronous on purpose: sound is only allowed inside the tap itself.
   audioCueBus.unlockFromGesture();
-  const { openPlanet3D } = await importWithRecovery(() => import('@/planet3d'));
-  if (!bootInFlight) await openPlanet3D();
+  await openPlanet3D();
 };
 document.getElementById('entry-planet3d')?.addEventListener('click', () => {
   void openPlanetFromWelcome().catch(() => undefined);
@@ -470,5 +470,5 @@ window.addEventListener('mateo:focus-mode', event => {
 
 // DEV only: `?scene=planet3d` opens the 3D scene without the welcome screen.
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'planet3d') {
-  void import('@/planet3d').then(({ openPlanet3D }) => openPlanet3D());
+  void openPlanet3D();
 }

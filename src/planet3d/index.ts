@@ -24,6 +24,10 @@ const hasWebGl2 = () => typeof WebGL2RenderingContext !== 'undefined';
  * Opens "Vuelta al planeta" over whatever is on screen. three.js and the world
  * are only downloaded here. Resolves when the scene is on screen (or has
  * explained why it cannot be).
+ *
+ * This file and its stylesheet travel with the page on purpose, so the dialog
+ * that explains a failed download never depends on a download itself. Keep it
+ * light: it must not import three.js, the runtime or the session directly.
  */
 export async function openPlanet3D(options: OpenPlanet3DOptions = {}): Promise<void> {
   if (openShell) return;
@@ -46,21 +50,23 @@ export async function openPlanet3D(options: OpenPlanet3DOptions = {}): Promise<v
     return;
   }
 
+  const character = getCharacter(options.characterId ?? localPreferenceStore.loadCharacterId());
   const start = async (load: () => Promise<PlanetCode>) => {
     let code: PlanetCode;
     try {
       code = await load();
+      // Still a download: a drawing that does not arrive can be asked for again.
+      await code[0].preloadDrawings(character);
     } catch (error) {
       report(error);
-      // Once more by hand; that attempt may reload the page if a new version
-      // of the game has replaced the files this one asks for.
+      // Once more by hand; with a connection, that attempt may reload the page
+      // if a new version of the game has replaced the files this one asks for.
       if (!closed) shell.offerRetry(() => again(() => importWithRecovery(loadCode)));
       return;
     }
     if (closed) return;
     try {
       const [{ createPlanetRuntime }, { createPlanetSession }] = code;
-      const character = getCharacter(options.characterId ?? localPreferenceStore.loadCharacterId());
       const created = await createPlanetRuntime({
         canvas: shell.canvas,
         character,

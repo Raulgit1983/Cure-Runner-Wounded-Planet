@@ -1,8 +1,8 @@
-import { Scene, TextureLoader, WebGLRenderer } from 'three';
+import { ImageLoader, Scene, TextureLoader, WebGLRenderer } from 'three';
 import moonUrl from '@/assets/worlds/moonlight-mountain/runtime/moonlight-portrait-v2.webp';
 import type { PlayableCharacter } from '@/game/content/playableCharacters';
 import { createHeroBillboard, type HeroBillboard } from './actors/HeroBillboard';
-import { createSharkBillboard, type SharkBillboard } from './actors/SharkBillboard';
+import { createSharkBillboard, sharkDrawingUrl, type SharkBillboard } from './actors/SharkBillboard';
 import { createCameraRig, INTRO_SECONDS, INTRO_TITLE_SECONDS, type CameraRig } from './camera/cameraRig';
 import { BEAT_ANGLE, FIXED_STEP } from './content/worldConfig';
 import { UNITS_PER_PIXEL } from './game/jumpPhysics';
@@ -96,6 +96,16 @@ export interface RuntimeOptions {
 }
 
 const loadImage = (url: string) => new TextureLoader().loadAsync(url);
+
+/**
+ * Downloads every drawing the scene shows, before any WebGL context exists.
+ * A download that fails here can simply be tried again; once the renderer has
+ * been made and thrown away, its canvas cannot make another.
+ */
+export const preloadDrawings = async (character: PlayableCharacter): Promise<void> => {
+  const urls = [moonUrl, sharkDrawingUrl, ...Object.values(character.poses).map((pose) => pose?.url)];
+  await Promise.all(urls.filter((url): url is string => Boolean(url)).map((url) => new ImageLoader().loadAsync(url)));
+};
 
 /** Phones that say they are small start one or two steps down the ladder. */
 const guessLevel = () => {
