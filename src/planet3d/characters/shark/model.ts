@@ -91,9 +91,9 @@ const finFrame = (position: Vector3, out: Vector3, flat: Vector3) => {
 const drawEye = (builder: ToyBuilder, sheet: Sheet, into: Matrix4, side: number) => {
   const pen = createPen(builder, sheet, into);
   // The thick lash above, the pale socket, the great pupil and three lights.
-  pen.shape(oval(side * 0.006, 0.014, 0.128, 0.142, 14), DARK, 0.014);
-  pen.shape(oval(0, -0.004, 0.107, 0.12, 14), WHITE, 0.022);
-  pen.shape(oval(-0.002, -0.004, 0.089, 0.108, 14), DARK, 0.03);
+  pen.shape(oval(side * 0.006, 0.014, 0.128, 0.142, 12), DARK, 0.014);
+  pen.shape(oval(0, -0.004, 0.107, 0.12, 12), WHITE, 0.022);
+  pen.shape(oval(-0.002, -0.004, 0.089, 0.108, 12), DARK, 0.03);
   pen.shape(oval(-0.03, 0.045, 0.036, 0.038, 8), SHINE, 0.038);
   pen.shape(oval(-0.012, -0.06, 0.02, 0.018, 6), SHINE, 0.038);
   pen.shape(oval(0.045, 0.028, 0.013, 0.014, 6), SHINE, 0.038);
@@ -101,11 +101,11 @@ const drawEye = (builder: ToyBuilder, sheet: Sheet, into: Matrix4, side: number)
 
 /** The laugh: corners up, the upper lip waves like his, the chin is a deep bowl. */
 const LAUGH: readonly Point[] = [
-  [-0.285, 0.075], [-0.272, -0.04], [-0.225, -0.14], [-0.135, -0.215], [0, -0.24], [0.135, -0.215], [0.225, -0.14], [0.272, -0.04],
-  [0.285, 0.075], [0.19, 0.035], [0.1, 0.038], [0, 0.05], [-0.1, 0.038], [-0.19, 0.035]
+  [-0.252, 0.072], [-0.248, -0.03], [-0.205, -0.135], [-0.125, -0.212], [0, -0.238], [0.125, -0.212], [0.205, -0.135], [0.248, -0.03],
+  [0.252, 0.072], [0.19, 0.038], [0.1, 0.03], [0, 0.04], [-0.1, 0.03], [-0.19, 0.038]
 ];
 /** Height of the upper lip, where the teeth hang. */
-const lip = (x: number) => 0.05 + 0.3 * Math.max(0, Math.abs(x) - 0.17) - 0.13 * Math.min(0.1, Math.abs(x));
+const lip = (x: number) => 0.04 - 0.1 * Math.min(0.1, Math.abs(x)) + 0.09 * Math.max(0, Math.abs(x) - 0.1) + 0.35 * Math.max(0, Math.abs(x) - 0.19);
 /** Milk teeth: short, wide, with a blunt end. */
 const tooth = (x: number, half: number, long: number): Point[] => [
   [x - half, lip(x - half)], [x - half * 0.28, lip(x) - long], [x + half * 0.28, lip(x) - long], [x + half, lip(x + half)]
@@ -114,23 +114,28 @@ const tooth = (x: number, half: number, long: number): Point[] => [
 const drawFace = (builder: ToyBuilder, sheet: Sheet, laugh: Matrix4, bite: Matrix4, bones: { body: number; laugh: number; bite: number }) => {
   builder.bone = bones.laugh;
   const open = createPen(builder, sheet, laugh);
-  open.shape(LAUGH, MOUTH, 0.02, 0.018);
-  open.shape([[-0.17, -0.18], [-0.09, -0.222], [0, -0.232], [0.09, -0.222], [0.17, -0.18], [0.15, -0.1], [0.06, -0.062], [-0.04, -0.066], [-0.14, -0.108]], TONGUE, 0.028);
-  for (const [x, half, long] of [[-0.2, 0.042, 0.052], [-0.108, 0.046, 0.06], [-0.01, 0.046, 0.052], [0.09, 0.046, 0.06], [0.186, 0.042, 0.052]]) {
+  open.shape(LAUGH, MOUTH, 0.02, 0.018, [0, -0.12]);
+  open.shape([[-0.15, -0.178], [-0.085, -0.216], [0, -0.229], [0.085, -0.216], [0.15, -0.178], [0.135, -0.1], [0.055, -0.06], [-0.035, -0.064], [-0.125, -0.108]], TONGUE, 0.028);
+  for (const [x, half, long] of [[-0.188, 0.038, 0.052], [-0.1, 0.044, 0.062], [-0.008, 0.044, 0.052], [0.084, 0.044, 0.062], [0.176, 0.04, 0.052]]) {
     open.shape(tooth(x, half, long), WHITE, 0.034, 0.009);
+  }
+  // Two below, half hidden by the tongue in his drawing.
+  for (const side of [-1, 1]) {
+    const [x, y] = [side * 0.124, -0.176];
+    open.shape([[x - 0.036, y - side * 0.016], [x + 0.036, y + side * 0.016], [x + 0.008, y + 0.05], [x - 0.012, y + 0.05]], WHITE, 0.034, 0.008);
   }
 
   // The same mouth shut on the air: a grin of teeth.
   builder.bone = bones.bite;
   const shut = createPen(builder, sheet, bite);
-  shut.shape([[-0.27, 0.05], [-0.2, -0.045], [-0.08, -0.085], [0.08, -0.085], [0.2, -0.045], [0.27, 0.05], [0.12, 0.028], [0, 0.036], [-0.12, 0.028]], WHITE, 0.02, 0.018);
-  shut.line([[-0.25, 0.02], [-0.19, -0.03], [-0.13, 0.0], [-0.065, -0.045], [0, -0.006], [0.065, -0.045], [0.13, 0.0], [0.19, -0.03], [0.25, 0.02]], () => 0.009, DARK, 0.029);
+  shut.shape([[-0.245, 0.068], [-0.2, -0.03], [-0.08, -0.08], [0.08, -0.08], [0.2, -0.03], [0.245, 0.068], [0.13, 0.03], [0, 0.034], [-0.13, 0.03]], WHITE, 0.02, 0.018, [0, -0.035]);
+  shut.line([[-0.225, 0.034], [-0.19, -0.015], [-0.13, 0.0], [-0.065, -0.045], [0, -0.006], [0.065, -0.045], [0.13, 0.0], [0.19, -0.015], [0.225, 0.034]], () => 0.009, DARK, 0.029);
 
   builder.bone = bones.body;
   const face = createPen(builder, sheet);
   for (const side of [-1, 1]) {
     // The corner of a smile, a nostril, and a brow like a thumb print.
-    face.line([[side * 0.262, 0.05], [side * 0.292, 0.072], [side * 0.315, 0.062]], (t) => 0.015 - 0.009 * t, DARK, 0.022);
+    face.line([[side * 0.236, 0.062], [side * 0.262, 0.086], [side * 0.288, 0.08]], (t) => 0.015 - 0.009 * t, DARK, 0.022);
     face.shape(oval(side * 0.07, 0.215, 0.028, 0.016, 6, side * -0.5), DARK, 0.012);
   }
 };

@@ -16,7 +16,7 @@ const FLIGHT = { x: 2.05, y: 3.35, z: -1.75, radiusX: 1, radiusY: 0.26, radiusZ:
 /** At the hero's shoulder, clear of his horns and of the path ahead. */
 const GUARD = { x: 1.4, y: 1.75, z: -0.9 };
 /** How far from the lens his nose may point, in radians. The tail shows behind. */
-const SIDEWAYS = 0.82;
+const SIDEWAYS = 0.66;
 /** Guarding, he looks a little ahead: that is where things come from. */
 const WATCH = 0.42;
 /** Tail beats per second: at rest, with joy, in reduced motion. */
@@ -105,9 +105,9 @@ export const createShark: CreateShark = (kit) => {
   const swimBody = (lift: number, beat: number, guarding: number) => {
     const wave = (late: number) => Math.sin(swim - late) * beat;
     body.rotation.set(0, wave(0) * 0.07 - curl.value * 0.1, wave(0.5) * 0.045);
-    stalk.rotation.set(-lift * 0.2, wave(0.9) * 0.26 + curl.value * 0.35, 0);
+    stalk.rotation.set(-lift * 0.2, wave(0.9) * 0.26 + curl.value * 0.5, 0);
     // Turned a little, so its broad side is seen as in the drawing.
-    tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.5, wave(2.4) * 0.1);
+    tail.rotation.set(0, wave(1.9) * 0.46 + curl.value * 0.7, wave(2.4) * 0.1);
     dorsal.rotation.set(0, 0, wave(1.2) * 0.12);
     const flap = Math.sin(swim * 0.5) * beat;
     for (let i = 0; i < 2; i += 1) {
@@ -205,7 +205,7 @@ export const createShark: CreateShark = (kit) => {
       const interest = Math.sin(Math.PI * clamp01(looking / GLANCE_SECONDS)) ** 0.5 * (1 - closeness);
       const toHero = -position.dot(right);
       // In reduced motion he hardly travels: he keeps one pose, three quarters to us.
-      const free = calm ? 0.55 : SIDEWAYS * Math.max(-1, Math.min(1, drift / 0.5));
+      const free = calm ? 0.5 : SIDEWAYS * Math.max(-1, Math.min(1, drift / 0.5));
       const watched = mix(free, WATCH, closeness);
       const wanted = mix(watched, SIDEWAYS * Math.sign(toHero), interest * 0.85);
       if (seconds > 0) {

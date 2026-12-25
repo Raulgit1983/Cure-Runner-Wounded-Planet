@@ -100,9 +100,7 @@ export const createHound = (): Creature => {
       leg(builder, -0.28, -0.15);
       leg(builder, 0.3, 0.13);
     },
-    move({ beats, near, life, crumpled, calmed, home, id }) {
-      const there = Math.max(0.001, 1 - home);
-      root.scale.multiplyScalar(there);
+    move({ beats, near, life, crumpled, calmed, id }) {
       head.scale.setScalar(1.12);
       // Turned a little across the path, so we see his flank and not only his nose.
       root.rotateY(id % 2 ? -0.38 : -0.24);

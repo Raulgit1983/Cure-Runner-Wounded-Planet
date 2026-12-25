@@ -125,7 +125,8 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
           moment.id = piece.id;
           root.position.copy(piece.place.position);
           root.quaternion.copy(piece.place.quaternion);
-          root.scale.setScalar(1);
+          // The ending sends them home: down into the ground they came from.
+          root.scale.setScalar(Math.max(0.001, 1 - retreat));
           creature.move(moment);
           flock.add(creature.bones, piece.calmed);
         }

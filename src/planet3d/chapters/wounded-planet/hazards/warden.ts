@@ -76,9 +76,8 @@ export const createWarden = (): Creature => {
       builder.sway = 0;
     },
     move({ beats, life, crumpled, calmed, home }) {
-      // Home: the post sinks back behind the edge of the path.
-      const there = 1 - home;
-      root.scale.y *= Math.max(0.001, there);
+      // Going home it sinks where it stands instead of shrinking onto the path.
+      root.scale.set(1, root.scale.y, 1);
       post.rotation.x = -home * 0.5;
       const push = swing(beats) * (0.1 + crumpled * 0.12) * life;
       chain.rotation.z = push;

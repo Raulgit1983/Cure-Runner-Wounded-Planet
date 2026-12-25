@@ -42,12 +42,11 @@ export const createSludge = (): Creature => {
       });
       builder.sway = 0;
     },
-    move({ beats, life, crumpled, calmed, home }) {
-      const there = 1 - home;
+    move({ beats, life, crumpled, calmed }) {
       const press = strike(beats) * 0.1 * life;
       // It sits down on every beat, and spreads when somebody runs through it.
-      const tall = Math.max(0.001, there * (1.04 - press - crumpled * 0.66 - calmed * 0.16));
-      const wide = there * (1 + press * 0.6 + crumpled * 0.3 + calmed * 0.06);
+      const tall = 1.04 - press - crumpled * 0.66 - calmed * 0.16;
+      const wide = 1 + press * 0.6 + crumpled * 0.3 + calmed * 0.06;
       mound.rotation.y = TURN;
       mound.scale.set(wide, tall, wide);
       for (let i = 0; i < lumps.length; i += 1) {

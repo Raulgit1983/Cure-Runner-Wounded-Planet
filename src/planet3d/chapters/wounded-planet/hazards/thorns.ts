@@ -50,13 +50,12 @@ export const createThorns = (): Creature => {
       addThorn(builder, [0.29, -0.06, 0.1], 0.42, 0.1, 0.84, 0.165);
       addThorn(builder, [-0.42, -0.05, -0.12], -0.72, -0.05, 0.5, 0.115, 4);
     },
-    move({ beats, life, crumpled, home, id }) {
+    move({ beats, life, crumpled, id }) {
       if (id % 2) root.rotateY(0.5);
       const flat = 1 - crumpled * 0.76;
-      const there = 1 - home;
       // They stretch in turns: the tall ones on the beat, the others after it.
-      middle.scale.set(there, Math.max(0.001, there * flat * (0.97 + 0.07 * strike(beats) * life)), there);
-      outer.scale.set(there, Math.max(0.001, there * flat * (0.97 + 0.07 * strike(beats + 0.5) * life)), there);
+      middle.scale.y = flat * (0.97 + 0.07 * strike(beats) * life);
+      outer.scale.y = flat * (0.97 + 0.07 * strike(beats + 0.5) * life);
       middle.rotation.z = swing(beats) * 0.025 * life + crumpled * 0.25;
       outer.rotation.z = -swing(beats) * 0.02 * life - crumpled * 0.2;
     }
@@ -92,16 +91,15 @@ export const createSnag = (): Creature => {
       arch(builder, 0.52, 0.36, 0.115, -0.17, 2.6);
       builder.bone = 2;
       addThorn(builder, [-0.38, 0.32, 0.08], -0.5, 0.1, 0.52, 0.12, 4);
-      addThorn(builder, [-0.08, 0.42, 0.08], -0.08, 0, 0.66, 0.14, 4);
+      addThorn(builder, [-0.08, 0.42, 0.08], -0.08, 0, 0.62, 0.14, 4);
       addThorn(builder, [0.25, 0.38, 0.06], 0.32, -0.08, 0.6, 0.13, 4);
       addThorn(builder, [0.52, 0.16, 0.08], 0.85, 0.1, 0.44, 0.11, 4);
       addThorn(builder, [-0.58, 0.1, 0.02], -0.95, 0.1, 0.42, 0.105, 4);
     },
-    move({ beats, life, crumpled, home, id }) {
+    move({ beats, life, crumpled, id }) {
       if (id % 2) root.rotateY(Math.PI);
-      const there = 1 - home;
       const flat = 1 - crumpled * 0.68;
-      knot.scale.set(there, Math.max(0.001, there * flat * (0.98 + 0.05 * strike(beats) * life)), there);
+      knot.scale.y = flat * (0.98 + 0.05 * strike(beats) * life);
       thorns.scale.y = 1 + 0.09 * strike(beats) * life;
       thorns.rotation.z = swing(beats) * 0.03 * life;
     }

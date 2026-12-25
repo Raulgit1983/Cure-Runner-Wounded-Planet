@@ -132,9 +132,9 @@ export const createPen = (builder: ToyBuilder, sheet: Sheet, into: Matrix4 = new
     const at = skinAt(toward).addScaledVector(facing, lift);
     return builder.vertex(at.applyMatrix4(inverse), facing.transformDirection(inverse), colour, [x, y]);
   };
-  const lay = (outline: readonly Point[], colour: Color, lift: number) => {
+  const lay = (outline: readonly Point[], colour: Color, lift: number, heart?: Point) => {
     const count = outline.length;
-    const middle: Point = [
+    const middle: Point = heart ?? [
       outline.reduce((sum, [x]) => sum + x, 0) / count,
       outline.reduce((sum, [, y]) => sum + y, 0) / count
     ];
@@ -156,8 +156,11 @@ export const createPen = (builder: ToyBuilder, sheet: Sheet, into: Matrix4 = new
     }
   };
   return {
-    /** A cut-out. The outline goes against the clock. */
-    shape(outline: readonly Point[], colour: string, lift: number, border = 0) {
+    /**
+     * A cut-out. The outline goes against the clock. It is filled from its
+     * middle, or from `heart` when a hollow edge would hide the middle.
+     */
+    shape(outline: readonly Point[], colour: string, lift: number, border = 0, heart?: Point) {
       if (border > 0) {
         const count = outline.length;
         const grown = outline.map(([x, y], i): Point => {
@@ -166,9 +169,9 @@ export const createPen = (builder: ToyBuilder, sheet: Sheet, into: Matrix4 = new
           const length = Math.hypot(afterX - beforeX, afterY - beforeY) || 1;
           return [x + ((afterY - beforeY) / length) * border, y + ((beforeX - afterX) / length) * border];
         });
-        lay(grown, new Color(TOY_INK), lift - 0.009);
+        lay(grown, new Color(TOY_INK), lift - 0.009, heart);
       }
-      lay(outline, new Color(colour), lift);
+      lay(outline, new Color(colour), lift, heart);
     },
     /** A line with the pressure of a pencil. `width` is half of it, along 0..1. */
     line(points: readonly Point[], width: (t: number) => number, colour = TOY_INK, lift = 0.012) {
