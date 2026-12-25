@@ -14,6 +14,8 @@ import { palette } from './skin';
 /** What a vertex of the ground belongs to; travels in `aLight.y`. */
 const SLATE = 0;
 const MIRROR = 1;
+/** Drawn outlines that no light takes away: Mateo's line around each mirror. */
+const STAYS_INK = 3;
 const LINE = 2;
 const CRACK = 3;
 /** Nothing rises above the running height inside this band. */
@@ -129,8 +131,8 @@ const createGroundGeometry = ({ plates, mirrorOf, lightOf }: MountainLayout) => 
           at(middle.clone().addScaledVector(a, x + (s * long * cos - t * wide * sin) * room).addScaledVector(b, y + (s * long * sin + t * wide * cos) * room), height);
         const pad = 0.05 / (room * PLANET_RADIUS);
         const outer = shape.map(([s, t]) => spot(s * (1 + pad / long), t * (1 + (pad * 1.2) / wide), top + 0.034));
-        const middleOf = put(spot(0, 0, top + 0.034), normalAt(middle), ink, LINE);
-        const ids = outer.map((p) => put(p, normalAt(middle), ink, LINE));
+        const middleOf = put(spot(0, 0, top + 0.034), normalAt(middle), ink, LINE, STAYS_INK);
+        const ids = outer.map((p) => put(p, normalAt(middle), ink, LINE, STAYS_INK));
         ids.forEach((id, i) => builder.triangle(middleOf, id, ids[(i + 1) % ids.length]));
         // Cut in facets around a point off its middle; each shows another bit of sky.
         const point = spot(between(random, -0.25, 0.25), between(random, -0.2, 0.2), top + 0.085);
@@ -196,7 +198,8 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
           varying float vLight; flat varying float vKind; varying float vAlong;
           void main() {
             vec3 n = normalize(vNormalW);
-            vec3 seam = mix(uCore, uMoonlight, 0.35);
+            // Light in ice: mint and a cold blue, never yellow.
+            vec3 seam = mix(uCore, vec3(0.78, 0.90, 1.0), 0.5);
             vec3 view = normalize(cameraPosition - vWorld);
             vec3 r = reflect(-view, n);
             float wave = lightWaves(normalize(vLocal));
