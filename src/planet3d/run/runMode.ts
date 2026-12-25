@@ -55,6 +55,13 @@ const SIDE_BY_SIDE = 0.8;
  */
 const ASIDE = { tall: { right: 0.3, up: 0.75 }, met: { right: 3.05, up: 0.2 }, wide: { right: -1.7, up: 0.1 } };
 /**
+ * Guarding, he comes this much nearer to the lens: a caught note passes behind him,
+ * not over his face. In a jump the hero needs that place.
+ */
+const GUARDS_NEARER = 2.3;
+/** Air between what is written at the top and him, in pixels. */
+const UNDER_WORDS = 5;
+/**
  * The ground curves away ahead, and it takes some of the climb out of a rising
  * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
  * enough to see the notes climb while the hero still stands straight.
@@ -114,6 +121,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let speed = 0;
   let nudge = 0;
   let aside = 0;
+  let guarded = 0;
   let crossed = 0;
   let hopped = 0;
   /** Last thing that hit him or was sent away, for the debug moments. */
@@ -125,7 +133,23 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let shownBar: 0 | 1 = 0;
   const at = new Vector3();
   const lensRight = new Vector3();
+  const lensOut = new Vector3();
   const chest = () => at.set(0, PLANET_RADIUS + stage.hero.motion.height + 0.85, 0.1);
+
+  /** What is written up there, for the shark, who flies below it. It depends on the shape of the screen. */
+  let shape = 0;
+  const overhead = { bar: 1, paper: 1, left: -1 };
+  const measure = () => {
+    shape = rig.camera.aspect;
+    const { offsetWidth: width, offsetHeight: height } = layer;
+    const { node: paper } = staff;
+    const ends = (bottom: number) => 1 - (2 * (bottom + UNDER_WORDS)) / height;
+    const strip = layer.querySelector<HTMLElement>('.planet3d__bar');
+    overhead.bar = strip ? ends(strip.offsetTop + strip.offsetHeight) : 1;
+    // Where the paper is not shown at all, it has no height.
+    overhead.paper = paper.offsetHeight ? ends(paper.offsetTop + paper.offsetHeight) : overhead.bar;
+    overhead.left = ((paper.offsetLeft - paper.offsetWidth / 2) / width) * 2 - 1;
+  };
 
   const paint = () => staff.show(written, shownPhrase, shownBar, caught);
 
@@ -493,8 +517,16 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     shark.closeness += (beside - shark.closeness) * (1 - Math.exp(-seconds * 3.4));
     const wantsAside = guarding ? 0 : near;
     aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
-    if (aside > 0) {
+    guarded += ((guarding ? 1 : 0) - guarded) * (1 - Math.exp(-seconds * 3.4));
+    if (phase === 'running' && shape !== rig.camera.aspect) measure();
+    const { roof } = shark;
+    const settles = 1 - Math.exp(-seconds * 4);
+    roof.left = overhead.left;
+    roof.bar += ((phase === 'running' ? overhead.bar : 1) - roof.bar) * settles;
+    roof.paper += ((phase === 'running' ? (shownPhrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
+    if (aside > 0 || guarded > 0) {
       if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
+      if (guarded < 0.02 && !guarding) guarded = 0;
       // A phone held sideways has room for him; a tall one would cut him off.
       const { tall, met, wide } = ASIDE;
       const isWide = rig.camera.aspect > 1.2;
@@ -503,6 +535,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       const toTop = isWide ? wide.up : mix(tall.up, met.up, crossed);
       lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
       shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
+      lensOut.setFromMatrixColumn(rig.camera.matrixWorld, 2);
+      shark.node.position.addScaledVector(lensOut, GUARDS_NEARER * guarded * (1 - smoothstep(0.2, 1, hero.motion.height)));
     }
     effects.shield = guarding ? 1 : 0;
     const solid = model.invulnerable > 0.15 ? 0.86 : 1;
@@ -642,6 +676,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     },
     dispose() {
       shark.node.position.set(0, 0, 0);
+      Object.assign(shark.roof, { bar: 1, paper: 1, left: -1 });
       staff.dispose();
       bar.dispose();
     }

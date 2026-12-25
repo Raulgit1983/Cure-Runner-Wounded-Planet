@@ -422,6 +422,12 @@ export interface SharkActor {
   loop: number;
   scale: number;
   readonly position: Vector3;
+  /**
+   * What is written over him, as heights in the picture from -1 to 1 (its top edge):
+   * he flies under `bar`, and under `paper` from `left` on. From the other edges he
+   * keeps clear by himself.
+   */
+  readonly roof: { bar: number; paper: number; left: number };
   update(time: number, seconds: number, heroHeight: number, camera: PerspectiveCamera, calm: boolean): void;
 }
 export type CreateShark = (kit: Kit) => SharkActor | Promise<SharkActor>;
