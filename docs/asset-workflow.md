@@ -19,7 +19,7 @@ Treat this Drive folder as an **external creative source**, equivalent to a shar
 - The Drive folder is **not** a runtime dependency. The game must never fetch, embed, or proxy assets from Drive at runtime.
 - No Google Drive API integration. No Drive credentials, tokens, or API keys live in this repository.
 - No `fetch` / `XHR` to `drive.google.com` or `googleusercontent.com` from `src/`.
-- The CSP in [index.html](../index.html) (`connect-src 'self'`) already blocks accidental network calls — keep it that way.
+- The CSP in [index.html](../index.html) (`connect-src 'self' https://formsubmit.co`, the one approved external call, for the optional message form) already blocks accidental network calls — keep it that way.
 - Assets only become part of the build after they are **manually downloaded**, placed under `src/assets/`, and explicitly imported by TypeScript.
 
 ---

@@ -1,6 +1,6 @@
 # Continúa aquí — instrucción vigente de Raúl, 2026-12-25
 
-## Estado vigente — pase de diciembre, 2026-12-25 (en curso)
+## Estado vigente — pase de diciembre, 2026-12-25 (hecho en rama; pendiente de Raúl)
 
 Raúl abrió él mismo una sesión de Claude Code y pidió llevar el juego a su mejor
 estado visual y de jugabilidad como sorpresa para Mateo, con una escena 3D
@@ -9,32 +9,90 @@ que paga Claude Max, así que el veto a Fable por coste queda retirado. Todo lo
 que más abajo diga «no activar Claude» o «Codex/Astra único escritor» es
 histórico (septiembre).
 
-Rama de trabajo: `claude/keen-keller-vv7m60`, partiendo de `18a4e1f` (main).
-`main` no se toca; fusionar, desplegar y publicar siguen siendo decisión de Raúl.
+**Dónde está.** Rama `claude/keen-keller-vv7m60`, sobre `18a4e1f` (main), subida
+a origin. `main` no se ha tocado: no hay fusión, PR ni despliegue. Raúl tiene una
+página privada de revisión con el build jugable, creada desde la sesión.
+Informe completo: [december-pass-2026-12-25.md](december-pass-2026-12-25.md).
+Encargos originales: [december-2026/](december-2026/).
 
-Qué se está haciendo (encargos completos en
-[december-2026/](december-2026/)):
+**Qué existe ahora (no rehacer).**
 
-1. **Escena 3D «Vuelta al planeta»** (`src/planet3d/`, three.js en carga
-   diferida): el personaje elegido, como dibujo de Mateo, corre sobre su planeta
-   llevado a 3D; cada nota despierta un panel. Es un regalo aparte: no entra en
-   la cadena de mundos, no otorga ingrediente, no escribe progreso y no afirma
-   ningún final. Prototipo pendiente de la mirada de Raúl y de Mateo.
-2. **Nitidez (HiDPI)**: el lienzo se pintaba a 360 px y se estiraba; ahora se
-   pinta a la resolución real del móvil para que los dibujos se vean nítidos.
-3. **Jugabilidad y sonido**: se quitan interrupciones y momentos injustos
-   detectados en la auditoría, se da respuesta visual a recoger notas y a
-   aterrizar, y se ordena la mezcla de sonido.
-4. **Acabado visual 2D**: sensación de avance en los mundos 1 y 2, bandas del
-   marco, brillos suaves, transiciones y pequeños defectos.
+1. **«Vuelta al planeta», escena 3D jugable** (`src/planet3d/`). Se abre desde
+   la portada (botón «Planeta 3D») y desde el cartel final. El planeta de Mateo
+   está modelado por código a partir de su dibujo; el personaje elegido y
+   Tiburoncín son sus dibujos sin modificar, sobre planos que miran a la cámara.
+   Un toque salta; cada nota despierta una luz o una planta y hace sonar la
+   siguiente nota de una melodía original; no se puede perder; tras dos golpes
+   Tiburoncín protege. Termina con «El planeta aún respira.». Es un regalo
+   aparte: no entra en la cadena de mundos, no da ingrediente, no escribe
+   progreso y no afirma ningún final.
+2. **Nitidez (HiDPI)** (`src/game/config/renderScale.ts`). El lienzo se pinta a
+   k × 360×640 (k sigue al `devicePixelRatio`, máx. 3; máx. 2 en móviles de poca
+   memoria o pocos núcleos). Con k = 1 es idéntico píxel a píxel a lo anterior.
+3. **Jugabilidad y sonido.** La primera nota ya no congela la carrera; una pausa
+   no gasta la gracia; «Inicio» pide confirmación en todos los paneles; las
+   pistas salen cuando el obstáculo entra en pantalla; las notas responden al
+   cogerlas y se apagan al perderlas; polvo al aterrizar y anillos al saltar en
+   el aire; mezcla más alta tras un limitador; la carrera se pausa sola si la
+   pestaña se oculta.
+4. **Acabado visual 2D.** Suelo que viaja, marco a sangre en móviles altos,
+   brillos suaves, un único telón para las transiciones, entrada de nivel
+   recompuesta, paneles que no tapan al personaje ni a Chomper, portada que se
+   funde en vez de cortar.
+5. **Robustez.** El juego arranca y funciona aunque el navegador bloquee el
+   almacenamiento (antes no arrancaba).
 
-`three` se añadió con npm 10 desde un directorio limpio; `npm ci --dry-run`
-verificado en linux/x64 y darwin/arm64 (ocho paquetes añadidos, ninguno quitado).
-La nota antigua «esperar 152 paquetes» ya no vale: son 160.
+**Reglas nuevas que un agente debe respetar.**
 
-Si la sesión se corta: leer los dos encargos, mirar `git log` de esta rama y de
-las ramas `wt/planet3d` y `wt/polish2d` si existen, y continuar desde el último
-commit verificado. Nada de esto ha pasado por un móvil físico ni por Mateo.
+- Escena Phaser nueva → `applyRenderScale(this)` en `init()`, y `openCurtain()`
+  más `showStageAmbience()` en `create()` (sin `openCurtain()` la pantalla se
+  queda oscura). Zoom y temblor de cámara por `scaledZoom` / `scaledShake`;
+  gestos por `logicalPointer`; medidas por `journeyConfig.logicalSize`, nunca
+  `scene.scale.width/height`.
+- Brillo nuevo → `addSoftGlow`, nunca un disco aditivo plano. Un solo botón
+  `primary` por panel; los paneles acaban por encima de y ≈ 405.
+- `src/planet3d/` es un `<dialog>` con su propio lienzo y bucle, **no** una
+  escena Phaser. three.js va en su propio trozo (`three-core`) y solo se
+  descarga al pulsar el botón: el trozo de entrada no debe importarlo, y los
+  trozos del planeta no deben importar `phaser-core`.
+- El sonido de la escena 3D sale por `getSharedAudioOutput()`
+  (`sharedAudioOutput.ts`); no cambiar ese contrato.
+- Todo acceso a `localStorage` / `sessionStorage` va protegido con `try/catch`.
+- `window.__planet3d`, `?scene=planet3d` y `?dpr=` existen solo en DEV.
+- `three` se añadió con npm 10 desde un directorio limpio; `npm ci --dry-run`
+  verificado en linux/x64 y darwin/arm64 (ocho paquetes añadidos, ninguno
+  quitado). La nota antigua «esperar 152 paquetes» ya no vale: son 160.
+
+**Comprobado** (solo en Chromium emulado, con WebGL por software): `npm run
+check`, `npm test`, `npm run build` y `git diff --check` en verde; recorrido
+táctil de la portada a Chomper; la escena 3D de principio a fin con los tres
+personajes; abrir y cerrar cinco veces sin fugas; movimiento reducido; 320, 360
+y 390 px de ancho; almacenamiento bloqueado; build de producción sin errores de
+consola ni peticiones a otros dominios. Los dibujos de Mateo no se han
+modificado (`git diff 18a4e1f -- src/assets public` está vacío).
+
+**No comprobado.** Nada se ha probado en un móvil físico: fluidez, calor, tacto
+y vibración son desconocidos, y k = 3 pinta nueve veces más píxeles que antes.
+Nadie ha escuchado todavía la música de la escena 3D ni la mezcla nueva; se
+verificaron por código y por niveles medidos. Ni Raúl ni Mateo lo han visto.
+
+**Para la mirada de Raúl.**
+
+- Textos nuevos: «Planeta 3D», «Vuelta al planeta», «Abriendo el planeta…»,
+  «Toca para saltar», «Luz», «Seguidas», «Notas», «Otra vuelta», «Volver»,
+  «Seguir», «Salir», «Pausa» (solo lector de pantalla), «Este dispositivo no
+  puede abrir el planeta en 3D.», «No se pudo descargar el planeta.»,
+  «Reintentar», y en el HUD del juego «Sigue las notas.» (sustituye al panel).
+  La escena 3D reutiliza «El planeta aún respira.».
+- Siguen siendo decisión suya y no se han tocado: ingrediente y mensaje del
+  Bosque Negro, significado de Chomper, final.
+- Dejado a propósito: el primer golpe aún abre su panel explicativo; el salto
+  más justo del mundo 1 (barro bajo seguido de sabueso alto) no se ha retocado;
+  una reserva sin gastar se pierde al entrar en el mundo siguiente.
+
+**Siguiente paso seguro.** Raúl lo prueba en un móvil real con sonido. Si le
+convence, fusionar a `main` y desplegar es decisión suya; si algo va lento,
+bajar `MAX_RENDER_SCALE` en `renderScale.ts` es el primer ajuste.
 
 ## Histórico — cierre y publicación, 2026-09-06
 

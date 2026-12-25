@@ -27,6 +27,13 @@ pero el navegador dibuja las letras a la resolución del dispositivo. Subir sól
 sin contornos ni sombras sobre los caracteres. Cuerpos de 15–17 px lógicos,
 títulos de 20–28 px y controles de 46–48 px, según la pantalla.
 
+> **Corrección, 2026-12-25.** «No se amplía el framebuffer» dejó de ser cierto:
+> el pase de diciembre sí lo amplía (k × 360×640, véase
+> `src/game/config/renderScale.ts` y
+> [december-pass-2026-12-25.md](december-pass-2026-12-25.md)). El texto DOM se
+> mantiene porque sigue a la matriz de la cámara. El resto de esta nota es
+> histórico.
+
 La matriz real de Phaser sitúa los textos nativos, incluidos contenedores, origen,
 rotación y cámara. Se ocultan al no renderizarse y se destruyen con el objeto.
 Los paneles ocultan el texto de la escena inferior; el HUD desaparece durante
