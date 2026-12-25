@@ -1,9 +1,17 @@
 # Contraste: el informe de Astra frente a la implementación de Claude
 
-2026-12-25. Claude leyó completos [informe.md](informe.md) y [cambios.json](cambios.json)
-(rama `astra/escucha-2026-12-25`) y los comparó con el código de sonido en curso. Este
-documento dice qué cambia, qué coincide y dónde cae cada uno de los 31 ajustes en la banda
-nueva. Los valores finales por alternativa irán en la ficha técnica que acompaña a los MP3.
+2026-12-25, ampliado el 26. Claude leyó completos los dos informes de Astra (rama
+`astra/escucha-2026-12-25`) y los comparó con el código de sonido en curso:
+
+- el del día 25, [informe.md](informe.md) y [cambios.json](cambios.json): 31 ajustes, los
+  ocho primeros probados de oído;
+- el del día 26, [2026-12-26-floex/informe.md](2026-12-26-floex/informe.md) y
+  [2026-12-26-floex/cambios.json](2026-12-26-floex/cambios.json): «Mr. Handagote» completo,
+  el pasaje de Strahov y 16 ajustes más, todos sintetizados y escuchados.
+
+Este documento dice qué cambia, qué coincide, dónde cae cada ajuste en la banda nueva y,
+al final, dónde el segundo informe corrige al primero. Los valores finales por alternativa
+irán en la ficha técnica que acompaña a los MP3.
 
 Astra oye; Claude solo mide. Donde los dos discrepan sobre cómo suena algo, manda Astra.
 La decisión artística es de Raúl.
@@ -100,6 +108,9 @@ modelados, así que cada valor se traslada por lo que significa y se vuelve a me
 
 ## Las tres alternativas, recolocadas sobre la primera prioridad de Astra
 
+Esta tabla es la del día 25. Tras el segundo informe las tres comparten además el
+principio «el jugador golpea, la memoria respira»: ver la última sección.
+
 Las tres llevan las mismas notas. Cada una se sitúa en un punto distinto entre el gesto
 pulsado de diciembre y una lengüeta cantada, y ninguna donde estaba la versión que no gustó.
 
@@ -115,3 +126,91 @@ pulsado de diciembre y una lengüeta cantada, y ninguna donde estaba la versión
 - Si el clarinete modelado suena a clarinete o a sintetizador con forma de clarinete.
 - Si los agudos nuevos distraen de la melodía.
 - Cómo suena todo en un teléfono de verdad: nadie lo ha probado en un aparato físico.
+
+## Segundo informe (26 de diciembre): quién golpea, quién respira
+
+Raúl: «Contrástalos con el informe anterior antes de aplicarlos.» Astra, en el propio
+informe: revisar el estado de las voces antes de aplicar nada, aplicar por evento musical y
+nunca por segundos de reloj, volver a ganancia unitaria al final, no tocar la partitura ni
+el máster y «no acumular a ciegas las propuestas anteriores».
+
+### Lo que aporta
+
+- **La elección de Astra para el planeta es su segunda pasada.** «Al jugador le dejaría el
+  punto luminoso de la primera versión. Cuando el mundo le contesta, una voz toma aire y una
+  segunda voz toca algo pequeño y duro.» Cada voz tiene su propia clase de gesto: el jugador
+  golpea, la memoria respira y la figura golpea pequeño.
+- **La respuesta recibe sitio.** Durante los dos compases en que el mundo contesta, el suelo
+  se retira sin que se pierda el pulso. En su prueba los graves bajan 6,5 dB, 250–500 Hz se
+  mueve 0,4 dB y la sonoridad cambia 0,1 LU.
+- **El brillo es un acontecimiento.** En «Mr. Handagote» dos pasajes vecinos tienen la misma
+  sonoridad (−20,8 y −20,7 LUFS) y el aire de 5–16 kHz baja 18,4 dB entre ellos. «Una
+  ecualización brillante fija borraría ese gesto.» La pieza recorre 11,6 LU; nuestras
+  canciones, unos 3.
+- **Cuándo cede el acompañamiento.** En Strahov el subgrave desaparece quince segundos
+  mientras el cuerpo de la figura cambia menos de 1 dB, y vuelve más profundo y más largo.
+- **Componer la salida.** Al cortar el conjunto queda vivo un solo hilo cerca de 2,5 kHz. Es
+  una fuente que sigue sonando, no sala: reflexiones cortas durante la partida y una cola
+  más larga únicamente al terminar.
+- **Sin bruma por defecto.** No encontró una repetición que justifique un delay fijo y «no
+  conviene añadir un granulador o cinta por defecto». Lo que sí oye es un mecanismo regular.
+
+### Dónde el segundo informe corrige al primero
+
+El segundo está probado de oído; el primero, salvo sus ocho primeros ajustes, no. Donde
+discrepan sigo el segundo.
+
+| Tema | Día 25 | Día 26 | Qué hago |
+|---|---|---|---|
+| Ataque de la memoria cuando contesta sola | Ajuste 13: 18 ms | 58 ms, «que el golpe de la figura quede delante del tono» | 58 ms en la respuesta. Como sombra bajo el jugador conserva los 42 ms del ajuste 13, sin probar. |
+| Nivel de la figura en la respuesta | Ajuste 17: bajarla de 0,10 a 0,073 | Subirla a 0,115 con el golpe nuevo; «la bajada a 0,073 queda fuera de esta prueba» | La figura está presente en la respuesta. El ajuste 17 queda retirado; el 18 (figura muy baja en los huecos de la melodía) no cambia. |
+| Corazón | Ajuste 24: bajar 1,7 dB el componente de 460 a 250 Hz | En la respuesta, bajar 9 dB el barrido grave y conservar entero ese componente | En la respuesta, lo probado. Fuera de ella el ajuste 24 queda como ensayo: se mide antes de recortar lo que oye el teléfono. |
+| Campanas | Ajustes 22–23: parcial 2,76 más fuerte y un parcial efímero a 4,17 | «Mantener los dos componentes actuales, sin añadir otra campana» | El 22 es pequeño y se queda; el 23 no va activado por defecto. Ninguna campana nueva. |
+| Sala | Ajustes 30–31: quizá una cola difusa de 0,52 / 0,83 / 0,43 s | Solo las paredes de 31 y 47 ms, envío 0,10; cola más larga solo al terminar | En la partida, las paredes. La cola difusa queda como ensayo de una sola alternativa (A), baja. |
+| Eco | Ajustes 27–28: el transitorio de octava al final de frase | Conserva el principio; en la prueba la figura no fue al eco | Como 27–28. Si una alternativa manda la figura al eco, lo declara como no probado por Astra. |
+| Aire sobre 5 kHz | Ajuste 26: meta global de −36 a −32 dB | El agudo debe aparecer y desaparecer con el material | La meta global queda como promedio y se añade la medida frase a frase: 10 dB o más entre la frase más desnuda y la más brillante. |
+
+Son compatibles y se aplican los dos: el bajo con meseta 0,32 (ajustes 15–16) y su bus a
+−12 dB en la respuesta; el colchón con sus leyes (19–21) y −3 dB en la respuesta; el aire de
+la melodía a 3100 Hz al entrar la nota (8) y el de la memoria a 2700 Hz, que permanece.
+
+### Los 16 ajustes en la banda nueva
+
+| N.º | Ajuste de Astra | Dónde cae |
+|---:|---|---|
+| 1 | Memoria: ataque 20 → 58 ms | Estado «respuesta» de la memoria. La nota sigue empezando en su tiempo; solo sube más despacio. |
+| 2 | Memoria: parciales impares [1, 0,115, 0,32, 0,045, 0,15, 0,025, 0,062, 0,015, 0,025] | En un viento modelado, su equivalente: color más oscuro e impar, medido contra los armónicos que Astra da del clarinete bajo. |
+| 3 | Memoria: brillo 9 × f0 al atacar y 5,2 al estabilizarse | Brillo de entrada y de reposo del estado «respuesta». |
+| 4 | Memoria: meseta 0,6 → 0,53, constante 100 ms | La memoria sostiene; el jugador se retira. Es lo que separa los dos gestos. |
+| 5–7 | Memoria: aire [2700 Hz, Q 0,86], pico 0,14, envolvente [12, 125, 0,18, 45] ms | Parte de aire de la capa sostenida, que termina con la nota. Remedio previsto y apagado: menos aire en las notas intermedias. |
+| 8–10 | Figura: cuerpo de seno, ganancia 0,115, pico a 6 ms y fin a 235 ms | Capa de golpe de la figura: cuerpo, parciales y ruido de contacto. |
+| 11 | Figura: parcial inarmónico [4,07×, 0,017, 2 ms, 90 ms] | Parcial del golpe. Se comprueba que no dura lo bastante para oírse como otra nota. |
+| 12 | Figura: ruido de contacto [2650 Hz, Q 1,15, 0,023, 2 ms, 40 ms] | Ruido del golpe, del ruido compartido. |
+| 13 | Bajo: −12 dB en la respuesta | Escena de respuesta: ganancia por papel, rampas de 90 ms al entrar y 55 ms al salir, por evento. |
+| 14 | Corazón: −9 dB el barrido grave, el componente alto entero | El corazón se parte en dos con niveles propios. |
+| 15 | Toque corto: −5 dB en la respuesta | Escena de respuesta. |
+| 16 | Colchón: −3 dB en la respuesta, sin cerrarlo | Escena de respuesta. |
+
+Astra probó solo la primera respuesta. Aplicarlo a todas las respuestas de la canción es
+decisión mía y se dirá así en la ficha técnica.
+
+### Las tres alternativas tras el segundo informe
+
+Las mismas notas en las tres. Comparten el principio y se diferencian en qué instrumentos lo
+hacen y hasta dónde llega cada una. La C pasa a ser el camino que Astra eligió, rehecho con
+los instrumentos modelados. La B deja de llamarse «y cinta»: sin cinta ni polvo por defecto,
+su máquina es un mecanismo que se puede contar.
+
+| | Dirección | El jugador | La memoria en la respuesta | La figura | El hueco de la respuesta |
+|---|---|---|---|---|---|
+| A | Banda de cámara | Golpe suave de madera y cuerpo de clarinete, meseta hacia 0,40 | Dos cañas en dos registros, como en la referencia: clarinete con aire y clarinete bajo una octava abajo | Madera corta y seca (marimba) | Los valores de Astra |
+| B | Caja de música y mecanismo | La lengüeta de metal es la nota, la caña solo su sombra; el golpe va al eco | Un órgano de lengüetas: el soplo de un fuelle, con ataque lento y aire | Lengüeta de caja de música con su tic | Más hondo: el mecanismo solo lleva la cuenta |
+| C | Orgánico y mecánico | La prueba B de Astra tal cual, con caña y lámina | La prueba de Astra tal cual: clarinete con su ataque, sus parciales, su brillo y su aire | La prueba de Astra tal cual: cuerpo redondo, punto a 4,07, ruido de contacto | Los valores de Astra exactos |
+
+### Lo que no llegó con la rama
+
+El informe enlaza `escucha.html`, `comparacion.mp3`, `mediciones.json` y `audio/*.mp3`, pero
+en la rama solo están `informe.md` y `cambios.json`. Los audios no me sirven, porque no oigo.
+`mediciones.json` sí me serviría para poner mis medidas junto a las de Astra con sus mismas
+ventanas.
+

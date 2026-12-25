@@ -189,7 +189,9 @@ informe trae un JSON con 31 ajustes (los ocho primeros ya sintetizados y oídos 
 Astra). El informe y el JSON llegaron por la rama `astra/escucha-2026-12-25` y están en
 [escucha/informe.md](escucha/informe.md) y [escucha/cambios.json](escucha/cambios.json);
 el contraste de Claude con su implementación, ajuste por ajuste, en
-[escucha/contraste-claude.md](escucha/contraste-claude.md). Ninguna variante tiene
+[escucha/contraste-claude.md](escucha/contraste-claude.md). El 26 de diciembre llegó el segundo
+informe ([escucha/2026-12-26-floex/](escucha/2026-12-26-floex/informe.md): «Mr. Handagote»,
+Strahov y 16 ajustes probados); el mismo documento de contraste dice dónde corrige al primero. Ninguna variante tiene
 aún la aprobación definitiva de Raúl.
 
 Dirección artística de Raúl, en sus palabras:
