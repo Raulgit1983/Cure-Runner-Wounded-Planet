@@ -140,11 +140,15 @@ export const createRoot = () => {
   const builder = new ToyBuilder();
   const main = Array.from({ length: 9 }, (_, i) => {
     const t = i / 8;
-    return onGround(V(t * 4.2 - 1.6, 0.02 + 0.1 * Math.sin(t * Math.PI * 2.4) - t * 0.04, 0.42 * Math.sin(t * 5.2)));
+    return onGround(V(t * 4.2 - 1.6, 0.02 + 0.1 * Math.sin(t * Math.PI * 2.4) - t * 0.04 - 0.3 * Math.max(0, 0.25 - t), 0.42 * Math.sin(t * 5.2)));
   });
   builder.loft({
     path: main,
-    profile: (t) => [0.02 + 0.2 * (1 - t) ** 0.8, 0.02 + 0.16 * (1 - t) ** 0.8],
+    // Thin at both ends: it comes out of the earth and goes back in.
+    profile: (t) => {
+      const w = Math.min(1, t * 4 + 0.05) ** 0.6 * (1 - t) ** 0.8;
+      return [0.012 + 0.21 * w, 0.012 + 0.17 * w];
+    },
     sides: 7,
     paint: (t, theta) => mixInk('#2b2426', '#6b5650', 0.4 + 0.35 * Math.sin(theta * 3 + t * 5) + t * 0.1),
     depth: V(0, 1, 0)

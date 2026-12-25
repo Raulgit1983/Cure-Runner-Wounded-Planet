@@ -35,6 +35,8 @@ export interface ForestWorld extends World {
  * tree is then the one waiting on the horizon while he arrives.
  */
 const GOAL_AHEAD = -0.8;
+/** Radians ahead at which a great tree notices him. */
+const MEETING = 0.72;
 const WAVE_SPEED = 1.5;
 const DEGREE = Math.PI / 180;
 
@@ -250,12 +252,14 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     let goal: Tree | null = null;
     for (const tree of trees) {
       const { spot, shape } = tree;
+      const before = tree.ahead;
       tree.ahead = wrapAngle(spot.angle + tree.shift - travel - spin);
+      if (tree.ahead < MEETING && before >= MEETING && before - tree.ahead < 1) tree.yawn?.meet();
       if (shape.mouth && (!goal || Math.abs(tree.ahead - GOAL_AHEAD) < Math.abs(goal.ahead - GOAL_AHEAD))) goal = tree;
     }
     for (const tree of trees) {
       const { spot, shape, place } = tree;
-      poseTree(place, tree.ahead, spot.latitude, spot.size, spot.turn, camera, away, 0.25);
+      poseTree(place, tree.ahead, spot.latitude, spot.size, spot.turn, camera, away, 0.25, spot.kind === 'great');
       const e = place.elements;
       const middle = shape.middle;
       const reach = shape.reach * spot.size;

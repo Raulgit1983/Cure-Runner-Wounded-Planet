@@ -18,6 +18,8 @@ export interface Yawn {
   /** Seconds since it began to breathe out, or -1. */
   readonly breath: number;
   update(seconds: number, hazardInSeconds: number, calm: boolean): void;
+  /** He comes into view: often, not always, that makes it sleepy at once. */
+  meet(): void;
   rest(): void;
 }
 
@@ -60,6 +62,9 @@ export const createYawn = (random: Random): Yawn => {
       }
       waiting -= seconds;
       if (waiting <= 0 && hazardInSeconds > YAWN_SECONDS + QUIET_SECONDS) into = 0;
+    },
+    meet() {
+      if (into < 0 && random() < 0.75) waiting = 0.45 + random() * 0.5;
     },
     rest() {
       into = -1;

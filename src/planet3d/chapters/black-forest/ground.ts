@@ -12,7 +12,7 @@ export const heightAt = (angle: number, latitude: number) => {
   const away = Math.min(1, Math.max(0, (Math.abs(latitude) - 0.2) / 0.22));
   const hills =
     Math.sin(angle * 5 + latitude * 4) * 0.5 + Math.sin(angle * 9 - latitude * 7 + 1.3) * 0.3 + Math.cos(angle * 3 + latitude * 11) * 0.35;
-  return away * hills * 0.09;
+  return away * hills * 0.065;
 };
 
 export const createGroundGeometry = () => {
@@ -158,7 +158,11 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
       attribute vec4 aTrait; varying vec2 vAt; varying vec4 vTrait;
       void main() {
         vAt = position.xz / 1.55; vTrait = aTrait;
-        gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vec4 view = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * view;
+        // Judged a little nearer than it is, so a small hill never cuts it.
+        vec4 nearer = projectionMatrix * vec4(view.xyz * (1.0 - 0.30 / length(view.xyz)), 1.0);
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uDetail; uniform sampler2D uPatina; uniform float uPulse; uniform float uTime; uniform vec3 uGlowTone;

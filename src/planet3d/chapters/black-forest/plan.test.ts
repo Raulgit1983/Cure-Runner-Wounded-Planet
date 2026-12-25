@@ -45,6 +45,22 @@ describe('a yawn', () => {
 
   it('comes now and then', () => expect(run(Infinity, false)).toBeGreaterThan(0.95));
   it('waits while something to jump is near', () => expect(run(YAWN_SECONDS, false)).toBe(0));
+  it('is likely when he arrives', () => {
+    const yawn = createYawn(createRandom(8));
+    let yawned = 0;
+    for (let visit = 0; visit < 40; visit += 1) {
+      yawn.rest();
+      yawn.meet();
+      let widest = 0;
+      for (let t = 0; t < 2.2; t += 1 / 60) {
+        yawn.update(1 / 60, Infinity, false);
+        widest = Math.max(widest, yawn.open);
+      }
+      if (widest > 0.95) yawned += 1;
+    }
+    expect(yawned).toBeGreaterThan(20);
+    expect(yawned).toBeLessThan(40);
+  });
   it('stays asleep in reduced motion', () => expect(run(Infinity, true)).toBe(0));
 
   it('is read from the clock of the ending, so a hurried player sees it whole', () => {
