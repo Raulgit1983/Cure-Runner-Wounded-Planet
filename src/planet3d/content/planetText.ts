@@ -22,6 +22,20 @@ export const planetText = {
   character: 'Tu personaje',
   /** Read aloud only: names the row of worlds already reached. */
   worlds: 'Mundos',
+  /** The page of the written values: its button, and its title. New, for Raúl. */
+  symbols: 'Las notas',
+  symbolsTitle: 'Así se escribe',
+  /** Names of the written values. Only names: nothing is explained. New, for Raúl. */
+  symbolNames: {
+    whole: 'redonda',
+    dottedHalf: 'blanca con puntillo',
+    half: 'blanca',
+    quarter: 'negra',
+    eighth: 'corchea',
+    eighths: 'dos corcheas',
+    sixteenths: 'cuatro semicorcheas',
+    rest: 'silencio de negra'
+  },
   nextWorld: 'Abriendo el siguiente mundo…',
   worldOffline: 'No se pudo descargar este mundo.',
   tellIdea: 'Contar mi idea',

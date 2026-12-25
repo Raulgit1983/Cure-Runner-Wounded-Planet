@@ -1,10 +1,18 @@
 import type { PlanetShell } from './createShell';
 
+export interface Spot {
+  x: number;
+  y: number;
+}
+
 /** What the shell needs of whatever is being played. */
 export interface Playable {
   readonly canPause: boolean;
   readonly paused: boolean;
-  press(): void;
+  /** Where: -1..1 from left to right and from bottom to top. Keys have no place. */
+  press(at?: Spot): void;
+  /** How far the finger has gone since, in the same units. */
+  drag(dx: number, dy: number): void;
   release(): void;
   pause(): void;
   resume(): void;
@@ -19,13 +27,24 @@ const JUMP_KEYS = new Set(['Space', 'ArrowUp']);
 export const bindInput = (shell: PlanetShell, game: Playable) => {
   const { dialog, stage } = shell;
   let finger: number | null = null;
+  const from: Spot = { x: 0, y: 0 };
+  const spotOf = (event: PointerEvent): Spot => {
+    const { left, top, width, height } = stage.getBoundingClientRect();
+    return { x: ((event.clientX - left) / width) * 2 - 1, y: 1 - ((event.clientY - top) / height) * 2 };
+  };
 
   const down = (event: PointerEvent) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     // Keeps focus, selection and the emulated click out of the way.
     event.preventDefault();
     finger = event.pointerId;
-    game.press();
+    Object.assign(from, spotOf(event));
+    game.press({ ...from });
+  };
+  const move = (event: PointerEvent) => {
+    if (event.pointerId !== finger) return;
+    const { x, y } = spotOf(event);
+    game.drag(x - from.x, y - from.y);
   };
   const up = (event: PointerEvent) => {
     if (event.pointerId !== finger) return;
@@ -63,6 +82,7 @@ export const bindInput = (shell: PlanetShell, game: Playable) => {
   const blur = () => game.release();
 
   stage.addEventListener('pointerdown', down);
+  window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
   window.addEventListener('blur', blur);
@@ -71,6 +91,7 @@ export const bindInput = (shell: PlanetShell, game: Playable) => {
   dialog.addEventListener('cancel', cancel);
   return () => {
     stage.removeEventListener('pointerdown', down);
+    window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
     window.removeEventListener('blur', blur);
