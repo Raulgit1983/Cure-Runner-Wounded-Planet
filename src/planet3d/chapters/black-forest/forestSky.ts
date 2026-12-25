@@ -46,7 +46,7 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
         fragmentShader: /* glsl */ `
           uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow; uniform vec3 uCloud;
           uniform sampler2D uPatina; uniform sampler2D uDetail;
-          uniform float uTime; uniform float uDark; uniform vec3 uDarkDir; uniform float uAway; uniform float uTravel; uniform float uTwinkle; uniform float uProgress;
+          uniform float uTime; uniform float uDark; uniform vec3 uDarkDir; uniform float uAway; uniform float uTravel; uniform float uTwinkle; uniform float uProgress; uniform float uPlain;
           varying vec3 vDir;
           float hash(float n) { return fract(sin(n * 91.7) * 4375.5); }
           /** Height of a far row of round trees over the horizon. */
@@ -73,8 +73,9 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             float dawn = (h + 0.31) / 0.10;
             colour = mix(colour, uSkyGlow, 0.42 * exp(-dawn * dawn));
             colour = mix(colour, uCloud, smoothstep(0.52, 0.86, wisps * 0.62 + wash * 0.42) * smoothstep(0.36, 0.0, abs(height + 0.12)) * 0.34);
-            float scribble = texture2D(uDetail, vec2(around * 2.1 + height * 0.9, height * 3.0)).r;
-            float other = texture2D(uDetail, vec2(around * 1.5, height * 4.4 - around * 0.8)).g;
+            vec3 marks = texture2D(uDetail, vec2(around * 2.1 + height * 0.9, height * 3.0)).rgb;
+            float scribble = marks.r;
+            float other = uPlain < 0.5 ? texture2D(uDetail, vec2(around * 1.5, height * 4.4 - around * 0.8)).g : marks.g;
             colour *= 1.16 - scribble * 0.42 - other * 0.24;
 
             for (int row = 0; row < 2; row++) {
@@ -83,6 +84,7 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               float foot = mix(-0.27, -0.37, near);
               float top = foot + mix(0.17, 0.25, near) * crowns(at, 3.0 + near * 9.0) + (wash - 0.5) * 0.02;
               float inside = smoothstep(0.006, -0.006, height - top) * (1.0 - uAway);
+              if (inside <= 0.0) continue;
               vec3 shape = mix(uSkyLow, uSkyTop, mix(0.45, 0.80, near)) * mix(0.92, 0.66, near) * (1.12 - scribble * 0.42);
               shape *= 1.0 + 0.45 * smoothstep(-0.03, 0.0, height - top) * other;
               colour = mix(colour, shape, inside);

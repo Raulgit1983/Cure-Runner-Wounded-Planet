@@ -210,7 +210,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
             vec3 colour;
             if (vKind < 0.5) {
               vec3 marks = texture2D(uDetail, vMark * 0.3).rgb;
-              vec3 fine = texture2D(uDetail, vMark.yx * 0.62 + 0.31).rgb;
+              vec3 fine = uPlain < 0.5 ? texture2D(uDetail, vMark.yx * 0.62 + 0.31).rgb : marks;
               float blot = texture2D(uPatina, vMark * 0.075).r;
               vec3 albedo = vColour * (1.0 + blot * 0.55) * (1.0 - marks.x * 0.30 - fine.y * 0.14);
               albedo *= 1.18 + 0.55 * light + 0.35 * uProgress;
@@ -219,8 +219,10 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
               // Polished by the wind: it hints at the moon and at whoever runs on it.
               float moon = acos(clamp(dot(r, uMoonDir), -1.0, 1.0));
               colour += uMoonlight * exp(-moon * moon * 9.0) * (0.05 + 0.03 * uMoonBeat) * (1.0 - marks.x * 0.6);
-              vec4 him = heroSeen(vWorld, reflect(-view, normalize(vWorld)));
-              colour = mix(colour, him.rgb * 0.62, him.a * 0.34 * (1.0 - marks.x * 0.5));
+              if (uPlain < 0.5) {
+                vec4 him = heroSeen(vWorld, reflect(-view, normalize(vWorld)));
+                colour = mix(colour, him.rgb * 0.62, him.a * 0.34 * (1.0 - marks.x * 0.5));
+              }
               colour += uCore * (wave * 0.26 + run.x * 0.22 + light * 0.014 + gloryRing(vWorld) * 0.25) + albedo * gloryPassed(vWorld) * 0.55;
             } else if (vKind < 1.5) {
               vec3 marks = texture2D(uDetail, vMark * 0.42).rgb;

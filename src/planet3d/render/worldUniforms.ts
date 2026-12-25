@@ -17,6 +17,12 @@ export const createWorldUniforms = (textures: PencilTextures) => ({
   uTime: { value: 0 },
   uPulse: { value: 0 },
   uProgress: { value: 0 },
+  /**
+   * How plain a slow phone paints: 0 everything, 1 one layer of pencil instead
+   * of two or three, 2 no hero in the mirrors either. Every shader asks for it
+   * where it would do its dearest work; nothing is compiled again.
+   */
+  uPlain: { value: 0 },
   uDetail: { value: textures.detail },
   uPatina: { value: textures.patina },
   uLight: { value: new Float32Array(LIGHT_SLOTS) },

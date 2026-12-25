@@ -175,7 +175,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           vec3 view = normalize(cameraPosition - vWorld);
           vec2 paper = vAt.xy * vec2(1.7, 2.6) + vAt.yx * 0.7;
           vec3 marks = texture2D(uDetail, paper).rgb;
-          vec3 fine = texture2D(uDetail, paper * 2.3 + 0.4).rgb;
+          vec3 fine = uPlain < 0.5 ? texture2D(uDetail, paper * 2.3 + 0.4).rgb : marks.yxz;
           float reached = smoothstep(vAt.y - 0.02, vAt.y + 0.14, uClimb);
           vec3 colour;
           if (vKind < 0.5) {

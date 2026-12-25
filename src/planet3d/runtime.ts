@@ -247,6 +247,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       hero.castShadow = ladder.settings.castShadow;
       particles = ladder.settings.particles * (options.reducedMotion() ? 0.5 : 1);
       world?.setDetail(ladder.settings.detail);
+      uniforms.uPlain.value = ladder.settings.detail;
       pipeline.setSize(width, height, ladder.settings);
     };
 

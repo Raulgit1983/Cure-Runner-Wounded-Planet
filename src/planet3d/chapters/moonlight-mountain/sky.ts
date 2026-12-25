@@ -56,7 +56,7 @@ export const createMountainSky = ({ uniforms, disposer }: Kit, own: MountainUnif
           void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */ `
           uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow; uniform vec3 uCloud;
-          uniform vec3 uMoonAt; uniform float uMoonBeat; uniform float uDrift; uniform float uProgress;
+          uniform vec3 uMoonAt; uniform float uMoonBeat; uniform float uDrift; uniform float uProgress; uniform float uPlain;
           uniform sampler2D uPatina; uniform sampler2D uDetail;
           varying vec3 vDir;
           void main() {
@@ -76,8 +76,9 @@ export const createMountainSky = ({ uniforms, disposer }: Kit, own: MountainUnif
             colour += uSkyGlow * (exp(-away * 5.0) * (0.24 + 0.09 * uMoonBeat) + exp(-away * 1.9) * 0.08);
             // Slanted strokes; around the moon they bend and follow its edge.
             vec2 paper = vec2(around * 1.5 + height * 0.9, height * 3.2 - around * 1.1);
-            float strokes = texture2D(uDetail, paper).r;
-            float fine = texture2D(uDetail, paper * 1.9 + 0.37).r;
+            vec3 marks = texture2D(uDetail, paper).rgb;
+            float strokes = marks.r;
+            float fine = uPlain < 0.5 ? texture2D(uDetail, paper * 1.9 + 0.37).r : marks.g;
             colour *= 1.0 - strokes * 0.20 - fine * 0.10;
             colour += uSkyGlow * fine * 0.022;
             gl_FragColor = vec4(colour, 1.0);

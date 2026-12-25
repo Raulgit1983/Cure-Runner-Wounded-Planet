@@ -34,6 +34,7 @@ export const frontGlsl = /* glsl */ `
   uniform vec3 uFront;
   /** x: the crest of the light. y: how much of its own light a place shows. */
   vec2 runningLight(vec3 world) {
+    if (uFront.y <= 0.0 && uFront.z <= 0.0) return vec2(0.0, 1.0);
     float away = acos(clamp(normalize(world).y, -1.0, 1.0)) - uFront.x;
     return vec2(uFront.y * exp(-away * away * 26.0), mix(1.0, smoothstep(0.12, -0.3, away), uFront.z));
   }
@@ -42,7 +43,7 @@ export const frontGlsl = /* glsl */ `
 /**
  * "MIRROR", as Mateo wrote on his sheet. No second picture is drawn: a mirror
  * is painted with the sky it would see, the moon, and a small drawing of the
- * hero exactly where he would appear.
+ * hero exactly where he would appear. Goes after `lightingGlsl`.
  */
 export const mirrorGlsl = /* glsl */ `
   uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow;
@@ -79,6 +80,7 @@ export const mirrorGlsl = /* glsl */ `
     float near = acos(clamp(dot(r, uMoonDir), -1.0, 1.0)) / moonSize;
     seen += uSkyGlow * exp(-near * 0.8) * 0.45;
     seen = mix(seen, uMoonlight * (0.92 + 0.16 * uMoonBeat), smoothstep(1.04, 0.94, near) * 0.95);
+    if (uPlain > 1.5) return seen;
     vec4 him = heroSeen(world, r);
     return mix(seen, him.rgb, him.a * 0.88);
   }

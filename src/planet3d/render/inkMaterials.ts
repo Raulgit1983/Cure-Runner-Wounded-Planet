@@ -15,14 +15,17 @@ export const lightingGlsl = /* glsl */ `
   uniform float uTime;
   uniform float uProgress;
   uniform vec4 uGlory;
+  uniform float uPlain;
 
   float gloryAngle(vec3 world) { return acos(clamp(normalize(world).y, -1.0, 1.0)); }
   /** Light that stays where the finale's wave has already been. */
   float gloryPassed(vec3 world) {
+    if (uGlory.y <= 0.0) return 0.0;
     float angle = gloryAngle(world);
     return smoothstep(angle - 0.05, angle + 0.55, uGlory.x) * uGlory.y;
   }
   float gloryRing(vec3 world) {
+    if (uGlory.w <= 0.0) return 0.0;
     float away = gloryAngle(world) - uGlory.x;
     return uGlory.w * exp(-away * away * 34.0);
   }
@@ -51,6 +54,7 @@ export const wavesGlsl = /* glsl */ `
   float lightWaves(vec3 direction) {
     float sum = 0.0;
     for (int i = 0; i < ${WAVE_SLOTS}; i++) {
+      if (uWavePower[i] <= 0.0) continue;
       float away = acos(clamp(dot(direction, uWave[i].xyz), -1.0, 1.0)) - uWave[i].w;
       sum += uWavePower[i] * exp(-away * away * 260.0);
     }
