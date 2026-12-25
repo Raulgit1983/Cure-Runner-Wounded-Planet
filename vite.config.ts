@@ -31,6 +31,10 @@ export default defineConfig({
           if (id.includes('/node_modules/phaser/')) {
             return 'phaser-core';
           }
+          // Only the lazy 3D scene uses it; its own file keeps the cache warm.
+          if (id.includes('/node_modules/three/')) {
+            return 'three-core';
+          }
         }
       }
     }

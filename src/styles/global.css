@@ -957,7 +957,8 @@ body::before {
 .entry-shell__quick-action { font-size: 14px; padding: 10px 12px; background: #14232d; }
 .entry-flow__eyebrow { max-width: 180px; letter-spacing: 0.06em; }
 .entry-flow__header { padding-top: 52px; }
-.entry-shell__quick-actions { max-width: calc(100% - 24px); flex-direction: row; }
+.entry-shell__quick-actions { left: calc(12px + env(safe-area-inset-left, 0px)); max-width: none; flex-flow: row wrap; justify-content: flex-end; }
+.entry-shell__quick-action { white-space: nowrap; }
 .hud__eyebrow { font-size: 12px; letter-spacing: 0.04em; opacity: 1; }
 .hud__value { font-size: 17px; }
 .hud__hint { font-size: 15px; line-height: 1.4; }
@@ -983,6 +984,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #f3d779; outli
 .journey-poster__achievement { color: #d6e6dd; font-size: 14px; }
 .journey-poster__invitation { font-weight: 700; font-size: 18px; line-height: 1.35; }
 .journey-poster__together { color: #f2ffbe; }
+.journey-poster .journey-poster__planet { width: 100%; }
 .editorial-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; margin-bottom: 0; }
 .editorial-actions > :first-child { grid-column: 1 / -1; }
 .editorial-button { appearance: none; min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid #e6ff81; background: #e6ff81; color: #14232d; font: inherit; font-weight: 700; cursor: pointer; }
@@ -1013,7 +1015,14 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #f3d779; outli
 .original-gallery figcaption strong, .original-gallery figcaption span { display: block; }
 .original-gallery figcaption span { font-size: 15px; }
 .journey-poster__gallery { appearance: none; background: none; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 4px; color: #d6e6dd; font: inherit; min-height: 44px; padding: 4px 0; cursor: pointer; }
+/* Three actions in one row on every phone. */
+@media (max-width: 420px) {
+  .entry-shell__quick-actions { gap: 6px; }
+  .entry-shell__quick-action { flex: 1 1 auto; padding: 10px 8px; letter-spacing: 0; }
+}
 @media (max-width: 350px) {
+  .entry-shell__quick-actions { gap: 5px; }
+  .entry-shell__quick-action { padding: 10px 5px; font-size: 13.5px; }
   .entry-flow__header { padding-top: 84px; }
   .entry-flow__game-title { font-size: 28px; }
   .entry-flow__eyebrow { display: none; }

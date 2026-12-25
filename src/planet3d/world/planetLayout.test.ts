@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { BEAT_ANGLE, BEATS_PER_LAP, PLANET_RADIUS, TRACK_BAND_DEGREES } from '../content/worldConfig';
+import { createBeatClock } from '../core/beatClock';
+import { createQualityLadder, QUALITY_LADDER } from '../core/qualityLadder';
+import { trackPose, trackPoseInWorld } from '../core/trackSpace';
+import { createPlanetLayout, lightForProgress } from './planetLayout';
+import { ROOT_PLANS } from './rootPlans';
+
+describe('planet layout', () => {
+  const layout = createPlanetLayout();
+
+  it('is the same planet every time', () => {
+    expect(createPlanetLayout()).toEqual(layout);
+  });
+
+  it('covers the whole sphere: hubs, struts and panels satisfy Euler', () => {
+    expect(layout.hubs.length - layout.struts.length + layout.panels.length).toBe(2);
+  });
+
+  it('keeps the hand-drawn irregularity: 4 to 8 spokes and mixed ring sizes', () => {
+    const spokes = layout.hubs.map(
+      (hub) => layout.struts.filter((strut) => strut.a === hub.index || strut.b === hub.index).length
+    );
+    expect(Math.min(...spokes)).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...spokes)).toBeLessThanOrEqual(8);
+    expect(new Set(spokes).size).toBeGreaterThan(1);
+  });
+
+  it('leaves the running line free of ring hubs and roots', () => {
+    for (const hub of layout.hubs) {
+      const clearance = (Math.abs(hub.latitude) * Math.PI * PLANET_RADIUS) / 180 - hub.radius;
+      expect(clearance).toBeGreaterThan(1.4);
+    }
+    for (const root of ROOT_PLANS) expect(Math.abs(root.latitude)).toBeGreaterThan(TRACK_BAND_DEGREES);
+  });
+
+  it('wakes every light exactly once, nearest the track first', () => {
+    expect([...layout.wakeOrder].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: layout.lightCount }, (_, index) => index)
+    );
+    for (let rank = 0; rank < layout.lightCount; rank += 1) {
+      expect(lightForProgress(rank, layout.lightCount, 0)).toBe(0);
+      expect(lightForProgress(rank, layout.lightCount, 1)).toBe(1);
+    }
+  });
+});
+
+describe('track space', () => {
+  it('brings an object ahead to the top after running that far', () => {
+    const ahead = BEAT_ANGLE * 3;
+    expect(trackPoseInWorld(ahead, 0).position[0]).toBeGreaterThan(0);
+    const arrived = trackPoseInWorld(ahead, ahead, 0.5).position;
+    expect(arrived[0]).toBeCloseTo(0);
+    expect(arrived[1]).toBeCloseTo(PLANET_RADIUS + 0.5);
+  });
+
+  it('keeps forward and up perpendicular with a lateral offset', () => {
+    const pose = trackPose(1.1, 0, 2);
+    const dot = pose.up.reduce((sum, value, index) => sum + value * pose.forward[index], 0);
+    expect(dot).toBeCloseTo(0);
+  });
+});
+
+describe('beat clock', () => {
+  it('reports each beat once whatever the step size', () => {
+    const clock = createBeatClock(120);
+    const heard: number[] = [];
+    clock.onBeat((beat) => heard.push(beat));
+    clock.advance(0.49);
+    clock.advance(0.02);
+    clock.advance(1.5);
+    expect(heard).toEqual([1, 2, 3, 4]);
+    expect(BEATS_PER_LAP * BEAT_ANGLE).toBeCloseTo(Math.PI * 2);
+  });
+});
+
+describe('quality ladder', () => {
+  it('steps down on sustained slow frames only, and never past the last step', () => {
+    const ladder = createQualityLadder();
+    for (let i = 0; i < 400; i += 1) ladder.sample(i % 60 === 0 ? 400 : 16.6);
+    expect(ladder.level).toBe(0);
+    for (let i = 0; i < 2000; i += 1) ladder.sample(34);
+    expect(ladder.level).toBe(QUALITY_LADDER.length - 1);
+  });
+
+  it('stays where it is pinned', () => {
+    const ladder = createQualityLadder();
+    ladder.pin('medium');
+    for (let i = 0; i < 500; i += 1) ladder.sample(60);
+    expect(ladder.level).toBe(2);
+  });
+});

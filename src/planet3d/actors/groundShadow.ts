@@ -1,0 +1,137 @@
+import { Color, DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Texture } from 'three';
+import { PLANET_RADIUS } from '../content/worldConfig';
+import type { Disposer } from '../render/disposer';
+
+/**
+ * Shadows for drawings. A blob gives contact on every tier; the "cast" shadow
+ * lays the pose's own silhouette on the curved ground, away from the moon light.
+ * It replaces a shadow map: same read, one quad, and the shape is Mateo's.
+ */
+const groundVertex = /* glsl */ `
+  varying vec2 vUv;
+  uniform vec3 uCentre; uniform vec3 uAcross; uniform vec3 uAway; uniform float uLift;
+  void main() {
+    vUv = uv;
+    vec3 p = uCentre + uAcross * position.x + uAway * position.y;
+    p.y = sqrt(max(0.0, ${(PLANET_RADIUS * PLANET_RADIUS).toFixed(1)} - p.x * p.x - p.z * p.z)) + uLift;
+    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  }
+`;
+
+export interface GroundShadow {
+  readonly blob: Mesh;
+  readonly cast: Mesh;
+  castEnabled: boolean;
+  /** `x`/`z` on the ground, `height` above it, `size` of the drawing. */
+  update(x: number, z: number, height: number, strength?: number): void;
+  setSilhouette(texture: Texture): void;
+}
+
+export const createGroundShadow = (
+  options: {
+    width: number;
+    /** Drawing canvas size in world units and where its feet are (0..1). */
+    canvas: number;
+    footline: number;
+    across: Vector3;
+    away: Vector3;
+  },
+  silhouette: Texture,
+  disposer: Disposer
+): GroundShadow => {
+  const ink = new Color('#140f22');
+  const blobUniforms = {
+    uCentre: { value: new Vector3() },
+    uAcross: { value: new Vector3(1, 0, 0) },
+    uAway: { value: new Vector3(0, 0, -1) },
+    uLift: { value: 0.075 },
+    uInk: { value: ink },
+    uStrength: { value: 0.6 }
+  };
+  const plane = disposer.add(new PlaneGeometry(1, 1, 8, 8));
+  const blob = new Mesh(
+    plane,
+    disposer.add(
+      new ShaderMaterial({
+        name: 'planet3d-blob-shadow',
+        transparent: true,
+        side: DoubleSide,
+        depthWrite: false,
+        uniforms: blobUniforms,
+        vertexShader: groundVertex,
+        fragmentShader: `
+          uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
+          void main() {
+            float r = length(vUv - 0.5) * 2.0;
+            gl_FragColor = vec4(uInk, pow(smoothstep(1.0, 0.0, r), 1.25) * uStrength);
+          }`
+      })
+    )
+  );
+  const castUniforms = {
+    uCentre: { value: new Vector3() },
+    uAcross: { value: options.across.clone() },
+    uAway: { value: options.away.clone() },
+    uLift: { value: 0.07 },
+    uInk: { value: ink },
+    uStrength: { value: 0.34 },
+    uMap: { value: silhouette }
+  };
+  const castGeometry = disposer.add(new PlaneGeometry(1, 1, 10, 10));
+  // Shift so y = 0 is the line under the feet and one unit is the whole canvas.
+  castGeometry.translate(0, 0.5 - options.footline, 0);
+  const cast = new Mesh(
+    castGeometry,
+    disposer.add(
+      new ShaderMaterial({
+        name: 'planet3d-cast-shadow',
+        transparent: true,
+        side: DoubleSide,
+        depthWrite: false,
+        uniforms: castUniforms,
+        vertexShader: groundVertex,
+        fragmentShader: `
+          uniform sampler2D uMap; uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
+          void main() {
+            float shape = texture2D(uMap, vUv, 2.5).a;
+            float fade = smoothstep(1.05, 0.15, vUv.y);
+            gl_FragColor = vec4(uInk, shape * uStrength * fade);
+          }`
+      })
+    )
+  );
+  blob.frustumCulled = false;
+  cast.frustumCulled = false;
+  blob.renderOrder = 5;
+  cast.renderOrder = 5;
+  let castEnabled = true;
+
+  return {
+    blob,
+    cast,
+    get castEnabled() {
+      return castEnabled;
+    },
+    set castEnabled(value) {
+      castEnabled = value;
+      cast.visible = value;
+    },
+    setSilhouette(texture) {
+      castUniforms.uMap.value = texture;
+    },
+    update(x, z, height, strength = 1) {
+      const near = Math.exp(-height * 0.7);
+      const size = options.width * (0.65 + 0.35 * near);
+      blobUniforms.uCentre.value.set(x, 0, z);
+      blobUniforms.uAcross.value.set(size, 0, 0);
+      blobUniforms.uAway.value.set(0, 0, -size * 0.62);
+      blobUniforms.uStrength.value = 0.85 * near * strength;
+      castUniforms.uCentre.value
+        .set(x, 0, z)
+        .addScaledVector(options.away, height / options.canvas);
+      castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas);
+      castUniforms.uAway.value.copy(options.away);
+      castUniforms.uStrength.value = 0.5 * (0.35 + 0.65 * near) * strength;
+    }
+  };
+};

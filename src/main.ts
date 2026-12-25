@@ -8,6 +8,7 @@ import { createReactiveAudioLayer } from '@/game/services/audio/reactiveAudioLay
 import { localProgressStore } from '@/game/services/persistence/localProgressStore';
 import { runTelemetryStore } from '@/game/services/telemetry/runTelemetryStore';
 import { sessionState } from '@/game/state/sessionState';
+import { planetText } from '@/planet3d/content/planetText';
 import { createHud } from '@/ui/createHud';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -88,6 +89,7 @@ app.innerHTML = `
           shouldSurfaceWelcomeHelp || canOpenFullscreen
             ? `<div class="entry-shell__quick-actions" aria-label="Acciones rápidas">
                 <button class="entry-shell__quick-action" id="entry-gallery" type="button">Los dibujos</button>
+                <button class="entry-shell__quick-action" id="entry-planet3d" type="button">${planetText.open}</button>
                 ${
                   shouldSurfaceWelcomeHelp
                     ? `<button class="entry-shell__quick-action" id="entry-help-toggle" type="button">${quickHelpContent.buttonLabel}</button>`
@@ -420,7 +422,24 @@ document.getElementById('entry-gallery')?.addEventListener('click', async () => 
   openOriginalGallery();
 });
 
+const openPlanetFromWelcome = async () => {
+  // Once the journey is loading, the game owns the screen.
+  if (bootInFlight) return;
+  // Synchronous on purpose: sound is only allowed inside the tap itself.
+  audioCueBus.unlockFromGesture();
+  const { openPlanet3D } = await importWithRecovery(() => import('@/planet3d'));
+  if (!bootInFlight) await openPlanet3D();
+};
+document.getElementById('entry-planet3d')?.addEventListener('click', () => {
+  void openPlanetFromWelcome().catch(() => undefined);
+});
+
 window.addEventListener('mateo:focus-mode', event => {
   const active = (event as CustomEvent<{ active: boolean }>).detail.active;
   document.getElementById('game-root')?.setAttribute('data-text-focus', String(active));
 });
+
+// DEV only: `?scene=planet3d` opens the 3D scene without the welcome screen.
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'planet3d') {
+  void import('@/planet3d').then(({ openPlanet3D }) => openPlanet3D());
+}

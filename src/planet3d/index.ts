@@ -1,0 +1,150 @@
+import './planet3d.css';
+import { getCharacter } from '@/game/content/playableCharacters';
+import { localPreferenceStore } from '@/game/services/persistence/localPreferenceStore';
+import { prefersReducedMotion } from '@/ui/reducedMotion';
+import type { PlanetRuntime } from './runtime';
+import type { PlanetSession } from './session';
+import { bindInput } from './shell/bindInput';
+import { createShell, type PlanetShell } from './shell/createShell';
+
+export interface OpenPlanet3DOptions {
+  characterId?: string;
+  onClose?: () => void;
+}
+
+/** A context that is lost for longer than this is treated as unavailable. */
+const CONTEXT_PATIENCE_MS = 6000;
+
+let openShell: PlanetShell | null = null;
+
+const hasWebGl2 = () => typeof WebGL2RenderingContext !== 'undefined';
+
+/**
+ * Opens "Vuelta al planeta" over whatever is on screen. three.js and the world
+ * are only downloaded here. Resolves when the scene is on screen (or has
+ * explained why it cannot be).
+ */
+export async function openPlanet3D(options: OpenPlanet3DOptions = {}): Promise<void> {
+  if (openShell) return;
+  const shell = createShell();
+  openShell = shell;
+  const cleanup: Array<() => void> = [];
+  let closed = false;
+  let runtime: PlanetRuntime | null = null;
+
+  shell.onClosed(() => {
+    closed = true;
+    while (cleanup.length) cleanup.pop()?.();
+    openShell = null;
+    options.onClose?.();
+  });
+  shell.open();
+
+  if (!hasWebGl2()) {
+    shell.setPhase('unavailable');
+    return;
+  }
+
+  try {
+    const [{ createPlanetRuntime }, { createPlanetSession }] = await Promise.all([
+      import('./runtime'),
+      import('./session')
+    ]);
+    if (closed) return;
+    const character = getCharacter(options.characterId ?? localPreferenceStore.loadCharacterId());
+    const created = await createPlanetRuntime({
+      canvas: shell.canvas,
+      character,
+      reducedMotion: prefersReducedMotion
+    });
+    if (closed) {
+      created.dispose();
+      return;
+    }
+    runtime = created;
+    cleanup.push(() => created.dispose());
+    const session = createPlanetSession(created, {
+      layer: shell.hud,
+      reducedMotion: prefersReducedMotion,
+      leave: () => shell.dialog.close(),
+      resumed: () => shell.focusStage()
+    });
+    cleanup.push(() => session.dispose());
+    cleanup.push(bindInput(shell, session));
+    bindLifecycle(shell, created, session, cleanup);
+    shell.focusStage();
+
+    if (import.meta.env.DEV) {
+      const { attachDebugHandle } = await import('./debugHandle');
+      if (closed) return;
+      cleanup.push(attachDebugHandle(created, session));
+    }
+  } catch (error) {
+    if (import.meta.env.DEV) console.error('[planet3d]', error);
+    runtime?.stop();
+    if (!closed) shell.setPhase('unavailable');
+  }
+}
+
+const bindLifecycle = (
+  shell: PlanetShell,
+  runtime: PlanetRuntime,
+  session: PlanetSession,
+  cleanup: Array<() => void>
+) => {
+  const { canvas, stage } = shell;
+  let lost = false;
+  let patience = 0;
+
+  const fit = () => {
+    const { clientWidth, clientHeight } = stage;
+    if (clientWidth > 0 && clientHeight > 0) runtime.resize(clientWidth, clientHeight);
+  };
+  const resume = () => {
+    if (!lost && !document.hidden && !session.paused) runtime.start();
+  };
+  const onVisibility = () => {
+    // Coming back finds the pause panel, not a run already under way.
+    if (document.hidden) {
+      session.pause();
+      runtime.stop();
+    } else resume();
+  };
+  const showPhase = () =>
+    shell.setPhase(runtime.getState().introTitle ? 'intro' : 'playing');
+  const onLost = (event: Event) => {
+    event.preventDefault();
+    lost = true;
+    session.pause();
+    runtime.stop();
+    shell.setPhase('loading');
+    patience = window.setTimeout(() => shell.setPhase('unavailable'), CONTEXT_PATIENCE_MS);
+  };
+  const onRestored = () => {
+    window.clearTimeout(patience);
+    lost = false;
+    fit();
+    showPhase();
+    resume();
+  };
+
+  const observer = new ResizeObserver(fit);
+  observer.observe(stage);
+  document.addEventListener('visibilitychange', onVisibility);
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
+  const stopWatchingPhase = runtime.onStep(showPhase);
+  cleanup.push(() => {
+    observer.disconnect();
+    window.clearTimeout(patience);
+    document.removeEventListener('visibilitychange', onVisibility);
+    canvas.removeEventListener('webglcontextlost', onLost);
+    canvas.removeEventListener('webglcontextrestored', onRestored);
+    stopWatchingPhase();
+  });
+
+  // The first draw compiles every shader; it happens behind the loader.
+  fit();
+  showPhase();
+  resume();
+};

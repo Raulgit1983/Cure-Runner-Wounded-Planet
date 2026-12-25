@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
 import { openCollaborationMessage } from './CollaborationMessage';
+import { audioCueBus } from '@/game/services/audio/audioCueBus';
+import { planetText } from '@/planet3d/content/planetText';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 
 /** Shared local ending. The story stays open; composing is optional and private. */
 export class JourneyPoster {
   private readonly root: HTMLElement;
   private used = false;
+  private planetOpen = false;
 
   constructor(private readonly scene: Phaser.Scene, achievement: string, replay: () => void, home: () => void) {
     this.root = document.createElement('section');
@@ -61,13 +64,45 @@ export class JourneyPoster {
       openOriginalGallery();
     }, true);
     gallery.className = 'journey-poster__gallery';
-    this.root.append(eyebrow, title, art, complete, open, invitation, mediums, together, gallery, actions);
+    const planet = button(planetText.open, () => {
+      // Synchronous on purpose: sound is only allowed inside the tap itself.
+      audioCueBus.unlockFromGesture();
+      void this.openPlanet();
+    }, true);
+    planet.classList.add('journey-poster__planet');
+    this.root.append(eyebrow, title, art, complete, open, invitation, mediums, together, planet, gallery, actions);
     document.querySelector('.game-frame')?.append(this.root);
     // Native controls must never trigger a jump or an underlying scene action.
     for (const type of ['pointerdown', 'pointerup', 'keydown']) {
       this.root.addEventListener(type, event => event.stopPropagation());
     }
     scene.events.once('shutdown', () => this.root.remove());
+  }
+
+  /** The 2D game sleeps underneath; its canvas must not hear the 3D scene's taps. */
+  private async openPlanet() {
+    if (this.planetOpen) return;
+    this.planetOpen = true;
+    const { game } = this.scene;
+    const { input } = game;
+    const wasPaused = game.isPaused;
+    const wasListening = input.enabled;
+    let restored = false;
+    const restore = () => {
+      if (restored) return;
+      restored = true;
+      this.planetOpen = false;
+      input.enabled = wasListening;
+      if (!wasPaused) game.resume();
+    };
+    input.enabled = false;
+    game.pause();
+    try {
+      const { openPlanet3D } = await import('@/planet3d');
+      await openPlanet3D({ onClose: restore });
+    } catch {
+      restore();
+    }
   }
 
   show() {
