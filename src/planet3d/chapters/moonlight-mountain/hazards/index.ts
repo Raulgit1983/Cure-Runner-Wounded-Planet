@@ -155,8 +155,8 @@ interface Standing {
   seen: boolean;
 }
 
-/** 0 fan, 1 saw, 2 mirror, 3 crown: overhead they take turns. */
-const kindOf = ({ form, variant, id }: CourseHazard) => (form === 'high' ? 2 + (id % 2) : variant === 1 ? 1 : 0);
+/** 0 fan, 1 saw, 2 mirror, 3 crown. The song has one thing overhead, and in this world it is the mirror. */
+const kindOf = ({ form, variant, id }: CourseHazard) => (form === 'high' ? 3 - (id % 2) : variant === 1 ? 1 : 0);
 
 export const createMountainHazards = (kit: Kit, world: World, own: MountainUniforms): HazardField => {
   const swing = { value: 0 };
