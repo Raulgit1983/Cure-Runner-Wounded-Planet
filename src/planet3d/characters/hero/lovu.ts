@@ -1,0 +1,71 @@
+import { mixInk, ToyBuilder, type Block, type Point } from '../../render/toy';
+import { at, BONE, canLight, GEM, hangFrom, horn, knob, shaded, swell, taper, washed, type HeroModel } from './rig';
+
+/** The stubborn one: a squared head, one calm eye, and a mouth that never bends. */
+const body: Block = { a: 0.53, b: 0.5, c: 0.45, n: 3.3, crown: 2.1 };
+
+const joints: HeroModel['joints'] = {
+  hornL: [-0.39, 0.32, -0.17],
+  hornR: [0.4, 0.32, -0.17],
+  handL: [-0.5, -0.05, -0.12],
+  handR: [0.5, -0.06, -0.12],
+  eye: [0.24, 0.005, 0.42],
+  mouth: [0, -0.27, 0.42],
+  gem: [0.032, 0.28, 0.4]
+};
+
+const EYE: Point[] = [
+  [0.09, 0], [0.12, 0.035], [0.2, 0.06], [0.36, 0.09], [0.4, 0.075], [0.39, -0.035], [0.35, -0.05], [0.23, -0.05], [0.16, -0.07], [0.105, -0.035]
+];
+
+export const createLovu = (): HeroModel => {
+  const toy = new ToyBuilder();
+  const parts = { body, joints };
+
+  // Red from the lower left, sun from the upper right: his signature.
+  hangFrom(toy, parts, 'body');
+  toy.block(body, 8, washed('#e8481c', '#fb9d10', '#ffbd35', (p) => 0.6 + p.x * 0.72 + p.y * 0.62));
+
+  const hornPaint = (t: number, theta: number) => mixInk('#93a00c', '#e6ec14', t * 0.9 + 0.35 + Math.cos(theta) * 0.35);
+  toy.glow = 1;
+  hangFrom(toy, parts, 'hornL');
+  horn(toy, [at(-0.38, 0.23, -0.17), at(-0.56, 0.45, -0.17), at(-0.4, 0.69, -0.12)], 0.15, hornPaint);
+  hangFrom(toy, parts, 'hornR');
+  horn(toy, [at(0.39, 0.24, -0.17), at(0.54, 0.42, -0.17), at(0.395, 0.61, -0.12)], 0.13, hornPaint);
+  toy.glow = 0;
+
+  // Two mitts that hang like paddles.
+  const mitt = (name: 'handL' | 'handR', side: 1 | -1) => {
+    hangFrom(toy, parts, name);
+    const [x, y, z] = joints[name];
+    knob(
+      toy,
+      at(x - side * 0.04, y + 0.03, z),
+      at(x + side * 0.185, y - 0.275, z),
+      [0.07, 0.1, 0.118, 0.122, 0.108, 0.066],
+      (t, theta) => mixInk('#ffb63a', '#e8581f', t * 0.95 - 0.05 + Math.cos(theta) * side * 0.12),
+      8
+    );
+  };
+  mitt('handL', -1);
+  mitt('handR', 1);
+
+  toy.glow = 1;
+  hangFrom(toy, parts, 'gem');
+  toy.gem(body, [0.032, 0.28], 0.064, 0.125, 0.07, GEM);
+  toy.glow = 0;
+
+  hangFrom(toy, parts, 'body');
+  toy.stroke(body, [[-0.39, 0.075], [-0.2, 0.01], [-0.05, -0.06]], swell(0.021));
+  toy.stroke(body, [[-0.04, 0.095], [-0.2, 0.02], [-0.355, -0.07]], taper(0.02), undefined, 0.028);
+
+  hangFrom(toy, parts, 'mouth');
+  toy.stroke(body, [[-0.335, -0.283], [-0.27, -0.262], [0, -0.257], [0.22, -0.264], [0.3, -0.267], [0.375, -0.283]], () => 0.0135);
+  toy.patch(body, [[0.235, -0.262], [0.305, -0.18], [0.37, -0.278]], shaded({ x: 0.3, y: -0.24 }, 0.07), 0.05);
+
+  hangFrom(toy, parts, 'eye');
+  toy.patch(body, EYE, canLight(toy, shaded({ x: 0.26, y: 0.01 }, 0.15)), 0.035);
+
+  const light = (bone: number) => ({ bone, colour: '#7dff2c', strength: 0.3 });
+  return { builder: toy, body, joints, size: 1.5 / 1.19, lights: [BONE.eye, BONE.gem, BONE.hornL, BONE.hornR].map(light) };
+};

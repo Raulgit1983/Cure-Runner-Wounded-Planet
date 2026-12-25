@@ -15,6 +15,8 @@ export interface Block {
   b: number;
   c: number;
   n: number;
+  /** Same for the upper half, upwards only: less than `n` gives a round skull on a square jaw. */
+  crown?: number;
 }
 
 export interface Loft {
@@ -45,17 +47,27 @@ export const bow = (from: Vector3, over: Vector3, to: Vector3, count: number) =>
   });
 
 /** Height of the block's front (+z) over x, y. */
-export const frontOf = ({ a, b, c, n }: Block, x: number, y: number) =>
-  c * Math.max(0, 1 - Math.abs(x / a) ** n - Math.abs(y / b) ** n) ** (1 / n);
+export const frontOf = ({ a, b, c, n, crown = n }: Block, x: number, y: number) =>
+  c * Math.max(0, 1 - Math.abs(x / a) ** n - Math.abs(y / b) ** (y > 0 ? crown : n)) ** (1 / n);
 
-const outwardOf = ({ a, b, c, n }: Block, p: Vector3) => {
-  const slope = (v: number, r: number) => (Math.sign(v) * Math.abs(v / r) ** (n - 1)) / r;
-  return new Vector3(slope(p.x, a), slope(p.y, b), slope(p.z, c)).normalize();
+const outwardOf = ({ a, b, c, n, crown = n }: Block, p: Vector3) => {
+  const slope = (v: number, r: number, power = n) => ((power / n) * Math.sign(v) * Math.abs(v / r) ** (power - 1)) / r;
+  return new Vector3(slope(p.x, a), slope(p.y, b, p.y > 0 ? crown : n), slope(p.z, c)).normalize();
+};
+
+/** How much narrower than the plain block a round crown is at that height. */
+const crownAt = ({ b, n, crown = n }: Block, y: number) => {
+  if (y <= 0 || crown === n) return 1;
+  const share = Math.min(1, y / b);
+  const plain = 1 - share ** n;
+  return (plain > 1e-6 ? (1 - share ** crown) / plain : crown / n) ** (1 / n);
 };
 
 export class ToyBuilder {
   /** Pivot the next pieces hang from; see `createToyRig`. */
   bone = 0;
+  /** Where that pivot sits: every piece is drawn in the body's own space and kept from here. */
+  origin: Vector3 = new Vector3();
   /** Share of their own colour that the next pieces give off (times `uGlow`). */
   glow = 0;
   /** Lights of the world that the next pieces show, for `createToonMaterial`. */
@@ -74,11 +86,11 @@ export class ToyBuilder {
   }
 
   vertex(position: Vector3, normal: Vector3, colour: Color, mark?: Point, hull = normal, along = 0) {
-    const { data } = this;
+    const { data, origin } = this;
     const [u, v] =
       mark ??
       (Math.abs(normal.z) > 0.6 ? [position.x, position.y] : Math.abs(normal.y) > 0.6 ? [position.x, position.z] : [position.z, position.y]);
-    data.position.push(position.x, position.y, position.z);
+    data.position.push(position.x - origin.x, position.y - origin.y, position.z - origin.z);
     data.normal.push(normal.x, normal.y, normal.z);
     data.aHull.push(hull.x, hull.y, hull.z);
     data.color.push(colour.r, colour.g, colour.b);
@@ -109,7 +121,9 @@ export class ToyBuilder {
             q[j] = spread(w);
             q[k] = side;
             const reach = (Math.abs(q[0]) ** n + Math.abs(q[1]) ** n + Math.abs(q[2]) ** n) ** (-1 / n);
-            const p = new Vector3(q[0] * reach * a, q[1] * reach * b, q[2] * reach * c);
+            const y = q[1] * reach * b;
+            const narrow = crownAt(shape, y);
+            const p = new Vector3(q[0] * reach * a * narrow, y, q[2] * reach * c * narrow);
             const normal = outwardOf(shape, p);
             const colour = colourAt(paint, p);
             if (turn) {
@@ -134,17 +148,20 @@ export class ToyBuilder {
   /** Rings along a path. The tip closes in one point, so its ink cannot split. */
   loft({ path, profile, sides, paint, cut = false, depth = new Vector3(0, 0, 1), cap = false }: Loft) {
     const last = path.length - 1;
+    const closed = Math.max(...profile(1)) < 0.03;
     const tint = (t: number, theta: number) => (typeof paint === 'string' ? new Color(paint) : paint(t, theta));
     const rings = path.map((centre, i) => {
       const axis = path[Math.min(last, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize();
       const across = depth.clone().cross(axis).normalize();
       const away = axis.clone().cross(across);
       const [w, d] = profile(i / last);
-      const pointed = i === last && Math.max(w, d) < 0.03;
+      const pointed = i === last && closed;
       return Array.from({ length: sides + 1 }, (_, k) => {
         const theta = (k / sides) * Math.PI * 2;
         const [cos, sin] = [Math.cos(theta), Math.sin(theta)];
-        const out = across.clone().multiplyScalar(cos * d).addScaledVector(away, sin * w).normalize();
+        // A tip without any width has no slope of its own: it takes the round one.
+        const [slopeX, slopeY] = w || d ? [cos * d, sin * w] : [cos, sin];
+        const out = across.clone().multiplyScalar(slopeX).addScaledVector(away, slopeY).normalize();
         return {
           at: pointed ? centre : centre.clone().addScaledVector(across, cos * w).addScaledVector(away, sin * d),
           out,
@@ -179,7 +196,9 @@ export class ToyBuilder {
         for (let k = 0; k < sides; k += 1) {
           const p = first + i * (sides + 1) + k;
           const q = p + sides + 1;
-          this.solid.push(p, p + 1, q, p + 1, q + 1, q);
+          this.solid.push(p, p + 1, q);
+          // At a closed tip the other half of the cell has no surface.
+          if (i < last - 1 || !closed) this.solid.push(p + 1, q + 1, q);
         }
       }
     }

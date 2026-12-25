@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bow, frontOf, ToyBuilder } from '.';
 
@@ -59,4 +59,41 @@ describe('ToyBuilder', () => {
       expect(Array.from(attribute.array).every(Number.isFinite)).toBe(true);
     }
   });
+});
+
+describe('the crown of a block', () => {
+  const skull = { ...body, crown: 1.8 };
+
+  it('is rounder above and leaves the jaw as it was', () => {
+    expect(frontOf(skull, 0.3, 0.4)).toBeLessThan(frontOf(body, 0.3, 0.4));
+    expect(frontOf(skull, 0.3, -0.4)).toBe(frontOf(body, 0.3, -0.4));
+    expect(frontOf(skull, 0.3, 0)).toBe(frontOf(body, 0.3, 0));
+  });
+
+  it('is the same surface for the block and for what is laid on it', () => {
+    const toy = new ToyBuilder();
+    toy.block(skull, 8, '#f34533');
+    const { position } = toy.build().body.attributes;
+    for (let i = 0; i < position.count; i += 1) {
+      const z = position.getZ(i);
+      if (z > 0.05) expect(frontOf(skull, position.getX(i), position.getY(i))).toBeCloseTo(z, 3);
+    }
+    expect(facesOut(toy, new Vector3())).toBe(true);
+  });
+});
+
+it('keeps the pieces of a pivot from where it sits', () => {
+  const toy = new ToyBuilder();
+  toy.origin.set(0.2, -0.5, 0);
+  toy.vertex(new Vector3(0.3, 0.1, 0.4), new Vector3(0, 0, 1), new Color('#fff'));
+  const { position } = toy.build().body.attributes;
+  expect([position.getX(0), position.getY(0), position.getZ(0)].map((v) => Math.round(v * 1000) / 1000)).toEqual([0.1, 0.6, 0.4]);
+});
+
+it('gives a tip without width a slope, so that it is never black', () => {
+  const toy = new ToyBuilder();
+  const path = bow(new Vector3(0, 0, 0), new Vector3(0, 0.5, 0), new Vector3(0, 1, 0), 4);
+  toy.loft({ path, profile: (t) => [0.2 * (1 - t), 0.2 * (1 - t)], sides: 6, paint: '#dbe510' });
+  const { normal } = toy.build().body.attributes;
+  for (let i = 0; i < normal.count; i += 1) expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 5);
 });

@@ -1,4 +1,4 @@
-import { BackSide, Color, FrontSide, Group, Matrix4, Mesh, ShaderMaterial, type Object3D } from 'three';
+import { BackSide, Color, FrontSide, Group, Matrix4, Mesh, ShaderMaterial, Vector4, type Object3D } from 'three';
 import type { Kit } from '../../contracts';
 import { lightingGlsl } from '../inkMaterials';
 import { TOY_INK, type ToyBuilder } from './ToyBuilder';
@@ -21,6 +21,12 @@ export interface Toy {
   opacity: number;
   /** 1 = full light; less for someone who waits behind. */
   shade: number;
+  /**
+   * The same `glow` pieces, pivot by pivot. x, y, z: light they give off, in any
+   * colour (an eye that lights up). w: their own light, 1 = as painted, less =
+   * dimmed. Write into it; it is never replaced.
+   */
+  part(bone: number): Vector4;
   /** Copies the pivots' world matrices. Allocates nothing. */
   pose(): void;
 }
@@ -31,6 +37,8 @@ export interface ToyOptions {
   thickness?: number;
   /** Pencil strokes per unit: 1.1 on heroes, 0.7 Chomper, 0.5 trees. */
   marks?: number;
+  /** How hard the pencil was pressed: share of light a stroke takes away. */
+  press?: number;
   ink?: string;
 }
 
@@ -49,10 +57,11 @@ const ditherGlsl = /* glsl */ `
 `;
 
 export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, options: ToyOptions): Toy => {
-  const { bones, thickness = 0.02, marks = 1.1, ink: inkColour = TOY_INK } = options;
+  const { bones, thickness = 0.02, marks = 1.1, press = 0.34, ink: inkColour = TOY_INK } = options;
   if (bones.length > BONES) throw new Error(`A toy has at most ${BONES} pivots.`);
   const matrices = Array.from({ length: BONES }, () => new Matrix4());
-  const own = { uBone: { value: matrices }, uOpacity: { value: 1 }, uGlow: { value: 0 }, uShade: { value: 1 } };
+  const parts = Array.from({ length: BONES }, () => new Vector4(0, 0, 0, 1));
+  const own = { uBone: { value: matrices }, uPart: { value: parts }, uOpacity: { value: 1 }, uGlow: { value: 0 }, uShade: { value: 1 } };
   const geometry = builder.build();
   disposer.add(geometry.body);
   disposer.add(geometry.hull);
@@ -64,11 +73,13 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
         name: 'planet3d-toy',
         side: FrontSide,
         vertexColors: true,
-        uniforms: { ...uniforms, ...own, uMarkScale: { value: marks } },
+        uniforms: { ...uniforms, ...own, uMarkScale: { value: marks }, uPress: { value: press } },
         vertexShader: /* glsl */ `
           ${placeGlsl}
           attribute vec2 aMark;
           attribute float aGlow;
+          uniform vec4 uPart[${BONES}];
+          varying vec4 vPart;
           varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow;
           void main() {
             mat4 place = placed();
@@ -78,22 +89,24 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
             // Squashed bodies need the inverse of their scale, or light slides off.
             vNormalW = normalize(turn * (normal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]))));
             vColour = color; vMark = aMark; vGlow = aGlow;
+            vec4 part = uPart[int(aBone + 0.5)];
+            vPart = vec4(part.rgb * aGlow, mix(1.0, part.a, min(1.0, aGlow)));
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           ${ditherGlsl}
-          uniform sampler2D uDetail; uniform float uMarkScale; uniform float uGlow; uniform float uShade;
-          varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow;
+          uniform sampler2D uDetail; uniform float uMarkScale; uniform float uPress; uniform float uGlow; uniform float uShade;
+          varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vPart;
           void main() {
             dither();
             vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
-            vec3 albedo = vColour * (1.06 - marks.x * 0.34);
+            vec3 albedo = vColour * (1.06 - marks.x * uPress);
             albedo = max(vec3(0.0), mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 1.10));
             vec3 lit = pencilLight(albedo, normalize(vNormalW), normalize(cameraPosition - vWorld), marks);
             // Half of it lights itself: no mood may turn Mateo's red into brown.
-            lit = mix(lit, albedo * 1.04, 0.5) * uShade;
-            gl_FragColor = vec4(lit + vColour * vGlow * uGlow, 1.0);
+            lit = mix(lit, albedo * 1.04, 0.5) * uShade * vPart.a;
+            gl_FragColor = vec4(lit + vColour * vGlow * uGlow + vPart.rgb, 1.0);
           }`
       })
     )
@@ -150,6 +163,7 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
     set shade(value) {
       own.uShade.value = value;
     },
+    part: (bone) => parts[bone],
     pose() {
       bones[0].updateWorldMatrix(true, true);
       for (let i = 0; i < bones.length; i += 1) matrices[i].copy(bones[i].matrixWorld);
