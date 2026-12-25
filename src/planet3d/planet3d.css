@@ -445,6 +445,29 @@ body.planet3d-open .app-shell * {
   background: rgba(255, 245, 234, 0.08);
 }
 
+/* Small phones: the hero must stay in sight above the card. */
+@media (max-aspect-ratio: 1 / 1) and (max-height: 700px) {
+  .planet3d__entry {
+    gap: 8px;
+    padding: 13px 15px;
+  }
+
+  .planet3d__entry-line {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .planet3d__worlds {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .planet3d__world {
+    flex: 0 0 auto;
+    padding-inline: 12px;
+  }
+}
+
 .planet3d__idea {
   min-height: 44px;
   border-color: transparent;

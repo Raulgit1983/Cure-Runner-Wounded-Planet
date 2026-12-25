@@ -15,6 +15,15 @@ página privada de revisión con el build jugable, creada desde la sesión.
 Informe completo: [december-pass-2026-12-25.md](december-pass-2026-12-25.md).
 Encargos originales: [december-2026/](december-2026/).
 
+**En curso: «El viaje en 3D».** «Jugar» abre un viaje en 3D por los cuatro mundos
+hasta el cartel final; el juego 2D sigue entero en «Jugar en 2D». La puerta se
+cambia con una palabra en `src/app/primaryDoor.ts`. El recorrido completo ya
+funciona con canciones, reglas y textos definitivos; las figuras y los mundos 2, 3
+y 4 son todavía provisionales. Diseño y reparto de trabajo, única referencia:
+[december-2026/journey3d-design.md](december-2026/journey3d-design.md). Sustituye lo
+que el punto 1 de abajo dice sobre la escena 3D (ahora guarda el mundo alcanzado y
+usa los objetos y frases del 2D). Pendiente de Raúl: sección 9 de ese archivo.
+
 **Qué existe ahora (no rehacer).**
 
 1. **«Vuelta al planeta», escena 3D jugable** (`src/planet3d/`). Se abre desde

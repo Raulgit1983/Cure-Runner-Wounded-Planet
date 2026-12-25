@@ -337,7 +337,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
       if (state.paused) return;
       wakeSound();
       if (state.place === 'arrive') runtime.hurryIntro();
-      else if (state.place === 'play') mode?.press();
+      else if (state.place === 'play' || state.place === 'ending') mode?.press();
     },
     release() {
       mode?.release();

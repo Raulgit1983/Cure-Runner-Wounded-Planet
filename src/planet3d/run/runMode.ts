@@ -45,6 +45,9 @@ const RETURN_SECONDS = 2.4;
 /** From the entry screen to the running camera, and to full speed. */
 const SET_OFF_SECONDS = 1.3;
 const HINT_SECONDS = 9;
+/** One tap brings the words sooner, once the light has begun to spread. */
+const HURRY_AFTER = 2;
+const HURRY = 5;
 /** The found object rests here, in the hero's own frame. */
 const FOUND = { x: 0.95, y: 1.75, z: 0.35 };
 
@@ -75,6 +78,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let pilot: Autopilot | null = null;
   let finaleTime = 0;
   let finaleBeat = 0;
+  let hurried = false;
   let returning = 0;
   /** 1 after a finale, 0 from the pause panel: the camera never left. */
   let returnFrom = 1;
@@ -210,6 +214,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       case 'finale': {
         phase = 'finale';
         finaleTime = 0;
+        hurried = false;
         rippleIn = 0;
         hopped = 0;
         stage.hero.motion.finished = true;
@@ -303,7 +308,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     stage.ground = { beats: model.beats, perSecond };
 
     if (celebrating) {
-      finaleTime += seconds;
+      const before = finaleTime;
+      finaleTime += seconds * (hurried && phase === 'finale' ? HURRY : 1);
       // The song goes on over a world that has come to rest.
       clock.setBpm(written.bpm);
       rig.pullBack =
@@ -319,7 +325,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
         rippleIn = (60 / written.bpm) * written.meter;
         world.emitWave(world.travel, 0, still ? 0.5 : 1.1);
       }
-      if (finaleTime >= LINE_AT && finaleTime - seconds < LINE_AT) host.reached('line');
+      if (finaleTime >= LINE_AT && before < LINE_AT) host.reached('line');
       if (finaleTime >= CARD_AT && phase === 'finale') {
         phase = 'end';
         host.reached('card');
@@ -423,7 +429,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       startRunning();
     },
     press() {
-      model.press();
+      if (phase === 'finale') hurried ||= finaleTime > HURRY_AFTER;
+      else model.press();
     },
     release() {
       model.release();
