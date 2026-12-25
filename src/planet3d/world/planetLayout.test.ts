@@ -75,12 +75,43 @@ describe('beat clock', () => {
 });
 
 describe('quality ladder', () => {
-  it('steps down on sustained slow frames only, and never past the last step', () => {
-    const ladder = createQualityLadder();
-    for (let i = 0; i < 400; i += 1) ladder.sample(i % 60 === 0 ? 400 : 16.6);
-    expect(ladder.level).toBe(0);
-    for (let i = 0; i < 2000; i += 1) ladder.sample(34);
-    expect(ladder.level).toBe(QUALITY_LADDER.length - 1);
+  /** Plays the frames of a device whose frame time depends on the level. */
+  const run = (frameMs: (level: number, frame: number) => number, frames = 4000, start = 0) => {
+    const ladder = createQualityLadder(start);
+    const seen = new Set([ladder.level]);
+    for (let i = 0; i < frames; i += 1) {
+      ladder.sample(frameMs(ladder.level, i));
+      seen.add(ladder.level);
+    }
+    return { ladder, seen };
+  };
+
+  it('ignores single hitches', () => {
+    expect(run((_, frame) => (frame % 60 === 0 ? 400 : 16.6)).seen).toEqual(new Set([0]));
+  });
+
+  it('goes down while each step helps, and stays where it is quick enough', () => {
+    expect(run((level) => [40, 30, 24, 17, 15][level]).ladder.level).toBe(3);
+    expect(run((level) => [90, 75, 62, 50, 40][level]).ladder.level).toBe(QUALITY_LADDER.length - 1);
+  });
+
+  it('reaches past one step that changes nothing', () => {
+    // A 60 Hz screen rounds 28 ms and 22 ms up to the same 33 ms.
+    expect(run((level) => [33.3, 33.3, 16.7, 16.7, 16.7][level]).ladder.level).toBe(2);
+  });
+
+  it('gives the quality back on a screen capped at 30 pictures a second', () => {
+    const capped = run((_, frame) => 33.3 + (frame % 3) * 0.2);
+    expect(capped.ladder.level).toBe(0);
+    expect(Math.max(...capped.seen)).toBeLessThanOrEqual(2);
+    for (let i = 0; i < 4000; i += 1) capped.ladder.sample(33.4);
+    expect(capped.ladder.level).toBe(0);
+  });
+
+  it('starts again if a capped phone later becomes really slow', () => {
+    const { ladder } = run(() => 33.3);
+    for (let i = 0; i < 2000; i += 1) ladder.sample([70, 58, 46, 38, 33][ladder.level]);
+    expect(ladder.level).toBeGreaterThan(1);
   });
 
   it('stays where it is pinned', () => {

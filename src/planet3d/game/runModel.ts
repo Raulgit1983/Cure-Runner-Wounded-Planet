@@ -39,7 +39,7 @@ export interface RunModel {
   readonly jumper: Jumper;
   readonly course: Course;
   readonly lit: ReadonlySet<number>;
-  /** Lights that are on, 0..1. */
+  /** Light of the planet, 0..1. In the last movement a note is half a light. */
   readonly light: number;
   readonly collected: number;
   readonly inARow: number;
@@ -84,6 +84,13 @@ const GENTLE_WINDOW = 18;
 const WAKE_AHEAD = 0.5;
 const WAKE_NEARER = 0.2;
 const BRAKE_SECONDS = 1.3;
+/** Share of the light at which the second and the third movement begin. */
+export const MOVEMENT_FROM: readonly number[] = [0.27, 0.58];
+/**
+ * Notes it takes to wake one light in each movement. The last one is the
+ * fastest and the best looking, so it is the one that lasts.
+ */
+export const NOTES_PER_LIGHT: readonly number[] = [1, 1, 2];
 
 export const createRunModel = (options: RunOptions): RunModel => {
   const { lights, seed } = options;
@@ -101,16 +108,20 @@ export const createRunModel = (options: RunOptions): RunModel => {
   let inARow = 0;
   let bestInARow = 0;
   let sinceHit = 0;
+  /** Notes gathered towards the next light. */
+  let charge = 0;
   let hits = 0;
   let hitTimes: number[] = [];
   let recentHits: number[] = [];
+  let needsBreath = false;
   let shield = false;
   let invulnerable = 0;
   let hitLock = 0;
   let landingLock = 0;
   let slow = 0;
   let brake = 0;
-  let events: RunEvent[] = [];
+  /** One list, reused every step: whoever wants to keep it copies it. */
+  const events: RunEvent[] = [];
 
   const tempo = () => {
     const stumble = slow > 0 ? SLOWEST + (1 - SLOWEST) * (1 - slow / SLOW_SECONDS) ** 2 : 1;
@@ -141,8 +152,11 @@ export const createRunModel = (options: RunOptions): RunModel => {
     inARow += 1;
     sinceHit += 1;
     bestInARow = Math.max(bestInARow, inARow);
-    const light = nearestUnlit();
-    if (light >= 0) {
+    charge += 1;
+    let light = -1;
+    if (charge >= NOTES_PER_LIGHT[movement]) {
+      charge = 0;
+      light = nearestUnlit();
       lit.add(light);
       wakeLog.push(light);
     }
@@ -174,6 +188,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
     for (const light of dimmed) lit.delete(light);
     events.push({ type: 'hit', hazard, dimmed });
     recentHits = [...recentHits.filter((at) => time - at < GENTLE_WINDOW), time];
+    needsBreath = recentHits.length >= GENTLE_AFTER_HITS;
     hitTimes = [...hitTimes.filter((at) => time - at < SHIELD_WINDOW), time];
     if (hitTimes.length >= 2) {
       shield = true;
@@ -214,11 +229,15 @@ export const createRunModel = (options: RunOptions): RunModel => {
   };
 
   const direct = () => {
-    const gentle = recentHits.filter((at) => time - at < GENTLE_WINDOW).length >= GENTLE_AFTER_HITS;
+    const gentle = needsBreath && time - recentHits[0] < GENTLE_WINDOW;
     const share = lit.size / lights.length;
+    const wanted = share < MOVEMENT_FROM[0] ? 0 : share < MOVEMENT_FROM[1] ? 1 : 2;
     // A movement never goes back, even if a light dims at the border.
-    course.extend(beats + HORIZON_BEATS, Math.max(movement, Math.min(2, Math.floor(share * 3))), gentle);
-    if (gentle) recentHits = recentHits.slice(-1);
+    course.extend(beats + HORIZON_BEATS, Math.max(movement, wanted), gentle);
+    if (gentle) {
+      recentHits = recentHits.slice(-1);
+      needsBreath = false;
+    }
     course.trim(beats - 3);
     const here = course.phraseAt(beats);
     if (!here) return;
@@ -248,7 +267,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
     },
     lit,
     get light() {
-      return clamp01(lit.size / lights.length);
+      return clamp01((lit.size + charge / NOTES_PER_LIGHT[movement]) / lights.length);
     },
     get collected() {
       return collected;
@@ -289,7 +308,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
       jumper.release();
     },
     step(seconds) {
-      events = [];
+      events.length = 0;
       time += seconds;
       invulnerable = Math.max(0, invulnerable - seconds);
       hitLock = Math.max(0, hitLock - seconds);

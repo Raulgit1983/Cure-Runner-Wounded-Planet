@@ -77,14 +77,14 @@ export const scoreAt = (step: number, light: number, resting = false): ScoreEven
   };
 
   if (inBar === 0) add('heart', 36, 1, 0.5);
-  if (inBar === 3 && (resting || light < 0.34)) add('heart', 33, 0.5, 0.4);
+  if (inBar === 3 && (resting || light < 0.27)) add('heart', 33, 0.5, 0.4);
   if (resting) {
     if (inBar === 0 && bar % 2 === 0) add('bell', chord.arp[3] + 12, 0.5, 3);
     if (inBar === 8 && bar % 2 === 1) add('bell', chord.arp[2] + 12, 0.35, 3);
     return events;
   }
   if (inBar === 8) add('heart', 36, 0.85, 0.5);
-  if (inBar % 8 === 4) add('heart', 36, 0.75 * fadeIn(light, 0.3, 0.42), 0.4);
+  if (inBar % 8 === 4) add('heart', 36, 0.75 * fadeIn(light, 0.24, 0.34), 0.4);
 
   const bass = fadeIn(light, 0.08, 0.2);
   if (inBar === 0) add('bass', chord.bass, bass, 1.4);
@@ -92,19 +92,19 @@ export const scoreAt = (step: number, light: number, resting = false): ScoreEven
   if (inBar === 10) add('bass', chord.bass, bass * 0.85, 0.9);
   if (inBar === 14 && light > 0.6) add('bass', chord.bass + 12, 0.6, 0.4);
 
-  const tick = fadeIn(light, 0.22, 0.4);
+  const tick = fadeIn(light, 0.16, 0.32);
   if (inBar % 4 === 2) add('tick', 0, tick, 0.12);
   if (inBar % 4 === 0) add('tick', 0, tick * 0.35, 0.08);
-  if (inBar % 2 === 1) add('tick', 0, 0.28 * fadeIn(light, 0.62, 0.75), 0.06);
+  if (inBar % 2 === 1) add('tick', 0, 0.28 * fadeIn(light, 0.56, 0.68), 0.06);
 
-  const arp = fadeIn(light, 0.34, 0.5);
+  const arp = fadeIn(light, 0.27, 0.42);
   if (inBar % 2 === 0) {
     const order = [0, 2, 1, 3, 2, 1, 3, 2];
     add('arp', chord.arp[order[inBar / 2]], arp * (inBar % 4 === 0 ? 0.9 : 0.62), 0.4);
   }
 
-  if (inBar === 4 || inBar === 12) add('clap', 0, fadeIn(light, 0.64, 0.74), 0.15);
-  if (light > 0.66 && inBar === 0 && bar % 2 === 0) add('bell', chord.arp[3] + 12, 0.7, 2);
+  if (inBar === 4 || inBar === 12) add('clap', 0, fadeIn(light, 0.57, 0.66), 0.15);
+  if (light > 0.58 && inBar === 0 && bar % 2 === 0) add('bell', chord.arp[3] + 12, 0.7, 2);
   return events;
 };
 

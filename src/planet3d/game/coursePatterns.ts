@@ -29,45 +29,49 @@ export interface PhrasePlan {
 export const PHRASE_BEATS = 8;
 
 const ARC = [-0.5, 0, 0.5] as const;
+/**
+ * Over a hazard the last note waits a little further on: seen from the hero it
+ * would otherwise hang exactly in front of what has to be jumped.
+ */
+const OVER = [-0.5, 0, 0.65] as const;
 
 /** Always first: run through notes, hop once, then meet one hazard. */
 export const openingPhrases: readonly PhrasePlan[] = [
-  { id: 'first-notes', jumps: [], ground: [3, 4, 5, 6] },
-  { id: 'first-hop', jumps: [{ apex: 4, notes: ARC }], ground: [1, 7] },
-  { id: 'first-thorns', jumps: [{ apex: 4, hazard: 'thorns', notes: ARC }], ground: [1, 7] }
+  { id: 'first-notes', jumps: [{ apex: 6, notes: ARC }], ground: [2, 3, 4] },
+  { id: 'first-thorns', jumps: [{ apex: 4, hazard: 'thorns', notes: OVER }], ground: [1, 7] }
 ];
 
 /** Three movements: night, teal, dawn. */
 export const movementPhrases: ReadonlyArray<readonly PhrasePlan[]> = [
   [
-    { id: 'n-arc', jumps: [{ apex: 4, hazard: 'thorns', notes: ARC }], ground: [1, 7] },
-    { id: 'n-late', jumps: [{ apex: 6, hazard: 'thorns', notes: [0, 0.5] }], ground: [1, 2, 3] },
+    { id: 'n-arc', jumps: [{ apex: 4, hazard: 'thorns', notes: OVER }], ground: [1, 7] },
+    { id: 'n-late', jumps: [{ apex: 6, hazard: 'thorns', notes: [0, 0.65] }], ground: [1, 2, 3] },
     {
       id: 'n-hop-thorns',
       jumps: [
         { apex: 2, notes: [0] },
-        { apex: 6, hazard: 'thorns', notes: ARC }
+        { apex: 6, hazard: 'thorns', notes: OVER }
       ],
       ground: [4]
     },
     { id: 'n-early', jumps: [{ apex: 3, hazard: 'thorns', notes: [-0.5, 0] }], ground: [5, 6, 7] }
   ],
   [
-    { id: 't-snag', jumps: [{ apex: 4, hazard: 'snag', notes: ARC }], ground: [1, 6, 7] },
+    { id: 't-snag', jumps: [{ apex: 4, hazard: 'snag', notes: OVER }], ground: [1, 6, 7] },
     {
       id: 't-pair',
       jumps: [
         { apex: 2, hazard: 'thorns', notes: [0] },
-        { apex: 6, hazard: 'thorns', notes: ARC }
+        { apex: 6, hazard: 'thorns', notes: OVER }
       ],
       ground: [4]
     },
     { id: 't-high', jumps: [{ apex: 4, double: true, notes: [-0.5, 0, 0.5] }], ground: [1, 7] },
-    { id: 't-run', jumps: [{ apex: 6, hazard: 'snag', notes: [0, 0.5] }], ground: [1, 2, 3] },
+    { id: 't-run', jumps: [{ apex: 6, hazard: 'snag', notes: [0, 0.65] }], ground: [1, 2, 3] },
     {
       id: 't-snag-hop',
       jumps: [
-        { apex: 2, hazard: 'snag', notes: ARC },
+        { apex: 2, hazard: 'snag', notes: OVER },
         { apex: 6, notes: [0] }
       ],
       ground: [4]
@@ -77,7 +81,7 @@ export const movementPhrases: ReadonlyArray<readonly PhrasePlan[]> = [
     {
       id: 'd-gallop',
       jumps: [
-        { apex: 2, hazard: 'thorns', notes: [0, 0.5] },
+        { apex: 2, hazard: 'thorns', notes: [0, 0.65] },
         { apex: 5, hazard: 'thorns', notes: [0] }
       ],
       ground: [7]
@@ -85,21 +89,21 @@ export const movementPhrases: ReadonlyArray<readonly PhrasePlan[]> = [
     {
       id: 'd-leap',
       jumps: [
-        { apex: 3, hazard: 'snag', notes: ARC },
+        { apex: 3, hazard: 'snag', notes: OVER },
         { apex: 6, hazard: 'thorns', notes: [0] }
       ],
       ground: [1]
     },
     {
       id: 'd-high',
-      jumps: [{ apex: 4, double: true, hazard: 'snag', notes: ARC }],
+      jumps: [{ apex: 4, double: true, hazard: 'snag', notes: OVER }],
       ground: [1, 7]
     },
     {
       id: 'd-steps',
       jumps: [
         { apex: 2, hazard: 'thorns', notes: [0] },
-        { apex: 6, hazard: 'snag', notes: ARC }
+        { apex: 6, hazard: 'snag', notes: OVER }
       ],
       ground: [4]
     }

@@ -5,7 +5,7 @@ import { createAutopilot } from './autopilot';
 import { BODY_CENTRE, createCourse, hazardShape } from './course';
 import { breathPhrases, movementPhrases, MOVEMENT_BPM, openingPhrases, PHRASE_BEATS } from './coursePatterns';
 import { createJumper, doubleJump, heightAt, singleJump, traceJump } from './jumpPhysics';
-import { createRunModel, HERO_HALF_WIDTH, type Direction, type RunEvent, type RunModel } from './runModel';
+import { createRunModel, HERO_HALF_WIDTH, NOTES_PER_LIGHT, type Direction, type RunEvent, type RunModel } from './runModel';
 
 const layout = createPlanetLayout();
 const lights: Direction[] = [];
@@ -112,6 +112,13 @@ describe('run', () => {
     expect(strip(42)).not.toEqual(strip(43));
   });
 
+  it('meets its first hazard between five and nine seconds in', () => {
+    const { events } = withAutopilot(7);
+    const first = events.find((event) => event.type === 'cleared');
+    expect(first?.at).toBeGreaterThan(5);
+    expect(first?.at).toBeLessThan(9.5);
+  });
+
   it('has nothing dangerous in the first three seconds', () => {
     for (const seed of seeds) {
       const model = createRunModel({ lights, seed });
@@ -161,7 +168,10 @@ describe('run', () => {
       expect(events.filter((event) => event.type === 'hit')).toHaveLength(0);
       // Collected without a gap: the notes in a row are all the notes.
       expect(model.bestInARow).toBe(model.collected);
-      expect(model.collected).toBe(lights.length);
+      expect(model.lit.size).toBe(lights.length);
+      // The last movement asks for two notes per light.
+      expect(model.collected).toBeGreaterThan(lights.length * 1.25);
+      expect(model.collected).toBeLessThan(lights.length * NOTES_PER_LIGHT[2]);
     }
   });
 
@@ -172,15 +182,18 @@ describe('run', () => {
     const high = course.notes.filter((note) => note.height > reach + 0.4);
     expect(high.length).toBeGreaterThan(0);
     for (const note of high) {
-      expect(course.jumps.some((jump) => jump.double && Math.abs(jump.apexBeat - note.beat) <= 0.5)).toBe(true);
+      expect(course.jumps.some((jump) => jump.double && Math.abs(jump.apexBeat - note.beat) <= 0.65)).toBe(true);
     }
   });
 
-  it('lasts between one and two minutes for someone who knows it', () => {
+  it('lasts 75 to 92 seconds for someone who knows it, and the dawn is not the short one', () => {
     for (const seed of seeds) {
-      const { time } = withAutopilot(seed);
-      expect(time).toBeGreaterThan(55);
-      expect(time).toBeLessThan(110);
+      const { events, time } = withAutopilot(seed);
+      expect(time).toBeGreaterThan(75);
+      expect(time).toBeLessThan(92);
+      const [teal, dawn] = events.filter((event) => event.type === 'movement').map((event) => event.at);
+      expect(teal).toBeLessThan(35);
+      expect(time - dawn).toBeGreaterThan(20);
     }
   });
 
@@ -188,7 +201,7 @@ describe('run', () => {
     for (const seed of seeds) {
       const { model, time } = play(seed, simpleBot());
       expect(model.phase).toBe('finale');
-      expect(time).toBeLessThan(170);
+      expect(time).toBeLessThan(200);
     }
   });
 
@@ -214,6 +227,7 @@ describe('run', () => {
     const on = new Set<number>();
     for (const event of events) {
       if (event.type === 'collect') {
+        if (event.light < 0) continue;
         expect(on.has(event.light)).toBe(false);
         on.add(event.light);
       }

@@ -1,12 +1,19 @@
 /**
  * Adaptive quality, kept free of three so it can be tested. Steps go down in
- * the order a phone feels least: resolution, miniature blur, cast shadow, then
- * bloom resolution. Never up again in the same session, to avoid oscillation.
+ * the order a phone feels least: resolution, miniature blur, multisampling and
+ * cast shadow, then bloom resolution.
+ *
+ * A slow picture is not always a slow phone: with the battery saver on, a
+ * browser may simply draw 30 times a second however light the scene is. So
+ * every step has to pay for itself. If two in a row change nothing, the picture
+ * gets its quality back and the ladder rests until things become much worse.
  */
 export type QualityTier = 'high' | 'medium' | 'low';
 
 export interface QualitySettings {
   maxPixelRatio: number;
+  /** Multisampling of the scene, the largest memory cost on a phone GPU. */
+  samples: number;
   tiltShift: boolean;
   castShadow: boolean;
   /** Fraction of the drawing buffer given to the bloom pass (it halves again). */
@@ -15,11 +22,11 @@ export interface QualitySettings {
 }
 
 export const QUALITY_LADDER: readonly QualitySettings[] = [
-  { maxPixelRatio: 2, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1 },
-  { maxPixelRatio: 1.5, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1 },
-  { maxPixelRatio: 1.5, tiltShift: false, castShadow: true, bloomScale: 1, particles: 0.8 },
-  { maxPixelRatio: 1.25, tiltShift: false, castShadow: false, bloomScale: 0.75, particles: 0.6 },
-  { maxPixelRatio: 1, tiltShift: false, castShadow: false, bloomScale: 0.5, particles: 0.45 }
+  { maxPixelRatio: 2, samples: 4, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1 },
+  { maxPixelRatio: 1.5, samples: 4, tiltShift: true, castShadow: true, bloomScale: 1, particles: 1 },
+  { maxPixelRatio: 1.5, samples: 2, tiltShift: false, castShadow: true, bloomScale: 1, particles: 0.8 },
+  { maxPixelRatio: 1.25, samples: 2, tiltShift: false, castShadow: false, bloomScale: 0.75, particles: 0.6 },
+  { maxPixelRatio: 1.25, samples: 0, tiltShift: false, castShadow: false, bloomScale: 0.5, particles: 0.45 }
 ];
 
 const TIER_LEVEL: Record<QualityTier, number> = { high: 0, medium: 2, low: 4 };
@@ -27,6 +34,12 @@ const TIER_LEVEL: Record<QualityTier, number> = { high: 0, medium: 2, low: 4 };
 /** Above this average the frame is late on a 60 Hz screen. */
 const SLOW_FRAME_MS = 21.5;
 const WINDOW_FRAMES = 50;
+/** A step that saves less than this share of the frame did not help. */
+const WORTH_IT = 0.12;
+/** Steps tried without any gain before giving the quality back. */
+const PATIENCE = 2;
+/** After giving up, only this much slower than then starts it again. */
+const MUCH_WORSE = 1.4;
 
 export interface QualityLadder {
   readonly level: number;
@@ -40,17 +53,28 @@ export interface QualityLadder {
 }
 
 export const createQualityLadder = (initialLevel = 0): QualityLadder => {
-  let level = Math.min(Math.max(0, initialLevel), QUALITY_LADDER.length - 1);
+  const last = QUALITY_LADDER.length - 1;
+  let level = Math.min(Math.max(0, initialLevel), last);
   let pinned = false;
   let frames = 0;
   let total = 0;
   // The first window after a start or a change carries compile and upload cost.
   let warmup = 30;
+  /** The last level that was worth its step, and the frame time measured there. */
+  let base = { level, average: 0 };
+  /** Set once stepping down proved useless: the frame time it accepted. */
+  let accepted = 0;
 
   const rest = () => {
     frames = 0;
     total = 0;
     warmup = 30;
+  };
+
+  const goTo = (next: number) => {
+    level = next;
+    rest();
+    return true;
   };
 
   return {
@@ -61,7 +85,7 @@ export const createQualityLadder = (initialLevel = 0): QualityLadder => {
       return QUALITY_LADDER[level];
     },
     sample(frameMs) {
-      if (pinned || level >= QUALITY_LADDER.length - 1) return false;
+      if (pinned) return false;
       if (warmup > 0) {
         warmup -= 1;
         return false;
@@ -73,14 +97,25 @@ export const createQualityLadder = (initialLevel = 0): QualityLadder => {
       const average = total / frames;
       frames = 0;
       total = 0;
-      if (average <= SLOW_FRAME_MS) return false;
-      level += 1;
-      rest();
-      return true;
+
+      if (level > base.level) {
+        if (average > SLOW_FRAME_MS && average > base.average * (1 - WORTH_IT)) {
+          if (level - base.level < PATIENCE && level < last) return goTo(level + 1);
+          accepted = average;
+          return goTo(base.level);
+        }
+        base = { level, average };
+      }
+      if (average <= Math.max(SLOW_FRAME_MS, accepted * MUCH_WORSE) || level >= last) return false;
+      accepted = 0;
+      base = { level, average };
+      return goTo(level + 1);
     },
     pin(tier) {
       pinned = tier !== null;
       if (tier) level = TIER_LEVEL[tier];
+      base = { level, average: 0 };
+      accepted = 0;
       rest();
     },
     rest

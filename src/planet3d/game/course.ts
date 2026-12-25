@@ -19,6 +19,8 @@ export interface CourseNote {
   height: number;
   /** Two drawn silhouettes: a single quaver and a beamed pair. */
   shape: 'single' | 'pair';
+  /** Comes down behind a hazard: it must not outshine it from afar. */
+  quiet: boolean;
   state: 'waiting' | 'collected' | 'missed';
 }
 
@@ -96,7 +98,8 @@ export const createCourse = (seed: number, startBeat: number): Course => {
     const placed: Array<Omit<CourseNote, 'id' | 'state'>> = plan.ground.map((beat) => ({
       beat: start + beat,
       height: GROUND_NOTE,
-      shape: 'single'
+      shape: 'single',
+      quiet: false
     }));
     for (const jump of plan.jumps) {
       const trace = jump.double ? doubleJump : singleJump;
@@ -111,7 +114,8 @@ export const createCourse = (seed: number, startBeat: number): Course => {
         placed.push({
           beat: apexBeat + offset,
           height: BODY_CENTRE + heightAt(trace, trace.rise + offset / beatsPerSecond),
-          shape: offset === 0 ? 'pair' : 'single'
+          shape: offset === 0 ? 'pair' : 'single',
+          quiet: jump.hazard !== undefined && offset > 0
         });
       }
       if (jump.hazard) {
