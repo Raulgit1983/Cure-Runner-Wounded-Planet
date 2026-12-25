@@ -68,6 +68,17 @@ export interface MoodTrack {
   readonly stops: ReadonlyArray<readonly [number, string]>;
 }
 
+/** What the game tells the world, so that it can answer. Written by the mode. */
+export interface WorldCues {
+  /** Seconds into the ending, -1 before it. The world's own gesture hangs on this. */
+  finale: number;
+  /** Beats until the next hazard, Infinity if none is near. */
+  hazardIn: number;
+  /** Notes caught in a row. */
+  inARow: number;
+}
+
+/** One object, reused: read it, never keep it. */
 export interface WorldFrame {
   time: number;
   /** 0 between two fixed steps. */
@@ -78,6 +89,11 @@ export interface WorldFrame {
   /** 0..1 share of particles the ladder allows. */
   particles: number;
   heroHeight: number;
+  heroId: PlayableCharacterId;
+  /** The clock of the song. Bars start on multiples of `meter`. */
+  beats: number;
+  meter: Meter;
+  readonly cues: Readonly<WorldCues>;
   rig: CameraRig;
 }
 
@@ -236,9 +252,13 @@ export interface CourseView {
   readonly end: number;
 }
 
+/** Draws the hazards AND the ledges of its world. */
 export interface HazardField {
-  /** `retreat` 0..1: the finale sends everything home. */
-  update(course: CourseView, seconds: number, retreat: number): void;
+  /**
+   * `retreat` 0..1: the finale sends everything home. `beats` is the hero's
+   * place on the course, for whatever moves in time. `calm`: reduced motion.
+   */
+  update(course: CourseView, seconds: number, retreat: number, beats: number, calm: boolean): void;
 }
 
 /** Nota Sol, mountain fragment, neutral light. Origin at its centre. */
@@ -277,6 +297,18 @@ export interface StaffHud {
   dispose(): void;
 }
 export type CreateStaffHud = () => StaffHud;
+
+/** For the symbols page. Must work without three.js: the page is plain DOM. */
+export interface SymbolLook {
+  /** Head widths in pixels. */
+  size: number;
+  colour: string;
+  /** Colour of the head that is sounding, and which one; -1 for none. */
+  litColour: string;
+  lit: number;
+}
+/** Draws one symbol with its first head's centre at x, y. */
+export type DrawSymbol = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, look: SymbolLook) => void;
 
 // --------------------------------------------------------------- the music
 /** A sound on the grid. `beat` is absolute; it may be up to a lookahead away. */
@@ -328,10 +360,27 @@ export interface ChapterMusicModule {
   readonly written: WrittenScore;
   create(context: BaseAudioContext, destination: AudioNode): ChapterMusic;
 }
+/** One bar of four beats with that symbol, for the symbols page. */
+export interface SymbolPlayer {
+  /**
+   * A new bar replaces the old one. `onStep` comes with every quarter of a beat
+   * (0..15) as it is heard, with the head sounding then or -1; and once with 16.
+   */
+  play(symbol: SymbolId, onStep: (step: number, head: number) => void): void;
+  stop(): void;
+  dispose(): void;
+}
+export type CreateSymbolPlayer = (context: BaseAudioContext, destination: AudioNode) => SymbolPlayer;
 
 // -------------------------------------------------------------- characters
 export interface HeroMotion {
   height: number;
+  /** Top of what is under him: 0, or a ledge. His shadow lies there. */
+  floor: number;
+  /** Jumps since he left the ground, 0..3. */
+  jumps: number;
+  /** Chomper only: share of energy left, 1 = all. */
+  energy: number;
   /** The 2D game's pixels per second, negative = rising (shared pose resolver). */
   velocityY: number;
   grounded: boolean;
@@ -345,7 +394,11 @@ export interface HeroMotion {
 }
 export interface HeroActor {
   readonly id: PlayableCharacterId;
-  /** The runtime places nothing: the actor stands at (0, PLANET_RADIUS, 0). */
+  /**
+   * The actor stands at (0, PLANET_RADIUS, 0) inside this node. On the entry
+   * card three of them stand together, so the node itself may be moved, turned
+   * and scaled from outside: everything drawn must follow it.
+   */
   readonly node: Group;
   readonly motion: HeroMotion;
   readonly pose: CharacterPoseState;
@@ -354,6 +407,8 @@ export interface HeroActor {
   opacity: number;
   /** Seen from far away he is drawn larger, growing from the feet. */
   scale: number;
+  /** 1 = full light; less for the two who are not chosen. */
+  shade: number;
   update(time: number, seconds: number, camera: PerspectiveCamera, calm: boolean): void;
 }
 export type CreateHero = (id: PlayableCharacterId, kit: Kit) => HeroActor | Promise<HeroActor>;
@@ -388,6 +443,7 @@ export interface Stage {
   readonly time: number;
   readonly running: boolean;
   readonly particles: number;
+  readonly cues: WorldCues;
   ground: GroundDrive | null;
 }
 export type ModeMoment = 'finale' | 'line' | 'card';

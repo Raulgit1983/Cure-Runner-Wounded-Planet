@@ -1,0 +1,43 @@
+/* What only the encounter shows: energy, notes and one line of what to do. */
+.planet3d__instruction {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
+  left: 50%;
+  width: max-content;
+  max-width: min(330px, calc(100vw - 32px));
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 16px;
+  background: rgba(20, 35, 45, 0.86);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 250ms ease;
+}
+
+.planet3d__mode[data-bar="on"] .planet3d__instruction {
+  opacity: 1;
+}
+
+.planet3d__energy {
+  display: grid;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .planet3d__instruction {
+    top: max(12px, env(safe-area-inset-top));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planet3d__instruction {
+    transition: none;
+  }
+}

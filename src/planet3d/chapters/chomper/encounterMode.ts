@@ -7,7 +7,7 @@ import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { CHOMPER_RULES as R, ChomperEncounter, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import type { ChapterMode, CourseNote, CourseView, ModeHost, ModeState } from '../../contracts';
 import { smoothstep } from '../../core/random';
-import { midiOf } from '../../game/notation';
+import { midiOf, STEP_HEIGHT } from '../../game/notation';
 import { button, make } from '../../hud/dom';
 import { planetText } from '../../content/planetText';
 import { createNoteField } from '../../notation';
@@ -16,6 +16,7 @@ import { createSongMemory } from '../../scores/songMemory';
 import { heightOf, songBeat } from './arenaSpace';
 import { createCueBot } from './bot';
 import { createArenaFigure } from './figure';
+import './encounter.css';
 
 /**
  * The encounter: the 2D game's rules, untouched, seen from the side in 3D. The
@@ -24,8 +25,13 @@ import { createArenaFigure } from './figure';
  */
 const SET_OFF_SECONDS = 1.3;
 const HIT_SECONDS = 0.55;
-/** After the sixth note: a moment of rest, then the poster. */
+/** After the sixth note the song plays whole, at least this long; then the poster. */
 const REST_SECONDS = 5.5;
+/** One tap brings the poster sooner, once the light has begun to spread. */
+const HURRY_AFTER = 2;
+const HURRY = 5;
+/** The motif's lowest head hangs where the rule has its one note. */
+const LOWEST_STEP = 7;
 /** The song starts one empty cycle in, so its beats are never negative. */
 const FIRST_BEAT = 8;
 
@@ -74,15 +80,26 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let hitLock = 0;
   let hits = 0;
   let quietTime = 0;
+  let restSeconds = REST_SECONDS;
+  let hurried = false;
   let over: 'no' | 'lost' | 'won' = 'no';
 
   /** The one note on offer, for the shared note field. */
   const offered: CourseNote = {
-    id: 1, beat: 0, beats: 1, value: 'quarter', symbol: 'q', step: 0, midi: 60, height: heightOf(R.noteY),
+    id: 0, beat: 0, beats: 1, value: 'quarter', symbol: 'q', step: 0, midi: 60, height: heightOf(R.noteY),
     phrase: 0, index: 0, mark: 0, head: 0, quiet: false, state: 'waiting'
   };
   const none: CourseNote[] = [];
   const some = [offered];
+  /** The written note, with its true value; higher in the air is higher in pitch. */
+  const offer = (index: number) => {
+    if (offered.id === index + 1) return;
+    const { beats, value, step, mark } = motif.notes[index];
+    Object.assign(offered, {
+      id: index + 1, index, mark, beats, value, step, symbol: motif.marks[mark].symbol,
+      midi: midiOf(written, step), height: heightOf(R.noteY) + (step - LOWEST_STEP) * STEP_HEIGHT
+    });
+  };
   const course: CourseView & { notes: readonly CourseNote[] } = {
     notes: none, rests: [], hazards: [], ledges: [], beatAngle: (Math.PI * 2) / written.beatsPerLap, start: 0, end: 0
   };
@@ -110,6 +127,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     host.music()?.quiet();
     for (let index = 0; index < world.lights.length; index += 1) world.setLight(index, 0);
     stage.hero.motion.finished = false;
+    rig.pullBack = 0;
     start();
     host.refocus();
   };
@@ -141,9 +159,14 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     } else if (now.phase === 'won') {
       over = 'won';
       quietTime = 0;
+      hurried = false;
       layer.dataset.bar = 'off';
       stage.hero.motion.finished = true;
-      host.music()?.finale(Math.ceil(clock.beats / 4 + 0.5) * 4, memory.ending());
+      const from = Math.ceil(clock.beats / 4 + 0.5) * 4;
+      const song = memory.ending();
+      const last = song[song.length - 1];
+      restSeconds = Math.max(REST_SECONDS, ((from + last.beat + last.beats - clock.beats) * 60) / written.bpm);
+      host.music()?.finale(from, song);
       host.reached('finale');
     }
   };
@@ -176,14 +199,20 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     motion.hitLockSeconds = hitLock;
     motion.landingLockSeconds = 0;
     motion.pace = 0;
+    motion.floor = 0;
+    motion.jumps = seen.jumpsUsed;
+    motion.beats = clock.beats;
+    motion.energy = seen.lives / R.lives;
+    stage.cues.finale = over === 'won' ? quietTime : -1;
     stage.ground = { beats: 0, perSecond: 0 };
     if (over === 'won') {
-      quietTime += seconds;
+      const before = quietTime;
+      quietTime += seconds * (hurried ? HURRY : 1);
       motion.height = 0;
       motion.grounded = true;
       motion.velocityY = 0;
       rig.pullBack = 0.3 * smoothstep(0.5, REST_SECONDS, quietTime);
-      if (quietTime >= REST_SECONDS && quietTime - seconds < REST_SECONDS) {
+      if (quietTime >= restSeconds && before < restSeconds) {
         host.reached('line');
         host.reached('card');
       }
@@ -218,7 +247,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       hit: () => hitLock > 0.4,
       won: () => over === 'won',
       lost: () => over === 'lost',
-      card: () => quietTime >= REST_SECONDS
+      card: () => quietTime >= restSeconds
     },
     begin() {
       if (seen.phase !== 'ready') return;
@@ -227,6 +256,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       start();
     },
     press() {
+      if (over === 'won') hurried ||= quietTime > HURRY_AFTER;
       if (over !== 'no' || !encounter.jump()) return;
       const { jumpsUsed } = encounter.snapshot();
       if (host.audible()) audioCueBus.emit({ type: 'jump_player', intensity: jumpsUsed > 1 ? 1.4 : 1 });
@@ -241,6 +271,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       figure.update(seen, time, calm());
       figure.node.visible = rig.away < 0.6;
       const show = seen.phase === 'recovery' && seen.noteAvailable && over === 'no';
+      if (show) offer(seen.notes);
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
       notes.update(course, 0, time, kit.uniforms.uPulse.value, rig.camera, calm());
       effects.density = stage.particles;

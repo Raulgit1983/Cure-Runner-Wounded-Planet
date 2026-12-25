@@ -97,6 +97,9 @@ export const createHero: CreateHero = async (id, { anisotropy, disposer }) => {
 
   const motion: HeroMotion = {
     height: 0,
+    floor: 0,
+    jumps: 0,
+    energy: 1,
     velocityY: 0,
     grounded: true,
     hitLockSeconds: 0,
@@ -112,6 +115,7 @@ export const createHero: CreateHero = async (id, { anisotropy, disposer }) => {
     id,
     node,
     motion,
+    shade: 1,
     get pose() {
       return pose;
     },

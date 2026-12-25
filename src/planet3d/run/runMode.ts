@@ -245,6 +245,13 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     bar.setInARow(0);
     bar.setVisible(true);
     bar.setHint(laps === 0);
+    phraseIndex = -1;
+    // The first bar is already on paper while the heart counts in.
+    shownPhrase = model.course.phrases[0]?.written ?? null;
+    shownBar = 0;
+    caught.clear();
+    staff.setVisible(shownPhrase !== null);
+    if (shownPhrase) paint();
   };
 
   /** The first picture: the whole world, its heart just alive, a few notes. */
@@ -298,6 +305,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const { jumper } = model;
     const celebrating = phase === 'finale' || phase === 'end';
     motion.height = celebrating ? hop(still) : jumper.height;
+    motion.floor = celebrating ? 0 : jumper.floor;
+    motion.jumps = celebrating ? 0 : jumper.jumpsUsed;
     motion.velocityY = celebrating ? 0 : jumper.velocityY;
     motion.grounded = celebrating ? motion.height < 0.01 : jumper.grounded;
     motion.hitLockSeconds = model.hitLock;
@@ -306,6 +315,11 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     motion.pace = phase === 'waiting' ? 0 : model.tempo / written.bpm;
     const perSecond = phase === 'waiting' ? 0 : model.tempo / 60;
     stage.ground = { beats: model.beats, perSecond };
+
+    const { cues } = stage;
+    cues.finale = celebrating ? finaleTime : -1;
+    cues.inARow = model.inARow;
+    cues.hazardIn = phase === 'running' ? (nextHazard()?.beat ?? Infinity) - model.beats : Infinity;
 
     if (celebrating) {
       const before = finaleTime;
@@ -335,7 +349,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       if (phase === 'running') clock.sync(model.beats);
     }
 
-    const within = model.beats - (model.course.phrases[phraseIndex]?.start ?? 0);
+    const within = model.beats - (model.course.phrases[Math.max(0, phraseIndex)].start);
     const wantedBar = within >= written.meter - 0.25 ? 1 : 0;
     if (phase === 'running' && shownPhrase && wantedBar !== shownBar && within < phraseBeats(written) - 0.5) {
       shownBar = wantedBar;
@@ -381,7 +395,9 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     hazards.update(
       model.course,
       seconds,
-      phase === 'landing' ? 0.02 : phase === 'finale' ? clamp01(0.02 + finaleTime / 0.7) : phase === 'end' ? 1 : 0
+      phase === 'landing' ? 0.02 : phase === 'finale' ? clamp01(0.02 + finaleTime / 0.7) : phase === 'end' ? 1 : 0,
+      model.beats,
+      still
     );
     const { scale } = stage.hero;
     // It waits where the run ends and comes to rest beside him.

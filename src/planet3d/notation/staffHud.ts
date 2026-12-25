@@ -1,5 +1,6 @@
 import type { CreateStaffHud, WrittenPhrase, WrittenScore } from '../contracts';
 import { midiOf, symbols } from '../game/notation';
+import './staff.css';
 
 /**
  * One bar of the song on paper, above the action: what is written, and in gold

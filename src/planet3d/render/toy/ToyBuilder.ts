@@ -1,0 +1,323 @@
+import { BufferAttribute, BufferGeometry, Color, Vector3, type Matrix4 } from 'three';
+
+/**
+ * Builds the "drawn toys" of the journey: pressed blocks, tapered horns and
+ * flat cut-outs laid on them. Characters, creatures, Chomper and scenery all
+ * come from here, so they look like one hand made them. Everything ends up in
+ * one buffer: one draw for the colour, one for the ink around it.
+ */
+export type Point = readonly [number, number];
+export type Paint = string | ((p: Vector3) => Color);
+
+/** |x/a|^n + |y/b|^n + |z/c|^n = 1. `n` is personality: 2 = ball, 3 = pressed block. */
+export interface Block {
+  a: number;
+  b: number;
+  c: number;
+  n: number;
+}
+
+export interface Loft {
+  /** From the base to the tip. */
+  path: readonly Vector3[];
+  /** Half width and half depth at 0 (base) .. 1 (tip). */
+  profile: (t: number) => Point;
+  sides: number;
+  paint: string | ((t: number, theta: number) => Color);
+  /** Flat, cut faces: minerals. Without it: soft, alive. */
+  cut?: boolean;
+  /** Direction of the depth. Must not run along the path. */
+  depth?: Vector3;
+  /** Closes the base, for pieces whose foot can be seen. */
+  cap?: boolean;
+}
+
+export const TOY_INK = '#1a0f12';
+
+export const mixInk = (from: string, to: string, t: number) =>
+  new Color(from).lerp(new Color(to), Math.min(1, Math.max(0, t)));
+
+/** Points along a quadratic curve: horns, fins, claws. */
+export const bow = (from: Vector3, over: Vector3, to: Vector3, count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const t = i / (count - 1);
+    return from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(over, 2 * t * (1 - t)).addScaledVector(to, t * t);
+  });
+
+/** Height of the block's front (+z) over x, y. */
+export const frontOf = ({ a, b, c, n }: Block, x: number, y: number) =>
+  c * Math.max(0, 1 - Math.abs(x / a) ** n - Math.abs(y / b) ** n) ** (1 / n);
+
+const outwardOf = ({ a, b, c, n }: Block, p: Vector3) => {
+  const slope = (v: number, r: number) => (Math.sign(v) * Math.abs(v / r) ** (n - 1)) / r;
+  return new Vector3(slope(p.x, a), slope(p.y, b), slope(p.z, c)).normalize();
+};
+
+export class ToyBuilder {
+  /** Pivot the next pieces hang from; see `createToyRig`. */
+  bone = 0;
+  /** Share of their own colour that the next pieces give off (times `uGlow`). */
+  glow = 0;
+  /** Lights of the world that the next pieces show, for `createToonMaterial`. */
+  light: Point = [-1, -1];
+  /** How much the wind moves the next pieces, for `createToonMaterial`. */
+  sway = 0;
+
+  private readonly data = { position: [], normal: [], aHull: [], color: [], aMark: [], aLight: [], aBone: [], aGlow: [], aAlong: [], aSway: [] } as Record<string, number[]>;
+  private readonly solid: number[] = [];
+  /** Cut-outs bring their own ink border, so they get no hull. */
+  private readonly flat: number[] = [];
+
+  /** What the graphics card draws, ink included. */
+  get triangles() {
+    return (this.solid.length * 2 + this.flat.length) / 3;
+  }
+
+  vertex(position: Vector3, normal: Vector3, colour: Color, mark?: Point, hull = normal, along = 0) {
+    const { data } = this;
+    const [u, v] =
+      mark ??
+      (Math.abs(normal.z) > 0.6 ? [position.x, position.y] : Math.abs(normal.y) > 0.6 ? [position.x, position.z] : [position.z, position.y]);
+    data.position.push(position.x, position.y, position.z);
+    data.normal.push(normal.x, normal.y, normal.z);
+    data.aHull.push(hull.x, hull.y, hull.z);
+    data.color.push(colour.r, colour.g, colour.b);
+    data.aMark.push(u, v);
+    data.aLight.push(this.light[0], this.light[1]);
+    data.aBone.push(this.bone);
+    data.aGlow.push(this.glow);
+    data.aAlong.push(along);
+    data.aSway.push(this.sway);
+    return data.position.length / 3 - 1;
+  }
+
+  triangle(a: number, b: number, c: number) {
+    this.solid.push(a, b, c);
+  }
+
+  /** A pressed block: a cube of `cells` per side pushed onto its surface. 12 cells² triangles. */
+  block(shape: Block, cells: number, paint: Paint, at = new Vector3(), turn?: Matrix4) {
+    const { a, b, c, n } = shape;
+    const spread = (t: number) => Math.tan((((t / cells) * 2 - 1) * Math.PI) / 4);
+    for (const [i, j, k] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {
+      for (const side of [1, -1]) {
+        const first = this.data.position.length / 3;
+        for (let u = 0; u <= cells; u += 1) {
+          for (let w = 0; w <= cells; w += 1) {
+            const q = [0, 0, 0];
+            q[i] = spread(u);
+            q[j] = spread(w);
+            q[k] = side;
+            const reach = (Math.abs(q[0]) ** n + Math.abs(q[1]) ** n + Math.abs(q[2]) ** n) ** (-1 / n);
+            const p = new Vector3(q[0] * reach * a, q[1] * reach * b, q[2] * reach * c);
+            const normal = outwardOf(shape, p);
+            const colour = colourAt(paint, p);
+            if (turn) {
+              p.applyMatrix4(turn);
+              normal.transformDirection(turn);
+            }
+            this.vertex(p.add(at), normal, colour, [q[i] * 0.5, q[j] * 0.5]);
+          }
+        }
+        for (let u = 0; u < cells; u += 1) {
+          for (let w = 0; w < cells; w += 1) {
+            const p = first + u * (cells + 1) + w;
+            const q = p + cells + 1;
+            if (side > 0) this.solid.push(p, q, p + 1, p + 1, q, q + 1);
+            else this.solid.push(p, p + 1, q, p + 1, q + 1, q);
+          }
+        }
+      }
+    }
+  }
+
+  /** Rings along a path. The tip closes in one point, so its ink cannot split. */
+  loft({ path, profile, sides, paint, cut = false, depth = new Vector3(0, 0, 1), cap = false }: Loft) {
+    const last = path.length - 1;
+    const tint = (t: number, theta: number) => (typeof paint === 'string' ? new Color(paint) : paint(t, theta));
+    const rings = path.map((centre, i) => {
+      const axis = path[Math.min(last, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize();
+      const across = depth.clone().cross(axis).normalize();
+      const away = axis.clone().cross(across);
+      const [w, d] = profile(i / last);
+      const pointed = i === last && Math.max(w, d) < 0.03;
+      return Array.from({ length: sides + 1 }, (_, k) => {
+        const theta = (k / sides) * Math.PI * 2;
+        const [cos, sin] = [Math.cos(theta), Math.sin(theta)];
+        const out = across.clone().multiplyScalar(cos * d).addScaledVector(away, sin * w).normalize();
+        return {
+          at: pointed ? centre : centre.clone().addScaledVector(across, cos * w).addScaledVector(away, sin * d),
+          out,
+          hull: pointed ? axis : out,
+          theta
+        };
+      });
+    });
+    if (cut) {
+      for (let i = 0; i < last; i += 1) {
+        for (let k = 0; k < sides; k += 1) {
+          const corners = [rings[i][k], rings[i][k + 1], rings[i + 1][k], rings[i + 1][k + 1]];
+          const [p, q, r, s] = corners;
+          const face = q.at.clone().sub(r.at).cross(p.at.clone().sub(s.at));
+          if (face.lengthSq() < 1e-12) face.copy(p.out);
+          face.normalize();
+          if (face.dot(p.out) < 0) face.negate();
+          const middle = (p.theta + q.theta) / 2;
+          const ids = corners.map((corner, z) => {
+            const t = (z < 2 ? i : i + 1) / last;
+            return this.vertex(corner.at, face, tint(t, middle), undefined, corner.hull, t);
+          });
+          this.solid.push(ids[0], ids[1], ids[2], ids[1], ids[3], ids[2]);
+        }
+      }
+    } else {
+      const first = this.data.position.length / 3;
+      rings.forEach((ring, i) =>
+        ring.forEach(({ at, out, hull, theta }, k) => this.vertex(at, out, tint(i / last, theta), [k / sides, i / last], hull, i / last))
+      );
+      for (let i = 0; i < last; i += 1) {
+        for (let k = 0; k < sides; k += 1) {
+          const p = first + i * (sides + 1) + k;
+          const q = p + sides + 1;
+          this.solid.push(p, p + 1, q, p + 1, q + 1, q);
+        }
+      }
+    }
+    if (cap) {
+      const down = path[0].clone().sub(path[1]).normalize();
+      const centre = this.vertex(path[0], down, tint(0, 0));
+      const rim = rings[0].map(({ at, hull, theta }) => this.vertex(at, down, tint(0, theta), undefined, hull));
+      for (let k = 0; k < sides; k += 1) this.solid.push(centre, rim[k + 1], rim[k]);
+    }
+  }
+
+  /**
+   * A flat drawn shape laid on the front of a block and raised by `lift`, with
+   * an ink border below it. Two pieces of a face need 0.008 between them.
+   * Keep every point inside |x/a|^n + |y/b|^n < 0.92, or it falls off the rim.
+   */
+  patch(shape: Block, outline: readonly Point[], paint: Paint, lift = 0.03, border = 0.018) {
+    const dense = outline.flatMap(([x, y], i) => {
+      const [toX, toY] = outline[(i + 1) % outline.length];
+      const parts = Math.max(1, Math.ceil(Math.hypot(toX - x, toY - y) / 0.13));
+      return Array.from({ length: parts }, (_, j): Point => [x + ((toX - x) * j) / parts, y + ((toY - y) * j) / parts]);
+    });
+    const count = dense.length;
+    const middle: Point = [
+      outline.reduce((sum, [x]) => sum + x, 0) / outline.length,
+      outline.reduce((sum, [, y]) => sum + y, 0) / outline.length
+    ];
+    if (border > 0) {
+      const grown = dense.map((point, i): Point => {
+        const [beforeX, beforeY] = dense[(i + count - 1) % count];
+        const [afterX, afterY] = dense[(i + 1) % count];
+        const length = Math.hypot(afterX - beforeX, afterY - beforeY) || 1;
+        let out: Point = [(afterY - beforeY) / length, (beforeX - afterX) / length];
+        if (out[0] * (point[0] - middle[0]) + out[1] * (point[1] - middle[1]) < 0) out = [-out[0], -out[1]];
+        return [point[0] + out[0] * border, point[1] + out[1] * border];
+      });
+      this.lay(shape, grown, middle, TOY_INK, Math.max(lift - 0.01, lift * 0.5));
+    }
+    this.lay(shape, dense, middle, paint, lift);
+  }
+
+  private lay(shape: Block, outline: readonly Point[], [mx, my]: Point, paint: Paint, lift: number) {
+    const count = outline.length;
+    const put = (x: number, y: number, raise: number) => {
+      const p = new Vector3(x, y, frontOf(shape, x, y));
+      const normal = outwardOf(shape, p);
+      const colour = colourAt(paint, p);
+      return this.vertex(p.addScaledVector(normal, raise), normal, colour);
+    };
+    // Rings towards the middle, or a wide mouth would cut through the body.
+    const extent = Math.max(...outline.map(([x, y]) => Math.hypot(x - mx, y - my)));
+    const rings = Math.max(2, Math.ceil(extent / 0.24));
+    const ids = Array.from({ length: rings }, (_, r) => {
+      const share = 1 - r / rings;
+      return outline.map(([x, y]) => put(mx + (x - mx) * share, my + (y - my) * share, lift));
+    });
+    const skirt = outline.map(([x, y]) => put(x, y, -0.01));
+    const centre = put(mx, my, lift);
+    const area = outline.reduce((sum, [x, y], i) => {
+      const [nextX, nextY] = outline[(i + 1) % count];
+      return sum + x * nextY - nextX * y;
+    }, 0);
+    const face = (a: number, b: number, c: number) => (area < 0 ? this.flat.push(a, c, b) : this.flat.push(a, b, c));
+    for (let i = 0; i < count; i += 1) {
+      const j = (i + 1) % count;
+      for (let r = 0; r < rings - 1; r += 1) {
+        face(ids[r][i], ids[r][j], ids[r + 1][i]);
+        face(ids[r][j], ids[r + 1][j], ids[r + 1][i]);
+      }
+      face(ids[rings - 1][i], ids[rings - 1][j], centre);
+      face(skirt[i], skirt[j], ids[0][i]);
+      face(skirt[j], ids[0][j], ids[0][i]);
+    }
+  }
+
+  /** A line drawn on the front of a block. `width` is half of it, along 0..1. */
+  stroke(shape: Block, points: readonly Point[], width: (t: number) => number, colour = TOY_INK, lift = 0.02) {
+    const line: Point[] = [];
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const [x, y] = points[i];
+      const [toX, toY] = points[i + 1];
+      const parts = Math.max(1, Math.ceil(Math.hypot(toX - x, toY - y) / 0.07));
+      for (let j = 0; j < parts; j += 1) line.push([x + ((toX - x) * j) / parts, y + ((toY - y) * j) / parts]);
+    }
+    line.push(points[points.length - 1]);
+    const ink = new Color(colour);
+    const pairs = line.map(([x, y], i) => {
+      const [ax, ay] = line[Math.max(0, i - 1)];
+      const [bx, by] = line[Math.min(line.length - 1, i + 1)];
+      const length = Math.hypot(bx - ax, by - ay) || 1;
+      const half = width(i / (line.length - 1));
+      return [1, -1].map((side) => {
+        const px = x - ((by - ay) / length) * half * side;
+        const py = y + ((bx - ax) / length) * half * side;
+        const p = new Vector3(px, py, frontOf(shape, px, py));
+        const normal = outwardOf(shape, p);
+        return this.vertex(p.addScaledVector(normal, lift), normal, ink);
+      });
+    });
+    for (let i = 0; i < pairs.length - 1; i += 1) {
+      const [a, b] = pairs[i];
+      const [c, d] = pairs[i + 1];
+      this.flat.push(b, d, a, d, c, a);
+    }
+  }
+
+  /** A cut stone standing on the front of a block. Colours: top left, top right, bottom left, bottom right. */
+  gem(shape: Block, [x, y]: Point, halfWidth: number, halfHeight: number, depth: number, colours: readonly [string, string, string, string]) {
+    const root = (at: number) => frontOf(shape, x, Math.min(at, shape.b * 0.985));
+    const top = new Vector3(x, y + halfHeight, root(y + halfHeight) + depth * 0.55);
+    const bottom = new Vector3(x, y - halfHeight, root(y - halfHeight) + 0.005);
+    const left = new Vector3(x - halfWidth, y + 0.02, root(y) - 0.01);
+    const right = new Vector3(x + halfWidth, y + 0.02, root(y) - 0.01);
+    const front = new Vector3(x, y + 0.02, root(y) + depth);
+    const inside = new Vector3(x, y, root(y) - 0.03);
+    [[top, left, front], [top, front, right], [left, bottom, front], [front, bottom, right]].forEach((corners, i) => {
+      const [a, b, c] = corners;
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      const colour = new Color(colours[i]);
+      const ids = corners.map((p) => this.vertex(p, normal, colour, undefined, p.clone().sub(inside).normalize()));
+      this.solid.push(ids[0], ids[1], ids[2]);
+    });
+  }
+
+  /** Two geometries over the same vertices: everything, and what gets an outline. Dispose both. */
+  build() {
+    const sizes: Record<string, number> = { aMark: 2, aLight: 2, aBone: 1, aGlow: 1, aAlong: 1, aSway: 1 };
+    const attributes = Object.entries(this.data).map(
+      ([name, values]) => [name, new BufferAttribute(new Float32Array(values), sizes[name] ?? 3)] as const
+    );
+    const made = (indices: number[]) => {
+      const geometry = new BufferGeometry();
+      for (const [name, attribute] of attributes) geometry.setAttribute(name, attribute);
+      geometry.setIndex(indices);
+      return geometry;
+    };
+    return { body: made([...this.solid, ...this.flat]), hull: made(this.solid) };
+  }
+}
+
+const colourAt = (paint: Paint, p: Vector3) => (typeof paint === 'string' ? new Color(paint) : paint(p));

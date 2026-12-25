@@ -3,7 +3,7 @@ import type { PlayableCharacterId } from '@/game/content/playableCharacters';
 import { createCameraRig, INTRO_SECONDS, INTRO_TITLE_SECONDS } from './camera/cameraRig';
 import { createHero, createShark } from './characters';
 import { FIXED_STEP } from './content/worldConfig';
-import type { ChapterId, ChapterModule, GroundDrive, HeroActor, Kit, Stage, World } from './contracts';
+import type { ChapterId, ChapterModule, GroundDrive, HeroActor, Kit, Stage, World, WorldCues, WorldFrame } from './contracts';
 import { createBeatClock } from './core/beatClock';
 import { createQualityLadder, type QualityTier } from './core/qualityLadder';
 import { UNITS_PER_PIXEL } from './game/jumpPhysics';
@@ -193,6 +193,11 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       place(seconds);
     };
 
+    const cues: WorldCues = { finale: -1, hazardIn: Infinity, inARow: 0 };
+    const frame: WorldFrame = {
+      time: 0, seconds: 0, pulse: 0, calm: false, particles: 1, heroHeight: 0, heroId: hero.id, beats: 0, meter: 4, cues, rig
+    };
+
     /** Everything derived from the current state: no time is consumed. */
     const place = (seconds: number) => {
       if (!world) return;
@@ -201,7 +206,15 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       uniforms.uTime.value = time;
       uniforms.uPulse.value = pulse;
       rig.update(seconds, time, pulse, hero.motion.height, calm);
-      world.place({ time, seconds, pulse, calm, particles, heroHeight: hero.motion.height, rig });
+      frame.time = time;
+      frame.seconds = seconds;
+      frame.pulse = pulse;
+      frame.calm = calm;
+      frame.particles = particles;
+      frame.heroHeight = hero.motion.height;
+      frame.heroId = hero.id;
+      frame.beats = clock.beats;
+      world.place(frame);
       hero.update(time, seconds, rig.camera, calm);
       shark.update(time, seconds, hero.motion.height, rig.camera, calm);
       player?.place(seconds);
@@ -214,16 +227,20 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     const placeBetweenSteps = () => {
       if (owed <= 1e-4 || !world) return;
       const { motion } = hero;
-      const settled = { time, height: motion.height, travel: world.travel };
+      const { height: settledHeight, beats: settledBeats } = motion;
+      const settledTime = time;
+      const settledTravel = world.travel;
       time += owed;
       world.travel += owed * (ground?.perSecond ?? 0) * beatAngle;
+      motion.beats += owed * (ground?.perSecond ?? 0);
       if (!motion.grounded && motion.velocityY !== 0) {
-        motion.height = Math.max(0, motion.height - motion.velocityY * UNITS_PER_PIXEL * owed);
+        motion.height = Math.max(motion.floor, motion.height - motion.velocityY * UNITS_PER_PIXEL * owed);
       }
       place(0);
-      time = settled.time;
-      motion.height = settled.height;
-      world.travel = settled.travel;
+      time = settledTime;
+      motion.height = settledHeight;
+      motion.beats = settledBeats;
+      world.travel = settledTravel;
     };
 
     const draw = () => {
@@ -272,13 +289,14 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       kit = createKit(chapterDisposer);
       resetWorldUniforms(uniforms);
       ground = null;
+      Object.assign(cues, { finale: -1, hazardIn: Infinity, inARow: 0 });
       clock.sync(0);
       rig.pullBack = rig.speed = rig.nudge = rig.entry = 0;
       rig.setShot(null);
       shark.loop = shark.cheer = shark.closeness = 0;
       shark.scale = hero.scale = hero.opacity = 1;
       Object.assign(hero.motion, {
-        height: 0, velocityY: 0, grounded: true, hitLockSeconds: 0, landingLockSeconds: 0, finished: false, beats: 0, pace: 0
+        height: 0, floor: 0, jumps: 0, energy: 1, velocityY: 0, grounded: true, hitLockSeconds: 0, landingLockSeconds: 0, finished: false, beats: 0, pace: 0
       });
     };
 
@@ -287,6 +305,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       rig,
       clock,
       shark,
+      cues,
       get kit() {
         return kit;
       },
@@ -335,6 +354,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         scene.remove(nowhere);
         scene.add(made.node);
         if (chapter.shot) rig.setShot(chapter.shot);
+        frame.meter = chapter.music.written.meter;
         clock.setBpm(chapter.music.written.bpm);
         applyQuality();
       },

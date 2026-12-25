@@ -1,0 +1,62 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { bow, frontOf, ToyBuilder } from '.';
+
+const body = { a: 0.54, b: 0.5, c: 0.44, n: 3.1 };
+
+/** Every triangle of a closed convex piece must look away from its middle. */
+const facesOut = (builder: ToyBuilder, middle: Vector3) => {
+  const { hull } = builder.build();
+  const { position } = hull.attributes;
+  const index = hull.index!;
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let i = 0; i < index.count; i += 3) {
+    a.fromBufferAttribute(position, index.getX(i));
+    b.fromBufferAttribute(position, index.getX(i + 1));
+    c.fromBufferAttribute(position, index.getX(i + 2));
+    const normal = b.clone().sub(a).cross(c.clone().sub(a));
+    if (normal.lengthSq() > 1e-12 && normal.dot(a.clone().add(b).add(c).divideScalar(3).sub(middle)) < 0) return false;
+  }
+  return true;
+};
+
+describe('ToyBuilder', () => {
+  it('makes a block of 12 cells² triangles, all facing out', () => {
+    const toy = new ToyBuilder();
+    toy.block(body, 6, '#fdb31a');
+    expect(toy.triangles).toBe(12 * 36 * 2);
+    expect(facesOut(toy, new Vector3())).toBe(true);
+  });
+
+  it.each([true, false])('closes a loft at the tip (cut: %s)', (cut) => {
+    const toy = new ToyBuilder();
+    const path = bow(new Vector3(0, 0, 0), new Vector3(0, 0.5, 0), new Vector3(0, 1, 0), 5);
+    toy.loft({ path, profile: (t) => [0.2 * (1 - t), 0.15 * (1 - t)], sides: 7, paint: '#9cc0c0', cut, cap: true });
+    expect(facesOut(toy, new Vector3(0, 0.3, 0))).toBe(true);
+  });
+
+  it('lays cut-outs just above the surface, facing the viewer whichever way they are drawn', () => {
+    const square = [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.1], [-0.1, 0.1]] as const;
+    for (const outline of [square, [...square].reverse()]) {
+      const toy = new ToyBuilder();
+      toy.patch(body, outline, '#dbe510', 0.05, 0);
+      const { body: geometry } = toy.build();
+      const { position, normal } = geometry.attributes;
+      const index = geometry.index!;
+      const at = (i: number) => new Vector3().fromBufferAttribute(position, index.getX(i));
+      const face = at(1).sub(at(0)).cross(at(2).sub(at(0)));
+      expect(face.z).toBeGreaterThan(0);
+      expect(position.getZ(0)).toBeCloseTo(frontOf(body, -0.1, -0.1) + 0.05 * normal.getZ(0), 5);
+    }
+  });
+
+  it('never leaves a number out', () => {
+    const toy = new ToyBuilder();
+    toy.block(body, 3, '#fff');
+    toy.stroke(body, [[-0.3, 0.1], [0, 0], [0.3, 0.1]], () => 0.02);
+    toy.gem(body, [0.05, 0.29], 0.06, 0.125, 0.07, ['#e8f21e', '#c3cf12', '#cfda12', '#a3ac12']);
+    for (const attribute of Object.values(toy.build().body.attributes)) {
+      expect(Array.from(attribute.array).every(Number.isFinite)).toBe(true);
+    }
+  });
+});

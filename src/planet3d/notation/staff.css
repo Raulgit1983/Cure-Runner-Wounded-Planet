@@ -1,0 +1,28 @@
+/* The bar of music being run, under the light. */
+.planet3d__staff {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+  left: 50%;
+  width: 248px;
+  height: 66px;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 350ms ease, transform 350ms ease;
+}
+
+.planet3d__staff[data-shown="on"] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .planet3d__staff {
+    top: max(12px, env(safe-area-inset-top));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planet3d__staff {
+    transition: none;
+  }
+}
