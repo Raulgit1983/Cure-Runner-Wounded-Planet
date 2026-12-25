@@ -532,6 +532,8 @@ Halo: one per **head**, power 1 for ground heads, 0.6 inside beamed groups.
 
 ### A4. The songs
 
+> **As built (2026-12-25):** the tables below follow `src/planet3d/scores/songs.ts`, which is the source. The music builder varied the reprises of the mountain (a1 to a4) and of the forest (a1, a2) so that a theme grows when it returns; C4 of the forest and its A4 use `i VII / i`; Chomper's motif is harmonised `i / III`.
+
 Token = symbol + step. `q4` = negra on step 4; `ee(0,1)` = two corcheas on steps 0
 and 1; `r` = rest; the bar line separates bars. Chords are triads of the world's mode, by
 degree (`i` lower case only marks minor); two chords in a 4/4 bar split it in halves.
@@ -540,8 +542,8 @@ degree (`i` lower case only marks minor); two chords in a 4/4 bar split it in ha
 | World | Mode, home note (MIDI) | Range | Beats | Length | Heads |
 |---|---|---|---|---|---|
 | wounded-planet | C major, 60 | C4 to C5 | 168 | 90 s | 126 |
-| moonlight-mountain | F lydian, 65 | F4 to G5 | 156 | 78 s | 92 |
-| black-forest | D dorian, 62 | D4 to D5 | 152 | 88 s | 138 |
+| moonlight-mountain | F lydian, 65 | F4 to G5 | 156 | 78 s | 97 |
+| black-forest | D dorian, 62 | D4 to D5 | 152 | 88 s | 142 |
 | chomper | E phrygian, 52 | E4 to C5 written | encounter | encounter | 6 |
 
 Before beat 0 there is one full empty bar with the heart only: the count-in.
@@ -585,7 +587,7 @@ home theme: `A1 A2 A3 A4`
 | A1 | `h4 q3 \| q2 q4 r` | I / I | none |  |
 | A2 | `h4 q3 \| H2` | I / iii | none |  |
 | A3 | `q0 q2 q4 \| H7` | I / I | 3 thorns |  |
-| A4 | `q5 q3 r \| H0` | II / I | none |  |
+| A4 | `q5 q1 r \| H0` | II / I | none |  |
 | C1 | `q0 q2 r \| q4 q2 r` | I / iii | 2 thorns |  |
 | C2 | `q1 q3 r \| H5` | II / II | 2 thorns |  |
 | C3 | `q0 q2 r \| q4 q5 r` | I / vi | 2 snag, 5 thorns |  |
@@ -594,14 +596,14 @@ home theme: `A1 A2 A3 A4`
 | B2 | `e0 q2 e2 q5 \| H4` | vi / V | none |  |
 | B3 | `q7 ee(6,5) q6 \| h4 r` | vi / V | 0 thorns | ledge -0.1 to 2.8 |
 | B4 | `q7 ee(8,7) q5 \| H4` | vi / V | 0 snag | ledge -0.1 to 2.8 |
-| a1 | `h4 q3 \| q2 q4 r` | I / I | 5 thorns |  |
-| a2 | `h4 q3 \| H2` | I / iii | none | crown at 3 |
-| a3 | `q0 q2 q4 \| H7` | I / I | 3 snag |  |
-| a4 | `ee(5,4) q3 r \| H0` | II / I | 2 thorns |  |
+| a1 | `h4 q3 \| ee(2,3) q4 r` | I / I | 5 thorns |  |
+| a2 | `ee(4,5) q4 q3 \| H2` | I / iii | none | crown at 3 |
+| a3 | `q0 ee(1,2) q4 \| H7` | I / I | 3 snag |  |
+| a4 | `ee(5,3) q1 r \| H0` | II / I | 2 thorns |  |
 
 #### black-forest
 
-- form: `A1 A2 A3 A4 R C1 C2 C3 C4 R B1 B2 B3 B4 R A1 A2 a3 A4`
+- form: `A1 A2 A3 A4 R C1 C2 C3 C4 R B1 B2 B3 B4 R a1 a2 a3 A4`
 home theme: `A1 A2 A3 A4`
 
 | id | bars | chords | jumps, by beat of the top | extra |
@@ -609,15 +611,17 @@ home theme: `A1 A2 A3 A4`
 | A1 | `q0 ssss(0,1,2,3) h4 \| q3 ee(2,1) h0` | i / VII i | none |  |
 | A2 | `q0 ssss(0,1,2,3) h4 \| q3 ee(4,3) h1` | i / IV VII | 7 thorns |  |
 | A3 | `ee(4,4) ee(5,6) h7 \| q5 q4 h2` | i / IV i | 2 thorns |  |
-| A4 | `ssss(4,3,2,1) q0 q2 q1 \| w0` | i / i | none |  |
+| A4 | `ssss(4,3,2,1) q0 q2 q1 \| w0` | i VII / i | none |  |
 | C1 | `h0 h4 \| q3 q2 r q1` | i / VII | 6 snag |  |
 | C2 | `h0 h7 \| w4` | i / v | 2 thorns | crown at 6 |
 | C3 | `h7 ssss(7,6,5,4) q5 \| h4 h2` | i IV / i | 0 thorns | ledge -0.1 to 3.8 |
-| C4 | `ee(4,2) ee(3,1) q2 q1 \| w0` | i / i | none |  |
+| C4 | `ee(4,2) ee(3,1) q2 q1 \| w0` | i VII / i | none |  |
 | B1 | `ess(0,0,1) q2 ess(2,2,3) q4 \| h4 r q2` | i / v i | 6 thorns |  |
 | B2 | `ess(4,4,3) q2 ess(3,3,2) q1 \| h0 h4` | i VII / i | none | crown at 4 |
 | B3 | `sse(0,1,2) sse(1,2,3) sse(2,3,4) q4 \| h7 h4` | i / i | 4 snag |  |
 | B4 | `ssss(4,3,2,1) ssss(3,2,1,0) q1 q3 \| w0` | i VII / i | none |  |
+| a1 | `ess(0,0,0) ssss(0,1,2,3) h4 \| q3 ee(2,1) h0` | i / VII i | none |  |
+| a2 | `ess(0,0,0) ssss(0,1,2,3) h4 \| q3 ee(4,3) h1` | i / IV VII | 7 thorns |  |
 | a3 | `ee(4,4) ee(5,6) h7 \| q5 q4 h2` | i / IV i | 2 snag, 7 thorns |  |
 
 `R` has one thorns on its 5th beat (4/4) or 4th beat (3/4) in worlds 2 and 3; world 1
@@ -681,6 +685,8 @@ arrives on the last redonda. Built as ruling 21 says: written in beats of the en
 tempo (97.96), so nothing else has to change tempo.
 
 ### A5. How the song assembles itself
+
+> **As built (2026-12-25):** master gain 0.42; a held note is released over 12% of its value, at most 0.036 s; the pad's voices stay between D3 and C#4; every note is weighted by its place in the bar (`accentAt` in `src/planet3d/audio/arrangement.ts`); in the ending the memory also sings the caught notes an octave below. The exact figures of each voice are in `src/planet3d/audio/voices.ts`, which is the source where this section and the code differ.
 
 ### Layers
 
