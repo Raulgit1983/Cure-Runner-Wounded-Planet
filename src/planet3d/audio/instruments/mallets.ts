@@ -89,7 +89,7 @@ export const kalimba: Bar = {
   dulls: 5200,
   knock: { hz: 2300, q: 0.8, level: 0.2, seconds: 0.012 },
   case: [{ hz: 196, level: 0.12, seconds: 0.09 }, { hz: 430, level: 0.07, seconds: 0.06 }],
-  buzz: { hz: 3300, q: 1.1, level: 0.24, seconds: 0.6 },
+  buzz: { hz: 3300, q: 1.1, level: 0.38, seconds: 0.6 },
   touch: [0.4, 1.25],
   table: 0.5,
   step: 4
