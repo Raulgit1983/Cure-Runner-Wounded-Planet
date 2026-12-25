@@ -40,12 +40,12 @@ const addPeak = (builder: GeometryBuilder, random: Random, { tip, left, right, d
     const half = (to - from) / 2;
     if (t === 1) return Array.from({ length: sides }, () => tip.clone());
     return Array.from({ length: sides }, (_, i) => {
-      const theta = (i / sides) * Math.PI * 2 + 0.2;
+      const theta = (i / sides) * Math.PI * 2 + 0.2 + (t === 0 ? 0 : between(random, -0.16, 0.16));
       // Broken stone: ledges stick out and gullies cut in, never on a circle.
       const reach = 1 + (t === 0 ? 0 : between(random, -0.2, 0.22));
       return new Vector3(
         middle + Math.cos(theta) * half * reach,
-        y + (t === 0 ? 0 : between(random, -0.045, 0.045)),
+        y + (t === 0 ? 0 : between(random, -0.085, 0.085) * (1 - t * 0.5)),
         tip.z + Math.sin(theta) * depth * (1 - t) * reach
       );
     });
@@ -123,10 +123,21 @@ const createFoot = () => {
   return geometry;
 };
 
+/** How solid the mountain is at a height. The row at its foot is only for close by. */
+const footGlsl = /* glsl */ `
+  uniform float uAfar;
+  float solid(float height, float kind) {
+    float rock = smoothstep(mix(0.02, 0.10, uAfar), mix(0.20, 0.52, uAfar), height);
+    return kind < 0.5 ? rock : smoothstep(-0.02, 0.15, height) * (1.0 - smoothstep(0.0, 0.5, uAfar));
+  }
+`;
+
 export interface Landmark {
   readonly node: Group;
   /** Ending: height of the light on it, moonlight in the notch, and the rays. */
   climb: number;
+  /** 0..1: seen from far away its foot dissolves in the air, so that nothing floats. */
+  afar: number;
   notch: number;
   rays: number;
 }
@@ -136,11 +147,13 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
   const uClimb = { value: 0 };
   const uNotch = { value: 0 };
   const uRays = { value: 0 };
+  const uAfar = { value: 0 };
   const material = disposer.add(
     new ShaderMaterial({
       name: 'mountain-rock',
       vertexColors: true,
-      uniforms: { ...surfaceUniforms(uniforms, own), uClimb, uNotch },
+      transparent: true,
+      uniforms: { ...surfaceUniforms(uniforms, own), uClimb, uNotch, uAfar },
       vertexShader: /* glsl */ `
         attribute vec2 aMark; attribute vec2 aLight; attribute float aAlong; attribute float aSway;
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vAt; varying vec3 vEdge; flat varying vec2 vFace; flat varying float vKind;
@@ -155,6 +168,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
         ${lightingGlsl}
         uniform sampler2D uDetail; uniform sampler2D uPatina; uniform vec3 uCore; uniform vec3 uMoonlight; uniform float uMoonBeat;
         uniform vec3 uSkyLow; uniform vec3 uSkyMid; uniform vec3 uSkyGlow; uniform float uClimb; uniform float uNotch;
+        ${footGlsl}
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vAt; varying vec3 vEdge; flat varying vec2 vFace; flat varying float vKind;
         void main() {
           vec3 n = normalize(vNormalW);
@@ -194,7 +208,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           // It stands far away: the air between lifts its foot into the sky.
           float mist = smoothstep(0.50, -0.02, vAt.y);
           colour = mix(colour, mix(uSkyLow, uSkyMid, 0.35), mist * mist * (vKind < 0.5 ? 0.72 : 0.30) + 0.05);
-          gl_FragColor = vec4(colour, 1.0);
+          gl_FragColor = vec4(colour, solid(vAt.y, vKind));
         }`
     })
   );
@@ -202,21 +216,29 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
     new ShaderMaterial({
       name: 'mountain-rock-ink',
       side: BackSide,
-      uniforms: { uInk: { value: new Color(palette.ink) }, uSkyMid: uniforms.uSkyMid },
+      transparent: true,
+      uniforms: { uInk: { value: new Color(palette.ink) }, uSkyMid: uniforms.uSkyMid, uAfar },
       vertexShader: /* glsl */ `
-        attribute vec3 aHull; varying float vHeight;
+        attribute vec3 aHull; attribute vec2 aLight; varying float vHeight; flat varying float vKind;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
-          vHeight = position.y;
+          vHeight = position.y; vKind = aLight.y;
           world.xyz += normalize(mat3(modelMatrix) * aHull) * distance(cameraPosition, world.xyz) * 0.0026;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: `
-        uniform vec3 uInk; uniform vec3 uSkyMid; varying float vHeight;
-        void main() { gl_FragColor = vec4(mix(uInk, uSkyMid, smoothstep(0.35, -0.02, vHeight) * 0.6), 1.0); }`
+        uniform vec3 uInk; uniform vec3 uSkyMid; varying float vHeight; flat varying float vKind;
+        ${footGlsl}
+        void main() { gl_FragColor = vec4(mix(uInk, uSkyMid, smoothstep(0.35, -0.02, vHeight) * 0.6), solid(vHeight, vKind)); }`
     })
   );
-  for (const geometry of [disposer.add(createPeaks()), disposer.add(createFoot())]) node.add(new Mesh(geometry, material), new Mesh(geometry, inkMaterial));
+  for (const geometry of [disposer.add(createPeaks()), disposer.add(createFoot())]) {
+    const [body, ink] = [new Mesh(geometry, material), new Mesh(geometry, inkMaterial)];
+    // Behind everything else that lets light through.
+    body.renderOrder = -6;
+    ink.renderOrder = -5;
+    node.add(body, ink);
+  }
 
   // Moonlight that fills the notch like water: a surface that rises in the V.
   const pool = new Mesh(
@@ -243,7 +265,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
   );
   pool.position.set(NOTCH.x, NOTCH.y, -0.02);
 
-  // The pencil rays of his coloured plate, going out from the crystals.
+  // The pencil rays of his coloured plate, going out into the violet.
   const random = createRandom(77);
   const positions: number[] = [];
   const along: number[] = [];
@@ -254,7 +276,9 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
     const side = i % 2 ? 1 : -1;
     const theta = between(random, 0.42, 1.12);
     const direction = new Vector3(Math.cos(theta) * side, Math.sin(theta), 0);
-    const start = new Vector3(side * between(random, 0.5, 0.86), between(random, 0.14, 0.46), -0.3);
+    // They leave from its two flanks, all the way up.
+    const high = 0.34 + 0.5 * ((i + random()) / RAYS);
+    const start = new Vector3(side > 0 ? 0.47 * (1 - high) + 0.03 : -0.72 + 0.5 * high, high, -0.3);
     const length = between(random, 0.22, 0.5);
     const wide = new Vector3(-direction.y, direction.x, 0).multiplyScalar(0.0055);
     const first = positions.length / 3;
@@ -300,6 +324,12 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
 
   return {
     node,
+    get afar() {
+      return uAfar.value;
+    },
+    set afar(value) {
+      uAfar.value = value;
+    },
     get climb() {
       return uClimb.value;
     },

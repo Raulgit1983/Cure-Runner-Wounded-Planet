@@ -60,8 +60,8 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms, swi
             vec3 albedo = mix(vColour, vColour * uCore * 1.05, safe) * (1.0 - marks.x * 0.24);
             colour = pencilLight(albedo, n, view, marks);
             // The points are the lightest thing on the path, and brighter on the beat.
-            float white = smoothstep(0.45, 1.0, vAlong);
-            colour += mix(vec3(0.86, 0.95, 1.0), uCore * 0.7, safe) * white * (0.36 + 0.26 * uMoonBeat) * (1.0 - 0.6 * safe);
+            float white = smoothstep(0.36, 0.95, vAlong);
+            colour += mix(vec3(0.86, 0.95, 1.0), uCore * 0.7, safe) * white * (0.50 + 0.26 * uMoonBeat) * (1.0 - 0.6 * safe);
             colour += vec3(0.45, 0.68, 0.86) * pow(edge, 2.2) * 0.5 * (1.0 - safe);
           } else if (vKind < 1.5) {
             float rim = smoothstep(0.62, 0.86, vAlong) * smoothstep(1.0, 0.94, vAlong);

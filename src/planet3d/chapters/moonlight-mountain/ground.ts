@@ -231,7 +231,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
             } else if (vKind < 2.5) {
               // Ink, until light runs through it.
               float open = smoothstep(vAlong * 0.6, vAlong * 0.6 + 0.4, light);
-              colour = mix(vColour, seam * (0.40 + 0.20 * uMoonBeat), open * 0.7) + uCore * (wave * 0.5 + run.x * 0.5);
+              colour = mix(vColour, seam * (0.40 + 0.20 * uMoonBeat), open * 0.5) + uCore * (wave * 0.5 + run.x * 0.5);
             } else {
               colour = mix(vColour * (0.55 - 0.35 * vAlong), seam * (0.26 + 0.24 * uMoonBeat + 0.22 * vAlong), light * 0.85);
               colour += uCore * (wave * 0.8 + run.x);

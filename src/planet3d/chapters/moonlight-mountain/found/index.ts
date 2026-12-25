@@ -20,8 +20,8 @@ const FACES: ReadonlyArray<{ corners: readonly Spot[]; colour: string }> = [
   { corners: [INNER[5], HEART, INNER[3], INNER[4]], colour: '#80b9c5' },
   { corners: [INNER[1], INNER[2], INNER[3], HEART], colour: '#426886' }
 ];
-const PIXEL = 0.0112;
-const DEEP = 0.15;
+const PIXEL = 0.0146;
+const DEEP = 0.17;
 const MOON = { x: 1, y: -3, r: 10 };
 const BITE = { x: 5, y: -6, r: 9 };
 
@@ -136,7 +136,7 @@ export const createMountainFound = ({ uniforms, disposer }: Kit, own: MountainUn
       new ShaderMaterial({
         name: 'mountain-fragment-ink',
         side: BackSide,
-        vertexShader: `attribute vec3 aHull; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + aHull * 0.032, 1.0); }`,
+        vertexShader: `attribute vec3 aHull; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + aHull * 0.036, 1.0); }`,
         fragmentShader: `void main() { gl_FragColor = vec4(0.043, 0.078, 0.110, 1.0); }`
       })
     )
@@ -158,7 +158,7 @@ export const createMountainFound = ({ uniforms, disposer }: Kit, own: MountainUn
             float soft = exp(-r * r * 2.0) * (0.36 + 0.30 * uGlow) * smoothstep(2.1, 1.2, r);
             // Two thin arcs, as around the moon.
             float side = smoothstep(0.35, 0.75, abs(vAt.x) / max(r, 0.001));
-            float arcs = smoothstep(0.022, 0.006, abs(r - 0.80 - 0.10 * uGlow)) * side * 0.5;
+            float arcs = smoothstep(0.022, 0.006, abs(r - 0.92 - 0.10 * uGlow)) * side * 0.5;
             gl_FragColor = vec4((mix(uSkyGlow, uMoonlight, 0.6) * soft + uMoonlight * arcs) * uShown, 1.0);
           }`
       })
@@ -189,7 +189,7 @@ export const createMountainFound = ({ uniforms, disposer }: Kit, own: MountainUn
     update(time, _seconds, camera, calm) {
       node.visible = shown > 0.01;
       node.quaternion.copy(camera.quaternion);
-      const turn = calm ? 0.12 : Math.sin(time * 1.1) * 0.42;
+      const turn = calm ? 0.12 : Math.sin(time * 1.1) * 0.34;
       uTurn.value = turn;
       body.rotation.y = ink.rotation.y = turn;
     }

@@ -15,7 +15,7 @@ import { createLayout } from './layout';
 import { createMountainUniforms, type MountainUniforms } from './mirror';
 import { heroTint, moods } from './skin';
 import { createMountainSky } from './sky';
-import { emptySet, setAt } from './stageSet';
+import { emptySet, flight, setAt } from './stageSet';
 
 /** Mateo's plate, from which the moon is cut. */
 export const mountainDrawings = planetDrawings;
@@ -69,6 +69,7 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
   let ending = 0;
   const gesture = restingGesture();
   const stage = emptySet();
+  const look = new Vector3();
   const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
   const tints = Object.fromEntries(Object.entries(heroTint).map(([id, hex]) => [id, new Color(hex)]));
 
@@ -176,12 +177,23 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
       own.uMoonBeat.value = beat * (1 + 0.35 * gesture.rise * ending);
       own.uTip.value = gesture.tip * ending;
       own.uFront.value.set(gesture.front, gesture.crest * ending, gesture.hush * ending);
+      landmark.afar = rig.away;
       landmark.climb = gesture.climb * ending;
       landmark.notch = gesture.notch * ending;
       landmark.rays = gesture.rays * ending;
 
       setAt(camera.aspect, rig.entry, rig.away, stage);
-      const risen = gesture.rise * ending * (3.4 + 0.5 * beat);
+      // On its way from one shot to another the camera dips and climbs. The moon
+      // and the peak go along with it, so they never leave the picture.
+      camera.getWorldDirection(look);
+      const along = Math.max(flight(rig.away), flight(rig.entry) * (1 - rig.away));
+      const turned = (Math.atan2(look.z, look.x) / DEGREE - stage.lookAround) * along;
+      const raised = (Math.asin(look.y) / DEGREE - stage.lookUp) * along;
+      stage.moonAround += turned;
+      stage.peakAround += turned;
+      stage.moonUp += raised;
+      stage.peakFoot += raised;
+      const risen = gesture.rise * ending * (stage.moonSize * 0.3 + 0.4 * beat) * (camera.aspect > 1.2 ? 0.5 : 1);
       towards(sky.moon, stage.moonAround, stage.moonUp + risen);
       sky.moonSize = stage.moonSize * DEGREE;
       sky.update(camera, travel, calm);

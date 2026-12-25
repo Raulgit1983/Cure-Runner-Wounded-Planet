@@ -25,7 +25,7 @@ export const HIGH_LOWEST = 2.24;
 export const HANG_FROM = 4.7;
 const ROOT = -2.15;
 
-const foot = new Color('#0f2233');
+const foot = new Color('#0b1b2b');
 const middle = new Color('#4f86a6');
 const point = new Color('#f4fbff');
 const stemTone = new Color('#22343d');
@@ -49,7 +49,7 @@ const addNeedle = (builder: GeometryBuilder, random: Random, base: Vector3, tip:
     })
   );
   const shares = [0, 0.36, 0.7, 1];
-  const tones = [foot, foot.clone().lerp(middle, 0.7), middle.clone().lerp(point, 0.55), point];
+  const tones = [foot, foot.clone().lerp(middle, 0.7), middle.clone().lerp(point, 0.8), point];
   const triangle = (corners: ReadonlyArray<readonly [Vector3, number]>) => {
     const normal = corners[1][0].clone().sub(corners[0][0]).cross(corners[2][0].clone().sub(corners[0][0])).normalize();
     const ids = corners.map(([p, row]) =>

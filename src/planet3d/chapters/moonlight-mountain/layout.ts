@@ -1,5 +1,5 @@
 import type { Direction } from '../../contracts';
-import { between, createRandom } from '../../core/random';
+import { between, createRandom, mix, smoothstep } from '../../core/random';
 import { LIGHT_SLOTS } from '../../render/worldUniforms';
 import { createPlates, type Plate } from './plates';
 
@@ -12,6 +12,8 @@ import { createPlates, type Plate } from './plates';
  * and mirrors set into the ground on the viewer's side.
  */
 const DEGREE = Math.PI / 180;
+/** Radians along the path of the low place in the wall. */
+const CLEARING = 0.2;
 
 export type ClusterKind = 'wall' | 'great' | 'small' | 'cap';
 export interface Cluster {
@@ -87,6 +89,14 @@ export const createLayout = (): MountainLayout => {
     ...ring(CAPS, 'cap', () => between(random, 56, 70), () => between(random, 0.7, 1.1), false),
     ...ring(CAPS, 'cap', () => between(random, -72, -52), () => between(random, 0.9, 1.4), false)
   ];
+
+  // Where he waits on the entry screen the wall is low, and the double peak
+  // looks over it.
+  for (const cluster of clusters) {
+    if (cluster.kind !== 'wall' && cluster.kind !== 'great') continue;
+    const beside = Math.abs(Math.atan2(Math.sin(cluster.angle - CLEARING), Math.cos(cluster.angle - CLEARING)));
+    cluster.size *= mix(0.42, 1, smoothstep(0.2, 0.46, beside));
+  }
 
   const buds = Array.from({ length: BUDS }, (_, i): Bud => {
     const near = i % 3 !== 0;
