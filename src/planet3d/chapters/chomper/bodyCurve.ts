@@ -49,7 +49,9 @@ const SIZE = 0.87 / 89;
 const drawn = DRAWN.map(([x, y], i): Spot => {
   const across = (393 - x) * SIZE;
   const towards = i < 5 ? (5 - i) * 0.17 : i > 18 ? (i - 18) * 0.12 : 0;
-  return [COIL[0] + across * 0.76, COIL[1] + (767 - y) * SIZE, COIL[2] - across * 0.45 + towards];
+  // The red head leans in a little, so a narrow phone shows it whole.
+  const inside = Math.max(0, 7 - i) * 0.03;
+  return [COIL[0] + across * 0.76 - inside, COIL[1] + (767 - y) * SIZE, COIL[2] - across * 0.45 + towards];
 });
 const redAtRest = drawn.slice(0, COIL_POINT + 1);
 const goldAtRest = drawn.slice(COIL_POINT);
@@ -70,7 +72,7 @@ export const poses = {
   goldSpent: pose(redAtRest, [COIL, [3.0, -0.3, -1.5], [3.05, 0.55, -1.4], [3.35, 1.2, -1.1], [3.3, 1.5, -0.6], [2.95, 1.3, -0.2], [2.65, 0.85, 0]]),
   /** High discharge: the neck straightens, then pours over the hero's head. */
   redReared: pose(
-    [[4.15, 5.35, -1.5], [4.6, 5.2, -1.85], [4.8, 4.6, -2.1], [4.8, 3.8, -2.25], [4.8, 2.8, -2.35], [4.85, 1.8, -2.4], [4.9, 0.8, -2.4], [4.5, 0, -2.2], [4.0, -0.4, -1.9], COIL],
+    [[4.4, 5.3, -1.5], [4.85, 5.15, -1.85], [5.0, 4.55, -2.1], [4.95, 3.75, -2.25], [4.85, 2.8, -2.35], [4.85, 1.8, -2.4], [4.9, 0.8, -2.4], [4.5, 0, -2.2], [4.0, -0.4, -1.9], COIL],
     goldAside
   ),
   redPouring: pose(

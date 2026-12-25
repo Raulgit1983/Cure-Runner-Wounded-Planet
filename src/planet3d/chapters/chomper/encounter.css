@@ -47,6 +47,11 @@
   .planet3d__instruction {
     top: max(12px, env(safe-area-inset-top));
   }
+
+  /* Up in the sky, over the crowns of the trees. */
+  .planet3d__encounter-staff .planet3d__staff {
+    top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
