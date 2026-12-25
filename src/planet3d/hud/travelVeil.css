@@ -57,6 +57,11 @@
     gap: 6px;
   }
 
+  .planet3d__travel[data-filmed="true"][data-failed="false"] .planet3d__travel-status {
+    bottom: max(4px, env(safe-area-inset-bottom));
+    font-size: 12px;
+  }
+
   .planet3d__travel[data-filmed="true"] .planet3d__travel-title {
     font-size: clamp(28px, 9vh, 52px);
   }

@@ -113,16 +113,18 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
   const pose = { r: 0, u: 0, d: 0, radius: 0 };
   const glows = new Float32Array(4);
 
+  const sideways = (camera: PerspectiveCamera) => smoothstep(1, 1.4, camera.aspect);
   /** Distance at which he fills his share of the screen. */
   const distanceOf = (camera: PerspectiveCamera) => {
     const tall = 2 * Math.tan((FOV * Math.PI) / 360);
-    return HERO / (tall * HERO_SHARE * Math.min(1, camera.aspect));
+    return HERO / (tall * HERO_SHARE * Math.min(1, camera.aspect) * mix(1, 0.86, sideways(camera)));
   };
   /** The far shot, `scale` times its size, around his feet. */
   const farShot = (camera: PerspectiveCamera, scale: number) => {
     farOffset.copy(lens).multiplyScalar(distanceOf(camera) * scale);
     // He stands a little above the middle: the name of the world goes below.
-    at.set(0, HERO * 0.32 * scale, 0);
+    // On a phone held sideways that name needs the bead to stand higher.
+    at.set(0, HERO * mix(0.32, -0.2, sideways(camera)) * scale, 0);
     lookAt.lookAt(farOffset, at, up.set(0, 1, 0));
     farTurn.setFromRotationMatrix(lookAt);
   };

@@ -181,7 +181,7 @@ export const createBeads = ({ uniforms, disposer }: Kit): Bead[] =>
               float band = smoothstep(-0.25, 0.2, side) * 0.6 + smoothstep(0.35, 0.75, side) * 0.4;
               vec3 colour = vColour * (1.06 - marks.x * 0.32);
               // Asleep it is still there: moonlight on one side, ink on the other.
-              vec3 asleep = colour * mix(vec3(0.13, 0.15, 0.27), vec3(0.46, 0.52, 0.70), band);
+              vec3 asleep = colour * mix(vec3(0.12, 0.18, 0.24), vec3(0.42, 0.60, 0.65), band);
               vec3 awake = colour * mix(vec3(0.48, 0.46, 0.60), vec3(1.10, 1.06, 0.98), band);
               vec3 lit = mix(asleep, awake, uLit) * (1.0 - (1.0 - band) * marks.y * 0.4);
               float edge = pow(1.0 - clamp(dot(n, normalize(cameraPosition - vWorld)), 0.0, 1.0), 2.4);
