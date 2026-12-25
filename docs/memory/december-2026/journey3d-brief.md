@@ -180,3 +180,62 @@ en el camino» queda sustituida. La banda vuelve a acompañar con sus capas (cor
 bajo, percusión suave, figura corrida, campanas, eco al compás), pero nunca de modo
 que se confunda con el ritmo escrito: la melodía es siempre la voz más clara.
 Nadie más que Raúl puede juzgar el sonido: se le entrega en audio, con alternativas.
+
+## Cuarto aviso de Raúl, 2026-12-25 — dirección tímbrica y tres alternativas
+
+Astra (Codex) hizo el análisis de escucha: tres referencias de Floex, nuestras
+canciones, la primera versión de diciembre y una prueba de síntesis propia. Su
+informe trae un JSON con 31 ajustes (los ocho primeros ya sintetizados y oídos por
+Astra). **El informe no llegó a la sesión de Claude** (el mensaje vino sin adjunto):
+queda pendiente de que Raúl lo pegue o lo suba; ninguna variante tiene aún su
+aprobación definitiva.
+
+Dirección artística de Raúl, en sus palabras:
+
+- Recuperar la musicalidad, la armonía pentatónica y la delicadeza de la primera
+  versión del planeta.
+- Enriquecer profundamente la tímbrica siguiendo la referencia de Floex: «esa
+  convivencia entre instrumentos acústicos y electrónica, entre lo orgánico y lo
+  mecánico».
+- Trabajar clarinetes, clarinete bajo, cuerdas, vibráfono, instrumentos de madera,
+  campanas, percusiones, respiraciones, resonancias y texturas electrónicas.
+- Que cada mundo tenga personalidad instrumental propia y que el final reúna esas
+  identidades.
+- Mantener la claridad de la melodía que interpreta el jugador y la coherencia
+  musical de las figuras escritas.
+
+Proceso que fija:
+
+1. Primero **tres alternativas en MP3 del primer planeta**, con la misma melodía y
+   la sonoridad igualada, para decidir la dirección tímbrica antes de extenderla a
+   los demás mundos.
+2. Se conservan las versiones anteriores.
+3. Raúl pasa las propuestas a Astra, que las escucha, las mide y las valora.
+4. La decisión artística final es de Raúl.
+
+Las tres direcciones que propone Claude (mismas notas en las tres; cambia quién
+toca, en qué registro, con qué espacio y con qué texturas):
+
+| | Nombre | Idea |
+|---|---|---|
+| A | Banda de cámara | Polo acústico: clarinete en la melodía, clarinete bajo, cuerdas, arpa o marimba, vibráfono, percusión de mano, sala de madera; la electrónica solo como eco de cinta y polvo. |
+| B | Caja de música y cinta | Polo mecánico y electrónico, la versión de diciembre hecha de verdad: lengüeta de caja de música con sombra de clarinete, colchón analógico que se abre con la luz, arpegio en el eco, sub, relojería, cielo grande. |
+| C | Orgánico y mecánico | La convivencia: clarinete y vibráfono juntos en la melodía, clarinete bajo con sub, cuerdas y colchón que se relevan con la luz, marimba frente a un pulso electrónico, granos y respiraciones. |
+
+Versiones anteriores y cómo volver a generarlas (los renders son deterministas):
+
+| Versión | Commit | Motor |
+|---|---|---|
+| Primera versión (diciembre), la que le gusta | `3008149` | `src/planet3d/audio/planetMusic.ts`, `score.ts` |
+| Versión anterior del viaje (la de «timbres pobres») | `3beb383` | `src/planet3d/audio/voices.ts` con osciladores |
+| Banda nueva con tres paletas del planeta | rama de sonido, en curso | `src/planet3d/audio/palettes/planet-{a,b,c}.ts` |
+
+Medición de referencia (diciembre frente a la anterior), hecha por Claude con
+renders fuera de línea: la primera versión tenía el 72 % de su energía por debajo de
+250 Hz (la anterior, 19 %) y dejaba casi vacía la zona de 250–500 Hz (10 % frente a
+51 %); su melodía subía casi una octava durante la carrera; cada nota caía en un eco
+oscuro de tres cuartos de pulso; su color se abría 2,9 veces con la luz y se movía
+cuatro veces más; el ritmo de la banda crecía de unos 6 a unos 20 momentos por
+compás con partes 15–20 dB por debajo de la melodía. Era mono, más baja de volumen
+(−21,5 LUFS frente a −19,1) y floja en un teléfono. Conclusión de trabajo: no se
+responde a la pobreza con volumen; se compara siempre a igual sonoridad.
