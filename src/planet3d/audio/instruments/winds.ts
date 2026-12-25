@@ -1,4 +1,4 @@
-import { midiToHz, type InstrumentKit, type Note, type Prepared } from './kit';
+import { midiToHz, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
 
 /**
  * The winds of the band: clarinet, bass clarinet, flute, soft brass and a small
@@ -136,9 +136,9 @@ export interface Wind extends Tone {
 
 /** A held note is let go within an eighth of its value, and is gone when it ends. */
 export const releaseOf = (seconds: number) => Math.min(0.045, seconds * 0.115);
-/** How hard the player blows, 0..1: 0.7 for a plain full voice (0.3). */
-export const pressureOf = ({ level, accent = 0.5 }: Pick<Note, 'level' | 'accent'>) =>
-  clamp((Math.max(0, level) / 0.3) ** 0.7 * 0.7 + (accent - 0.5) * 0.4, 0.04, 1);
+/** How hard the player blows, 0..1: 0.7 for a plain full voice (0.3), or as hard as he is told. */
+export const pressureOf = ({ level, accent = 0.5, force }: Pick<Note, 'level' | 'accent' | 'force'>) =>
+  clamp(force ?? (Math.max(0, level) / 0.3) ** 0.7 * 0.7 + (accent - 0.5) * 0.4, 0.04, 1);
 /** How much of the edge that pressure brings out. */
 export const edgeOf = (pressure: number) => pressure ** 2.2;
 
@@ -154,9 +154,10 @@ export interface Shape {
 }
 /**
  * One note, drawn: how tone, edge, pitch and breath move from its beat to its
- * end. `at` is the time on the clock, from which the slow drift is read.
+ * end. `at` is the time on the clock, from which the slow drift is read. With a
+ * `body` it is a gesture: the tone falls back to a plateau, the edge sooner still.
  */
-export const shapeOf = (wind: Wind, at: number, seconds: number, pressure: number, follows: boolean): Shape => {
+export const shapeOf = (wind: Wind, at: number, seconds: number, pressure: number, follows: boolean, body?: Body): Shape => {
   const points = Math.max(8, Math.ceil(seconds / STEP)) + 1;
   const step = seconds / (points - 1);
   const shape: Shape = {
@@ -167,7 +168,15 @@ export const shapeOf = (wind: Wind, at: number, seconds: number, pressure: numbe
     bend: new Float32Array(points),
     breath: new Float32Array(points)
   };
-  const { vibrato, seed } = wind;
+  const { seed } = wind;
+  const vibrato = { ...wind.vibrato, after: body?.trembles ?? wind.vibrato.after };
+  const rest = body?.rest ?? wind.rest;
+  const settle = body?.settle ?? 0.09;
+  const grows = body ? (body.swell ?? 0) : wind.swell;
+  // An attack is all there when the tone has made 95 % of its way.
+  const speak = body?.attack ? body.attack / 2.1 : wind.speak;
+  const slower = speak / wind.speak;
+  const holds = body ? speak : 0.025;
   const letGo = seconds - releaseOf(seconds);
   const long = clamp((seconds - 0.4) / 0.8);
   const edgeShare = edgeOf(pressure);
@@ -186,17 +195,17 @@ export const shapeOf = (wind: Wind, at: number, seconds: number, pressure: numbe
     const t = i * step;
     const now = at + t;
     const fall = t <= letGo ? 1 : Math.cos((Math.PI / 2) * clamp((t - letGo) / (seconds - letGo))) ** 1.3;
-    const settled = 1 - Math.exp(-Math.max(0, t - 0.025) / 0.09);
-    const swell = wind.swell * long * Math.sin(Math.PI * (t / seconds) ** 0.8);
-    const body = 1 - (1 - wind.rest) * settled + swell;
+    const settled = 1 - Math.exp(-Math.max(0, t - holds) / settle);
+    const swell = grows * long * Math.sin(Math.PI * (t / seconds) ** 0.8);
+    const stays = 1 - (1 - rest) * settled + swell;
     const shakes = vibrato.after + 0.3 < seconds && t > vibrato.after;
     const depth = shakes ? clamp((t - vibrato.after) / 0.5) : 0;
     const wave = shakes ? Math.sin(2 * Math.PI * vibrato.hz * (t - vibrato.after) + 0.5 * hand(now)) : 0;
     const steady = 1 + wind.tremble * loudness(now) * settled + vibrato.loud * depth * wave;
-    shape.tone[i] = speaks(t, wind.speak) * body * steady * fall;
+    shape.tone[i] = speaks(t, speak) * stays * steady * fall;
     // The edge comes and goes sooner than the tone, and moves more.
-    const sharp = edgeShare * (1 + over * Math.exp(-t / 0.05)) * body ** 2 * steady ** 2 * fall ** 2;
-    const opens = wind.open * (follows ? 1.15 : 1);
+    const sharp = edgeShare * (1 + over * Math.exp(-t / 0.05)) * stays ** 2 * steady ** 2 * fall ** 2;
+    const opens = wind.open * slower * (follows ? 1.15 : 1);
     shape.edge[i] = sharp * speaks(t, opens) * (1 + wind.glint * colour(now) * settled);
     shape.glint[i] = sharp * speaks(t, opens * 1.3) * (1 + wind.glint * sheen(now) * settled);
     shape.bend[i] =
@@ -244,7 +253,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const pressure = pressureOf(note);
     const pitch = midiToHz(note.midi);
     const tables = tablesOf(note.midi);
-    const shape = shapeOf(wind, start, seconds, pressure, follows);
+    const shape = shapeOf(wind, start, seconds, pressure, follows, note.body);
 
     // The loudest moment of the note is `level`, whatever its colour.
     const loudestEdge = edgeOf(pressure);
@@ -253,6 +262,8 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     for (let i = 0; i < TURN; i += 4) {
       peak = Math.max(peak, Math.abs(edges.reduce((sum, edge) => sum + loudestEdge * edge[i], tone[i])));
     }
+    // A body that withdraws at once never reaches its first moment: the level asked for is the top it does reach.
+    if (note.body) peak *= shape.tone.reduce((top, value) => Math.max(top, value), 0.05);
     const level = note.level / peak;
 
     const rate = (pitch * TURN) / context.sampleRate;

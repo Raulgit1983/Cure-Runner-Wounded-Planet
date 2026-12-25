@@ -153,7 +153,7 @@ export const subPartials = (hertz: number) =>
   });
 
 /** A tone under the bass. Three nodes; it lasts exactly what it is given. */
-export const createSub = (kit: InstrumentKit): Instrument => (to, { at, seconds, midi, level }) => {
+export const createSub = (kit: InstrumentKit): Instrument => (to, { at, seconds, midi, level, body }) => {
   const { context } = kit;
   const start = kit.soon(at);
   const end = Math.max(start + 0.05, at + seconds);
@@ -169,8 +169,9 @@ export const createSub = (kit: InstrumentKit): Instrument => (to, { at, seconds,
   tone.frequency.setValueAtTime(1500, start);
   tone.frequency.setTargetAtTime(760, start + 0.03, 0.12);
   envelope.gain.setValueAtTime(0, start);
-  envelope.gain.linearRampToValueAtTime(level, start + 0.016);
-  envelope.gain.setTargetAtTime(level * 0.72, start + 0.016, 0.25);
+  const there = start + Math.min(seconds * 0.4, body?.attack ?? 0.016);
+  envelope.gain.linearRampToValueAtTime(level, there);
+  envelope.gain.setTargetAtTime(level * (body?.rest ?? 0.72), there, body?.settle ?? 0.25);
   envelope.gain.setTargetAtTime(0, end - release, release / 6);
   oscillator.connect(tone).connect(envelope).connect(to);
   kit.run(oscillator, start, end + 0.02, [tone, envelope]);

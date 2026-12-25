@@ -20,6 +20,27 @@ export interface Note {
   level: number;
   /** 0..1: how much the note leans. Louder notes are also brighter. */
   accent?: number;
+  /** 0..1: how hard it is played, whatever its level. Without it, `level` and `accent` say it. */
+  force?: number;
+  /** For a held instrument: how its body withdraws after the first moment. */
+  body?: Body;
+}
+
+/**
+ * A held note as a gesture: it speaks, its body falls back to a low plateau, and
+ * the plateau lasts to the written end. The colour darkens with the body.
+ */
+export interface Body {
+  /** What is left on the plateau, as a share of the first moment. */
+  rest: number;
+  /** Seconds of the fall towards it (a time constant). */
+  settle: number;
+  /** How much a long note grows in its middle, 0 being not at all. */
+  swell?: number;
+  /** Seconds until the note is all there. */
+  attack?: number;
+  /** Seconds before a long note begins to tremble. Infinity: it never does. */
+  trembles?: number;
 }
 
 export type Instrument = (to: AudioNode, note: Note) => void;
@@ -42,6 +63,8 @@ export interface InstrumentKit {
    * is over. Whatever is started here can be ended by a pause.
    */
   run(source: AudioScheduledSourceNode, start: number, end: number, others?: readonly AudioNode[]): void;
+  /** A node that stays as long as the band does, and is taken apart with it. */
+  keep<T extends AudioNode>(node: T): T;
   /** A wave from the strength of each partial, the first being the note itself. */
   wave(partials: readonly number[]): PeriodicWave;
   /** Ends whatever is still sounding. */
@@ -54,6 +77,7 @@ export const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit => {
   const playing = new Set<AudioScheduledSourceNode>();
   const waves = new Map<string, PeriodicWave>();
+  const standing: AudioNode[] = [];
   const noise = context.createBuffer(1, Math.round(context.sampleRate * 2), context.sampleRate);
   const samples = noise.getChannelData(0);
   // The same noise every time, so that two renders of a song are the same song.
@@ -79,6 +103,10 @@ export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit =>
         for (const node of others) node.disconnect();
       };
     },
+    keep(node) {
+      standing.push(node);
+      return node;
+    },
     wave(partials) {
       const key = partials.join(',');
       let wave = waves.get(key);
@@ -96,6 +124,7 @@ export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit =>
       for (const source of playing) source.stop(now);
       playing.clear();
       waves.clear();
+      for (const node of standing.splice(0)) node.disconnect();
     }
   };
 };

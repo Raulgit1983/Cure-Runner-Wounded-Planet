@@ -58,6 +58,41 @@ describe('the colour of the winds', () => {
   });
 });
 
+describe('a note as a gesture', () => {
+  const body = { rest: 0.245, settle: 0.049 };
+  const db = (value: number) => 20 * Math.log10(value);
+  it('withdraws to its plateau at once, stays there to the written end and darkens on the way', () => {
+    for (const wind of [CLARINET, BASS_CLARINET, FLUTE]) {
+      const { tone, edge, step } = shapeOf(wind, 1, 2.1, 0.7, false, body);
+      const at = (curve: Float32Array, time: number) => curve[Math.round(time / step)];
+      const top = tone.reduce((most, value) => Math.max(most, value), 0);
+      expect(db(at(tone, 0.4) / top)).toBeLessThan(-9);
+      expect(db(at(tone, 0.4) / top)).toBeGreaterThan(-13);
+      // A blanca is still there to be counted when it ends.
+      expect(at(tone, 2)).toBeGreaterThan(at(tone, 0.4) * 0.85);
+      // Less edge in what stays than in what spoke: darker, not only softer.
+      expect(at(edge, 0.4) / at(tone, 0.4)).toBeLessThan((0.5 * at(edge, 0.03)) / at(tone, 0.03));
+    }
+  });
+  it('can be slow to arrive, and does not tremble until it is told to', () => {
+    const slow = shapeOf(CLARINET, 1, 2.1, 0.7, false, { rest: 0.7, settle: 0.2, attack: 0.042 });
+    const quick = shapeOf(CLARINET, 1, 2.1, 0.7, false, { rest: 0.7, settle: 0.2, attack: 0.018 });
+    const reaches = ({ tone, step }: typeof slow) => {
+      const top = tone.reduce((most, value) => Math.max(most, value), 0);
+      return tone.findIndex((value) => value > top * 0.9) * step;
+    };
+    expect(reaches(slow)).toBeGreaterThan(reaches(quick) + 0.01);
+    const still = shapeOf(CLARINET, 1, 2.1, 0.7, false, { ...body, trembles: Number.POSITIVE_INFINITY });
+    const shakes = shapeOf(CLARINET, 1, 2.1, 0.7, false, { ...body, trembles: 0.41 });
+    const spread = (curve: Float32Array, from: number, to: number) => {
+      const part = Array.from(curve).slice(Math.round(from / slow.step), Math.round(to / slow.step));
+      return Math.max(...part) - Math.min(...part);
+    };
+    expect(spread(shakes.bend, 0.2, 0.38)).toBeCloseTo(spread(still.bend, 0.2, 0.38), 6);
+    expect(spread(shakes.bend, 1, 1.9)).toBeGreaterThan(spread(still.bend, 1, 1.9));
+  });
+});
+
 describe('how a note is blown', () => {
   it('is on the beat, lasts its value and is gone when it ends', () => {
     for (const wind of Object.values(winds)) {

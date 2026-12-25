@@ -388,9 +388,12 @@ export const createCello = (kit: InstrumentKit): Instrument => {
     tone.frequency.setValueAtTime(Math.min(9000, open * 1.8), start);
     tone.frequency.setTargetAtTime(open, start + 0.02, 0.06);
     envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(level, start + 0.018);
-    envelope.gain.setTargetAtTime(level * 0.74, start + 0.018, 0.07);
-    if (seconds > 0.6) envelope.gain.setTargetAtTime(level * 0.95, start + 0.24, 0.3);
+    const { body } = note;
+    const taken = start + Math.min(seconds * 0.4, body?.attack ?? 0.018);
+    envelope.gain.linearRampToValueAtTime(level, taken);
+    envelope.gain.setTargetAtTime(level * (body?.rest ?? 0.74), taken, body?.settle ?? 0.07);
+    if (body) tone.frequency.setTargetAtTime(pitch * 3 + (open - pitch * 3) * body.rest, taken, body.settle);
+    else if (seconds > 0.6) envelope.gain.setTargetAtTime(level * 0.95, start + 0.24, 0.3);
     envelope.gain.setTargetAtTime(0, end - release, release / 3.4);
     string.connect(tone).connect(envelope).connect(boxOf(to));
 
@@ -410,16 +413,18 @@ export const createCello = (kit: InstrumentKit): Instrument => {
     kit.run(hair, start, end + 0.05, [rosin, breath]);
 
     const extra: AudioNode[] = [tone, envelope];
-    if (seconds > 0.55) {
+    const trembles = note.body?.trembles ?? 0.3;
+    if (seconds > trembles + 0.25) {
       const hand = context.createOscillator();
       const depth = context.createGain();
       const speed = 5.4 + 0.35 * chance();
-      hand.frequency.setValueAtTime(speed * 0.92, start + 0.3);
-      hand.frequency.linearRampToValueAtTime(speed * 1.04, start + 1.4);
-      depth.gain.setValueAtTime(0, start + 0.3);
-      depth.gain.linearRampToValueAtTime(pitch * (12.5 + 1.5 * chance()) * 5.78e-4, start + 0.75);
+      const from = start + trembles;
+      hand.frequency.setValueAtTime(speed * 0.92, from);
+      hand.frequency.linearRampToValueAtTime(speed * 1.04, from + 1.1);
+      depth.gain.setValueAtTime(0, from);
+      depth.gain.linearRampToValueAtTime(pitch * (12.5 + 1.5 * chance()) * 5.78e-4, from + 0.45);
       hand.connect(depth).connect(string.frequency);
-      kit.run(hand, start + 0.3, end + 0.05, [depth]);
+      kit.run(hand, from, end + 0.05, [depth]);
     }
     kit.run(string, start, end + 0.05, extra);
   };
