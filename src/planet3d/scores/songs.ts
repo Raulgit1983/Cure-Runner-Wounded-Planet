@@ -65,7 +65,7 @@ const moonlightMountain = write({
     A1: ['h4 q3 | q2 q4 r', 'I | I', []],
     A2: ['h4 q3 | H2', 'I | iii', []],
     A3: ['q0 q2 q4 | H7', 'I | I', [[3, 'thorns']]],
-    A4: ['q5 q3 r | H0', 'II | I', []],
+    A4: ['q5 q1 r | H0', 'II | I', []],
     C1: ['q0 q2 r | q4 q2 r', 'I | iii', [[2, 'thorns']]],
     C2: ['q1 q3 r | H5', 'II | II', [[2, 'thorns']]],
     C3: ['q0 q2 r | q4 q5 r', 'I | vi', [[2, 'snag'], [5, 'thorns']]],
@@ -77,7 +77,7 @@ const moonlightMountain = write({
     a1: ['h4 q3 | q2 q4 r', 'I | I', [[5, 'thorns']]],
     a2: ['h4 q3 | H2', 'I | iii', [], { crowns: [3] }],
     a3: ['q0 q2 q4 | H7', 'I | I', [[3, 'snag']]],
-    a4: ['ee(5,4) q3 r | H0', 'II | I', [[2, 'thorns']]]
+    a4: ['ee(5,3) q1 r | H0', 'II | I', [[2, 'thorns']]]
   },
   form: 'A1 A2 A3 A4 R C1 C2 C3 C4 R B1 B2 B3 B4 R a1 a2 a3 a4 R B1 B2 B3 B4 a3 A4',
   theme: 'A1 A2 A3 A4'
@@ -90,11 +90,11 @@ const blackForest = write({
     A1: ['q0 ssss(0,1,2,3) h4 | q3 ee(2,1) h0', 'i | VII i', []],
     A2: ['q0 ssss(0,1,2,3) h4 | q3 ee(4,3) h1', 'i | IV VII', [[7, 'thorns']]],
     A3: ['ee(4,4) ee(5,6) h7 | q5 q4 h2', 'i | IV i', [[2, 'thorns']]],
-    A4: ['ssss(4,3,2,1) q0 q2 q1 | w0', 'i | i', []],
+    A4: ['ssss(4,3,2,1) q0 q2 q1 | w0', 'i VII | i', []],
     C1: ['h0 h4 | q3 q2 r q1', 'i | VII', [[6, 'snag']]],
     C2: ['h0 h7 | w4', 'i | v', [[2, 'thorns']], { crowns: [6] }],
     C3: ['h7 ssss(7,6,5,4) q5 | h4 h2', 'i IV | i', [[0]], { ledge: [-0.1, 3.8] }],
-    C4: ['ee(4,2) ee(3,1) q2 q1 | w0', 'i | i', []],
+    C4: ['ee(4,2) ee(3,1) q2 q1 | w0', 'i VII | i', []],
     B1: ['ess(0,0,1) q2 ess(2,2,3) q4 | h4 r q2', 'i | v i', [[6, 'thorns']]],
     B2: ['ess(4,4,3) q2 ess(3,3,2) q1 | h0 h4', 'i VII | i', [], { crowns: [4] }],
     B3: ['sse(0,1,2) sse(1,2,3) sse(2,3,4) q4 | h7 h4', 'i | i', [[4, 'snag']]],
@@ -111,7 +111,7 @@ const blackForest = write({
  */
 const chomper = write({
   chapter: 'chomper', mode: 2, root: 52, bpm: (60 * 8) / 4.9, meter: 4, beatsPerLap: 30,
-  lines: { M: ['q9 q8 h7 | q11 q12 h11', 'i | v', []] },
+  lines: { M: ['q9 q8 h7 | q11 q12 h11', 'i | III', []] },
   form: 'M',
   theme: 'M'
 });
