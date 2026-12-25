@@ -807,7 +807,7 @@ body::before {
 
 @keyframes hud-burst {
   0% { transform: scale(1); background: var(--panel); border-color: var(--panel-border); color: var(--ink); box-shadow: none; }
-  15% { transform: scale(1.15); background: #ffffff; border-color: #ffffff; color: #000000; box-shadow: 0 0 24px rgba(255, 255, 255, 0.8); }
+  15% { transform: scale(1.12); background: #45552f; border-color: #e6ff81; color: var(--ink); box-shadow: 0 0 18px rgba(230, 255, 129, 0.45); }
   100% { transform: scale(1); background: var(--panel); border-color: var(--panel-border); color: var(--ink); box-shadow: none; }
 }
 
@@ -1023,6 +1023,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #f3d779; outli
 .original-gallery__content { max-width: 680px; margin: auto; padding: max(20px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); }
 .original-gallery h1 { font-size: 34px; line-height: 1.12; letter-spacing: -0.03em; }
 .original-gallery__close { position: sticky; top: 12px; z-index: 1; }
+.original-gallery .editorial-button:not(.original-gallery__close) { display: block; width: 100%; margin-top: 12px; }
 .original-gallery__invitation { padding: 18px; background: #e4e7cc; border-left: 3px solid #496a53; }
 .original-gallery figure { margin: 28px 0; }
 .original-gallery img { display: block; width: 100%; height: auto; border-radius: 4px; }

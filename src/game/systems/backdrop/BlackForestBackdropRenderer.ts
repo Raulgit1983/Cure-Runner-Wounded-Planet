@@ -148,6 +148,9 @@ export class BlackForestBackdropRenderer implements StageBackdrop {
     this.sky = scene.add.graphics().setDepth(0);
     this.sky.fillGradientStyle(SKY_TOP, SKY_TOP, SKY_BOTTOM, SKY_BOTTOM, 1, 1, 1, 1);
     this.sky.fillRect(0, 0, width, height);
+    // A little past both edges, so the hit shake never bares the canvas behind.
+    this.sky.fillStyle(SKY_TOP, 1).fillRect(-6, -6, width + 12, 6);
+    this.sky.fillStyle(SKY_BOTTOM, 1).fillRect(-6, height, width + 12, 6);
 
     if (scene.textures.exists('black-forest-floor-v1')) {
       this.ground = scene.add.image(0, 100, 'black-forest-floor-v1')

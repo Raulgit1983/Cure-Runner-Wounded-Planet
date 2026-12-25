@@ -29,6 +29,8 @@ export class ChomperScene extends Phaser.Scene {
   private instruction!: Phaser.GameObjects.Text;
   private modal!: Phaser.GameObjects.Container;
   private pauseControl!: Phaser.GameObjects.Container;
+  private modalScrim!: Phaser.GameObjects.Rectangle;
+  private modalPanel!: Phaser.GameObjects.Graphics;
   private modalTitle!: Phaser.GameObjects.Text;
   private modalBody!: Phaser.GameObjects.Text;
   private modalAction!: Phaser.GameObjects.Text;
@@ -97,6 +99,13 @@ export class ChomperScene extends Phaser.Scene {
     } else if (this.textures.exists('chomper-arena-preview')) {
       this.add.image(0, 64, 'chomper-arena-preview').setOrigin(0).setDisplaySize(360, 540);
     }
+    // The plate ends at y = 604; it sinks into the night below instead of stopping.
+    const night = 0x070c18;
+    this.add.graphics().setDepth(0.02).fillGradientStyle(night, night, night, night, 0, 0, 1, 1)
+      .fillRect(0, 540, 360, 64).fillStyle(night, 1).fillRect(0, 604, 360, 36);
+    // The dive of the bite runs past the canvas: let the coil sink too, not get cut.
+    this.add.graphics().setDepth(3.4).fillGradientStyle(night, night, night, night, 0, 0, 1, 1)
+      .fillRect(0, 604, 360, 36);
     const floor = this.add.graphics();
     floor.fillStyle(0x192c32, 1).fillRoundedRect(222, R.groundY, 116, 18, 5);
     floor.lineStyle(2, 0xb9d6b9, 0.9).lineBetween(223, R.groundY, 337, R.groundY);
@@ -112,27 +121,29 @@ export class ChomperScene extends Phaser.Scene {
     this.hero = this.add.image(R.heroX, R.groundY + this.heroFootOffset, character.poses.main.key)
       .setOrigin(0.5, 1).setScale(this.heroScale).setDepth(3);
     this.ink = this.add.graphics().setDepth(2);
-    this.add.rectangle(180, 45, 360, 90, 0x070c18, 0.94).setDepth(4);
+    this.add.rectangle(180, 45, 360, 90, night, 0.94).setDepth(4);
+    this.add.graphics().setDepth(3.9).fillGradientStyle(night, night, night, night, 0.94, 0.94, 0, 0)
+      .fillRect(0, 90, 360, 34);
     this.text(20, 17, 'CHOMPER', 22, '#f3d779').setDepth(4);
     this.status = this.text(20, 52, '', 15, '#d5e5db').setDepth(4);
-    this.instruction = this.text(180, 104, '', 17, '#ffffff').setOrigin(0.5, 0).setDepth(4);
+    this.instruction = this.text(180, 95, '', 17, '#ffffff').setOrigin(0.5, 0).setDepth(4);
     this.pauseControl = this.button(302, 38, 78, 'Pausa', () => this.togglePause()).setDepth(5);
     this.text(180, 609, 'Toca para saltar · dos saltos', 15, '#bfcfc8').setOrigin(0.5).setDepth(4);
 
-    const scrim = this.add.rectangle(0, 0, 360, 640, 0x030711, 0.74).setOrigin(0).setInteractive();
+    const scrim = this.modalScrim = this.add.rectangle(0, 0, 360, 640, 0x030711, 0.46).setOrigin(0).setInteractive();
     scrim.on('pointerdown', (_p: unknown, _x: number, _y: number, event: Phaser.Types.Input.EventData) => event.stopPropagation());
-    const panel = this.add.rectangle(180, 320, 320, 380, 0x10212a, 1).setStrokeStyle(2, 0x6b9b92, 0.6);
-    this.modalTitle = this.text(180, 176, '', 28, '#f3d779').setOrigin(0.5);
-    this.modalBody = this.text(180, 225, '', 17, '#e1e9de').setOrigin(0.5, 0);
-    this.modalBody.setWordWrapWidth(272).setAlign('center').setLineSpacing(7);
-    const action = this.button(180, 407, 272, '', () => {
+    this.modalPanel = this.add.graphics();
+    this.modalTitle = this.text(180, 0, '', 26, '#f3d779').setOrigin(0.5);
+    this.modalBody = this.text(180, 0, '', 16, '#e1e9de').setOrigin(0.5, 0);
+    this.modalBody.setWordWrapWidth(290).setAlign('center').setLineSpacing(4);
+    const action = this.button(180, 540, 288, '', () => {
       if (this.lostPanelArmed()) this.primaryAction();
-    });
+    }, true);
     this.modalAction = action.list[1] as Phaser.GameObjects.Text;
-    const home = this.button(180, 468, 272, 'Volver al inicio', () => {
+    const home = this.button(180, 596, 288, 'Volver al inicio', () => {
       if (this.lostPanelArmed()) confirmExit(this, () => this.goHome());
     });
-    this.modal = this.add.container(0, 0, [scrim, panel, this.modalTitle, this.modalBody, action, home]).setDepth(10);
+    this.modal = this.add.container(0, 0, [scrim, this.modalPanel, this.modalTitle, this.modalBody, action, home]).setDepth(10);
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (logicalPointer(this, pointer).y > 120) this.jump();
@@ -309,8 +320,13 @@ export class ChomperScene extends Phaser.Scene {
     const panel = copy[mode];
     this.modal.setVisible(!!panel);
     if (panel) {
-      this.modalTitle.setText(panel[0]);
-      this.modalBody.setText(panel[1]);
+      // Low on the screen, so the child sees who is waiting, not a card over it.
+      const top = mode === 'ready' ? 342 : 372;
+      this.modalScrim.setAlpha(mode === 'ready' ? 0.4 : 1);
+      this.modalPanel.clear().fillStyle(0x101c26, 1).fillRoundedRect(20, top, 320, 632 - top, 20)
+        .lineStyle(1, 0x729489, 0.7).strokeRoundedRect(20, top, 320, 632 - top, 20);
+      this.modalTitle.setText(panel[0]).setY(top + 30);
+      this.modalBody.setText(panel[1]).setY(top + 54);
       this.modalAction.setText(panel[2]);
     }
   }
@@ -319,11 +335,11 @@ export class ChomperScene extends Phaser.Scene {
     return uiText(this, x, y, label, { fontFamily: UI_FONT_STACK, fontSize: `${size}px`, color }).setResolution(2);
   }
 
-  private button(x: number, y: number, width: number, label: string, action: () => void) {
+  private button(x: number, y: number, width: number, label: string, action: () => void, primary = false) {
     const plate = this.add.graphics();
-    plate.fillStyle(0x243c42, 1).fillRoundedRect(-width / 2, -24, width, 48, 12);
-    plate.lineStyle(1, 0x9ac9b5, 0.75).strokeRoundedRect(-width / 2, -24, width, 48, 12);
-    const text = this.text(0, 0, label, 16, '#f2edda').setOrigin(0.5);
+    plate.fillStyle(primary ? 0xe6ff81 : 0x243c42, 1).fillRoundedRect(-width / 2, -24, width, 48, 14);
+    plate.lineStyle(1, primary ? 0xf6ffd0 : 0x9ac9b5, primary ? 0.5 : 0.75).strokeRoundedRect(-width / 2, -24, width, 48, 14);
+    const text = this.text(0, 0, label, 16, primary ? '#14232d' : '#f2edda').setOrigin(0.5).setFontStyle('bold');
     const hit = this.add.rectangle(0, 0, width, 48, 0, 0).setInteractive({ useHandCursor: true });
     hit.on('pointerdown', (_p: unknown, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation(); action();

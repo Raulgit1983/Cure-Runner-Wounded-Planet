@@ -11,14 +11,16 @@ export const createPanelButton = (
   label: string,
   width: number,
   onPress: () => void,
-  fontSize = '15px'
+  fontSize = '15px',
+  /** The way onward: at most one per panel, solid like the welcome's "Jugar". */
+  primary = false
 ) => {
   const panel = scene.add.graphics();
-  panel.fillStyle(0x121a21, 0.94);
-  panel.lineStyle(2, 0xdde8cf, 0.16);
+  panel.fillStyle(primary ? 0xe6ff81 : 0x121a21, primary ? 1 : 0.94);
+  panel.lineStyle(2, primary ? 0xf6ffd0 : 0xdde8cf, primary ? 0.5 : 0.16);
   panel.fillRoundedRect(-width * 0.5, -23, width, 46, 14);
   panel.strokeRoundedRect(-width * 0.5, -23, width, 46, 14);
-  panel.fillStyle(0xf4ffd8, 0.03);
+  panel.fillStyle(primary ? 0xffffff : 0xf4ffd8, primary ? 0.16 : 0.03);
   // A sheen along the top edge, clear of the label. The radius may never exceed
   // half the height, or Phaser smears the shape.
   panel.fillRoundedRect(-width * 0.5 + 10, -19, width - 20, 8, 4);
@@ -27,9 +29,9 @@ export const createPanelButton = (
       fontFamily: 'Trebuchet MS, Verdana, sans-serif',
       fontSize: `${Math.max(15, parseFloat(fontSize))}px`,
       fontStyle: 'bold',
-      color: '#f7f6ec',
+      color: primary ? '#14232d' : '#f7f6ec',
       stroke: '#0a1015',
-      strokeThickness: 1,
+      strokeThickness: primary ? 0 : 1,
       align: 'center'
     })
     .setOrigin(0.5)

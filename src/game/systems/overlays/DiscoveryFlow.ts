@@ -92,7 +92,7 @@ export class DiscoveryFlow {
     );
     this.overlay.disableInteractive();
 
-    const built = this.createStage(width * 0.5, 312);
+    const built = this.createStage(width * 0.5, 258);
     this.stage = built.container;
     this.titleText = built.title;
     this.bodyText = built.body;
@@ -329,7 +329,8 @@ export class DiscoveryFlow {
       CONTINUE_BUTTON_LABEL,
       128,
       () => this.dismissFromButton(),
-      '11px'
+      '11px',
+      true
     );
     const homeButton = createPanelButton(
       this.scene,

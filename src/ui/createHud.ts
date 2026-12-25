@@ -258,7 +258,9 @@ export const createHud = (root: HTMLElement) => {
       notes?.classList.add('hud__notes--full-burst');
       count.textContent = 'LISTA';
       textOverrideUntil = now + 1100;
-    } else if (state.recoveryChances < lastRecoveryChances) {
+    } else if (state.recoveryChances < lastRecoveryChances && state.currentPulse < 1) {
+      // A spent reserve leaves partial air. A fresh run also clears the reserve,
+      // but at full air, and nothing was used then.
       notes?.classList.remove('hud__notes--pulse', 'hud__notes--full-burst');
       if (notes) void notes.offsetWidth;
       notes?.classList.add('hud__notes--full-burst');

@@ -37,6 +37,11 @@ const GLOW_HEIGHT = 248;
  * that per-frame read stays in the scene's hero block by design, so the two
  * reach targets and the contact-beat threshold have to be visible there too.
  */
+/** Where the found ingredient settles: beside the hero, clear of the panel. */
+const REWARD_REST_X = 112;
+const REWARD_REST_Y = 428;
+/** High enough that the panel ends above the hero's horns. */
+const PANEL_Y = 122;
 export const FINISH_HERO_REACH_X = FINISH_INGREDIENT_ZONE_X - 40;
 export const FINISH_HERO_REACH_Y = FINISH_REWARD_ZONE_Y + 120;
 export const FINISH_CONTACT_BEAT_AT = 0.58;
@@ -304,8 +309,8 @@ export class FinishFlow {
 
     this.reward
       .setPosition(
-        Phaser.Math.Linear(rewardSourceX, FINISH_REWARD_ZONE_X, rewardReveal),
-        Phaser.Math.Linear(rewardSourceY, FINISH_REWARD_ZONE_Y, rewardReveal) +
+        Phaser.Math.Linear(rewardSourceX, REWARD_REST_X, rewardReveal),
+        Phaser.Math.Linear(rewardSourceY, REWARD_REST_Y, rewardReveal) +
           Math.sin(time * 0.0036) * (0.9 + rewardReveal * 1.1)
       )
       .setAlpha(nextRewardAlpha)
@@ -378,7 +383,7 @@ export class FinishFlow {
     this.stageContainer
       .setAlpha(nextStageAlpha)
       .setScale(nextStageScale)
-      .setPosition(journeyConfig.logicalSize.width * 0.5, 146 - sequenceEase * 4);
+      .setPosition(journeyConfig.logicalSize.width * 0.5, PANEL_Y + 14 - sequenceEase * 4);
     this.continueStage
       .setAlpha(nextContinueAlpha)
       .setScale(nextContinueScale)
@@ -472,23 +477,23 @@ export class FinishFlow {
   private createFinishMessage(x: number, y: number) {
     const copy = STAGE_OVERLAY_COPY[this.stage.key];
     const panel = this.scene.add.graphics();
-    panel.fillStyle(0x101c26, 1).fillRoundedRect(-154, -104, 308, 346, 20);
-    panel.lineStyle(1, 0x729489, 0.7).strokeRoundedRect(-154, -104, 308, 346, 20);
-    const title = uiText(this.scene, 0, -78, copy.finishTitle, {
+    panel.fillStyle(0x101c26, 1).fillRoundedRect(-154, -104, 308, 318, 20);
+    panel.lineStyle(1, 0x729489, 0.7).strokeRoundedRect(-154, -104, 308, 318, 20);
+    const title = uiText(this.scene, 0, -81, copy.finishTitle, {
       fontSize: '14px', color: '#d6e6dd', align: 'center'
     }).setOrigin(0.5);
-    const label = uiText(this.scene, 0, -42, copy.finishLabel, {
+    const label = uiText(this.scene, 0, -52, copy.finishLabel, {
       fontSize: '22px', color: '#f2ffbe', align: 'center', wordWrap: { width: 274 }
     }).setOrigin(0.5);
-    const body = uiText(this.scene, 0, 16, copy.finishBody, {
+    const body = uiText(this.scene, 0, 4, copy.finishBody, {
       fontSize: '16px', color: '#fff5ea', align: 'center', wordWrap: { width: 268 }, lineSpacing: 4
     }).setOrigin(0.5);
-    const invitation = uiText(this.scene, 0, 92, copy.invitation, {
+    const invitation = uiText(this.scene, 0, 71, copy.invitation, {
       fontSize: '15px', color: '#cfe8d9', align: 'center', wordWrap: { width: 264 }, lineSpacing: 4
     }).setOrigin(0.5);
     const follows = this.stage.nextStage || this.stage.nextEncounter;
     const next = createPanelButton(this.scene, follows ? 'Seguir' : 'Abrir cartel', 132,
-      this.whenArmed(() => follows ? this.openContinuation() : this.showPoster()));
+      this.whenArmed(() => follows ? this.openContinuation() : this.showPoster()), '15px', true);
     const home = createPanelButton(this.scene, HOME_BUTTON_LABEL, 116, this.whenArmed(() => this.askToLeave()));
     const contribute = createPanelButton(this.scene, 'Contar mi idea', 268,
       this.whenArmed(() => openCollaborationMessage(this.stage.key, this.scene, {
@@ -497,8 +502,8 @@ export class FinishFlow {
             : this.stage.nextEncounter ? 'Conocer a Chomper' : 'Ver el final',
         action: () => follows ? this.openContinuation() : this.showPoster()
       })));
-    contribute.setPosition(0, 151);
-    next.setPosition(-65, 207); home.setPosition(70, 207);
+    contribute.setPosition(0, 126);
+    next.setPosition(-68, 180); home.setPosition(76, 180);
     return this.scene.add.container(x, y, [panel, title, label, body, invitation, contribute, next, home]);
   }
 

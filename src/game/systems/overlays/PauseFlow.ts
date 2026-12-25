@@ -67,6 +67,13 @@ export class PauseFlow {
     this.toggle();
   };
 
+  /** A call or a notification must not cost a hit: the run waits, paused, for the return. */
+  private readonly handleVisibility = () => {
+    if (document.hidden && !this.pauseOpen) {
+      this.toggle();
+    }
+  };
+
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly host: PauseFlowHost
@@ -91,12 +98,16 @@ export class PauseFlow {
       }
     );
     this.overlay.disableInteractive();
-    this.pauseStage = this.createPauseStage(width * 0.5, 306);
-    this.helpStage = this.createHelpStage(width * 0.5, 304);
+    this.pauseStage = this.createPauseStage(width * 0.5, 246);
+    this.helpStage = this.createHelpStage(width * 0.5, 250);
 
     if (typeof window !== 'undefined') {
       window.addEventListener('mateo:pause-request', this.handlePauseRequest as EventListener);
       window.addEventListener('keydown', this.handlePauseKeyDown);
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibility);
     }
   }
 
@@ -171,6 +182,10 @@ export class PauseFlow {
     if (typeof window !== 'undefined') {
       window.removeEventListener('mateo:pause-request', this.handlePauseRequest as EventListener);
       window.removeEventListener('keydown', this.handlePauseKeyDown);
+    }
+
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibility);
     }
 
     this.pauseOpen = false;
@@ -330,7 +345,8 @@ export class PauseFlow {
       CONTINUE_BUTTON_LABEL,
       128,
       () => this.close(true),
-      '11px'
+      '11px',
+      true
     );
     const helpButton = createPanelButton(this.scene, HELP_BUTTON_LABEL, 128, () => this.openHelp(), '11px');
     const replayButton = createPanelButton(

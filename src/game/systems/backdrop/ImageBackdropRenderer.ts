@@ -160,6 +160,15 @@ export const IMAGE_BACKDROP_PLANS: Partial<Record<JourneyBackdropKind, ImageBack
   }
 };
 
+/** Logical px drawn past the canvas edge; the hit shake moves the camera about 2. */
+const EDGE_BLEED = 6;
+/** The floor starts this light at the ground line and reaches full strength below. */
+const FLOOR_TOP_SHARE = 0.55;
+/** The band's blurred mirror lands slightly darker than the canvas row it meets (measured). */
+const BAND_FLOOR_SHARE = 0.95;
+/** (paper - veil) / (floored paper - veil), for Wounded Planet's plate at the seam. */
+const PAPER_VEIL_GAIN = 2.9;
+
 /** Long enough that the plate's top edge reads as night, not as a line. */
 const TOP_FEATHER = 52;
 
@@ -170,6 +179,7 @@ export class ImageBackdropRenderer implements StageBackdrop {
   private readonly moonGeometryMask?: Phaser.Display.Masks.GeometryMask;
   private readonly terrain?: Phaser.GameObjects.Graphics;
   private readonly plate: Phaser.GameObjects.Image;
+  private readonly bleed?: Phaser.GameObjects.Image;
   private readonly arcs?: Phaser.GameObjects.Image;
   /** Second, barely larger pass over the arcs — the "gone over twice" weight. */
   private readonly arcsWeight?: Phaser.GameObjects.Image;
@@ -206,7 +216,7 @@ export class ImageBackdropRenderer implements StageBackdrop {
 
     this.page = scene.add.graphics().setDepth(-0.1);
     this.page.fillStyle(plan.pageColor, 1);
-    this.page.fillRect(0, 0, this.view.width, this.view.height);
+    this.page.fillRect(-EDGE_BLEED, -EDGE_BLEED, this.view.width + EDGE_BLEED * 2, this.view.height + EDGE_BLEED * 2);
 
     // One scale for both axes, straight from the pure layout — this is the line
     // that guarantees the drawing is never stretched.
@@ -215,6 +225,17 @@ export class ImageBackdropRenderer implements StageBackdrop {
       .setOrigin(0.5)
       .setScale(this.layout.scale)
       .setDepth(0);
+
+    if (!plan.plate.focalFrame) {
+      // The paper carries on past the top edge (its own mirror, like the band
+      // outside), so the hit shake never bares a dark line across it.
+      this.bleed = scene.add
+        .image(this.view.width / 2, this.layout.centerY - this.layout.height, plan.plate.textureKey)
+        .setOrigin(0.5)
+        .setScale(this.layout.scale)
+        .setFlipY(true)
+        .setDepth(-0.05);
+    }
 
     if (plan.overlay && scene.textures.exists(plan.overlay.textureKey)) {
       // The cut-out is mapped onto the plate's exact on-screen rect, so it pans
@@ -252,15 +273,22 @@ export class ImageBackdropRenderer implements StageBackdrop {
     const edgePlate = plan.plate.focalFrame
       ? undefined
       : (scene.textures.get(plan.plate.textureKey).getSourceImage() as CanvasImageSource);
+    // The floor's gradient runs a little past the canvas; this is its strength at the seam.
+    const floorDepth = this.view.height - runnerConfig.visual.groundLineY;
+    const seamFloorAlpha =
+      plan.floor.fillAlpha * (FLOOR_TOP_SHARE + (1 - FLOOR_TOP_SHARE) * (floorDepth / (floorDepth + 20)));
     showStageAmbience({
       topColor: plan.pageColor,
       bottomColor: plan.pageColor,
       plate: edgePlate,
-      floor: { color: plan.floor.fillColor, alpha: plan.floor.fillAlpha },
+      floor: { color: plan.floor.fillColor, alpha: seamFloorAlpha * BAND_FLOOR_SHARE },
       veil: {
         color: plan.veil.color,
         topShare: BACKDROP_GRADE_SHAPE.topAlpha,
-        bottomShare: BACKDROP_GRADE_SHAPE.playAlpha * (1 - plan.floor.fillAlpha)
+        // The band is veiled after its floor, the canvas before it, and over a
+        // floor there is less light left to take: hence the larger share on paper.
+        bottomShare:
+          BACKDROP_GRADE_SHAPE.playAlpha * (1 - seamFloorAlpha) * (edgePlate ? PAPER_VEIL_GAIN : 1)
       }
     });
     if (plan.plate.focalFrame) {
@@ -337,6 +365,7 @@ export class ImageBackdropRenderer implements StageBackdrop {
     this.destroyed = true;
     this.scene.tweens.killTweensOf(this.plate);
     this.plate.destroy();
+    this.bleed?.destroy();
     this.arcs?.destroy();
     this.arcsWeight?.destroy();
     this.veil.destroy();
@@ -387,6 +416,8 @@ export class ImageBackdropRenderer implements StageBackdrop {
    */
   private paintGrade() {
     this.veil.clear();
+    this.veil.fillStyle(this.plan.veil.color, BACKDROP_GRADE_SHAPE.topAlpha);
+    this.veil.fillRect(-2, -EDGE_BLEED, this.view.width + 4, EDGE_BLEED);
     this.veil.fillStyle(this.plan.veil.color, 1);
 
     depthRampBands(
@@ -430,8 +461,8 @@ export class ImageBackdropRenderer implements StageBackdrop {
       fillColor,
       fillColor,
       fillColor,
-      fillAlpha * 0.55,
-      fillAlpha * 0.55,
+      fillAlpha * FLOOR_TOP_SHARE,
+      fillAlpha * FLOOR_TOP_SHARE,
       fillAlpha,
       fillAlpha
     );

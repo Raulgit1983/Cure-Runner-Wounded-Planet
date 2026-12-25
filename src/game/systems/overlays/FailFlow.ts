@@ -68,7 +68,7 @@ export class FailFlow {
       .setDepth(6.61)
       .setAlpha(0)
       .setVisible(false);
-    this.stage = this.createStage(width * 0.5, 316);
+    this.stage = this.createStage(width * 0.5, 264);
   }
 
   /** Dual-role read: consulted by finish/discovery/shark/hit-reaction/guidance gates across the scene. */
@@ -80,7 +80,8 @@ export class FailFlow {
   update() {
     const targetAlpha = this.resolved ? 1 : 0;
     const targetScale = this.resolved ? 1 : 0.92;
-    const targetY = this.resolved ? 308 : 316;
+    // Ends above the running hero, so nobody is hidden by their own message.
+    const targetY = this.resolved ? 256 : 264;
 
     this.stage
       .setAlpha(Phaser.Math.Linear(this.stage.alpha, targetAlpha, 0.16))
@@ -258,7 +259,8 @@ export class FailFlow {
       REPLAY_BUTTON_LABEL,
       128,
       () => this.requestRestart(),
-      '11px'
+      '11px',
+      true
     );
     const homeButton = createPanelButton(
       this.scene,
