@@ -216,7 +216,8 @@ export const createSlab = (): BufferGeometry => {
   const builder = new GeometryBuilder();
   const top = new Color('#d8eff1');
   const lip = new Color('#b9e2dc');
-  const under = new Color('#2b4753');
+  // Seen from the path while the ledge is still over the curve: never a black hole.
+  const under = new Color('#7397a3');
   const outline: Array<[number, number]> = [[-0.5, -0.5], [-0.12, -0.6], [0.5, -0.52], [0.5, 0.42], [0.2, 0.6], [-0.5, 0.5]];
   const thick = 0.17;
   const face = (points: Vector3[], colour: Color, along: number) => {

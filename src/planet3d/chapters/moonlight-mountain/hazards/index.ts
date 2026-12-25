@@ -80,6 +80,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms, swi
             colour = pencilLight(vColour * (0.94 - marks.x * 0.22), n, view, marks);
             vec3 seen = mirrored(vWorld, reflect(-view, n), 0.34);
             colour = mix(colour, seen, step(0.9, vAlong) * 0.34);
+            colour += vColour * 0.34 * step(vAlong, 0.1) * (1.0 - marks.x * 0.4);
             colour += uCore * (safe * (0.16 + 0.16 * uMoonBeat) + 0.03) * step(0.5, vAlong);
           }
           gl_FragColor = vec4(colour, 1.0);

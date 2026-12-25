@@ -181,12 +181,12 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           if (vKind < 0.5) {
             vec3 albedo = vColour * (1.18 + texture2D(uPatina, paper * 0.4).r * 0.34) * (1.0 - marks.x * 0.26 - fine.x * 0.12);
             // His plate is blue on the left tip and violet below.
-            albedo = mix(albedo, albedo * mix(vec3(1.30, 1.0, 1.62), vec3(0.72, 1.06, 1.75), smoothstep(-0.05, -0.32, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.85);
-            colour = pencilLight(albedo, n, view, marks) * (1.0 + 0.22 * uProgress);
+            albedo = mix(albedo, albedo * mix(vec3(1.16, 0.84, 1.62), vec3(0.56, 0.98, 1.74), smoothstep(-0.05, -0.32, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.95);
+            colour = pencilLight(albedo, n, view, marks) * (1.0 + 0.04 * uProgress);
             // One more face catches the moon with every quarter of light.
             float quarter = floor(vFace.x * 4.0) * 0.25 + 0.16;
             float caught = smoothstep(quarter, quarter + 0.14, uProgress) * step(0.45, fract(vFace.x * 7.0));
-            colour += uMoonlight * albedo * caught * (0.55 + 0.30 * uMoonBeat);
+            colour += uMoonlight * albedo * caught * (0.34 + 0.36 * uMoonBeat);
             vec3 width = fwidth(vEdge) + 0.0001;
             vec3 lines = smoothstep(width * 1.9, width * 0.7, vEdge);
             float line = max(lines.x, max(lines.y, lines.z)) * (0.45 + 0.55 * smoothstep(0.1, 0.5, fine.x + 0.25));

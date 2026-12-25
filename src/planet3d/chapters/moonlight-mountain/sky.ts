@@ -70,7 +70,7 @@ export const createMountainSky = ({ uniforms, disposer }: Kit, own: MountainUnif
             colour = mix(colour, uSkyTop, smoothstep(0.02, 0.42, h));
             colour = mix(uSkyGlow, colour, smoothstep(-0.95, -0.30, h));
             // Fields of violet and blue, laid side by side as in his plate.
-            colour = mix(colour, colour * vec3(1.16, 0.92, 1.22), smoothstep(0.50, 0.78, broad) * (0.35 + 0.65 * uProgress));
+            colour = mix(colour, colour * vec3(1.10, 0.80, 1.20), smoothstep(0.50, 0.78, broad) * (0.35 + 0.65 * uProgress));
             colour = mix(colour, uCloud, smoothstep(0.62, 0.92, wash * 0.55 + broad * 0.5) * 0.22 * smoothstep(0.5, 0.1, abs(height)));
             float away = acos(clamp(dot(dir, uMoonAt), -1.0, 1.0));
             colour += uSkyGlow * (exp(-away * 5.0) * (0.24 + 0.09 * uMoonBeat) + exp(-away * 1.9) * 0.08);
