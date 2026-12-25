@@ -55,7 +55,7 @@ const PREPARE_AT = [0.35, 0.65, 0.95] as const;
  * Where the shark goes, added to his own flight: across, up. He never covers a
  * sign, the note or Chomper's face.
  */
-const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.65], rest: [-2.0, 0.1] } as const;
+const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.65], aside: [0.85, 0.3], 'aside-wide': [-1.5, 0.2], rest: [-2.0, 0.1] } as const;
 
 export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const { stage, kit, chapter, layer, calm } = host;
@@ -239,7 +239,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       songFrom = from;
       songBeats = last.beat + last.beats;
       lastBar = -1;
-      songLights.write(song, homesFor(rig.camera));
+      songLights.write(song, homesFor(rig.camera), rig.camera.aspect < 1);
       shownBeat = clock.beats - from;
       restSeconds = Math.max(REST_SECONDS, ((from + songBeats - clock.beats) * 60) / written.bpm);
       host.music()?.finale(from, song);
@@ -356,11 +356,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     const near = !begun ? 0 : over === 'won' ? 0.75 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
     const place = !begun || settingOff > 0
       ? (rig.entry > 0.4 && rig.opening < 0.2 ? 'entry' : 'free')
-      // He comes down beside them once the camera has made room.
-      : over === 'won' ? (quietTime > 4.2 ? 'rest' : 'free')
+      // First he makes room for the note over the hero and for the world that rises
+      // behind them; he comes down on the other side once that one is up.
+      : over === 'won' ? (calm() ? shownBeat >= 0 : quietTime > 4.2) ? 'rest' : rig.camera.aspect > 1.2 ? 'aside-wide' : 'aside'
       // Out of the way before the jaws come back and the note comes out.
       : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
-    const drift = 1 - Math.exp(-seconds * 3.5);
+    // Reduced motion: his new place comes with the next picture, not by flying there.
+    const drift = calm() && place === 'rest' ? 1 : 1 - Math.exp(-seconds * 3.5);
     const { position } = shark.node;
     position.x += (SHARK_PLACES[place][0] - position.x) * drift;
     // He rises with every jump; over the note there is room for half of it only.

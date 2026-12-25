@@ -12,7 +12,10 @@ import { fourSongs } from '../../scores/fourSongs';
 export interface GatheringBead {
   /** 0 under the horizon, 1 in its place in the sky. */
   up: number;
-  /** 0 asleep, 1 with all its light: the share of its own tune already heard. */
+  /**
+   * 0 asleep, 1 with all its light: the share of its own tune already heard. Every one
+   * of them may light up: nobody comes to this shore without having finished the three.
+   */
   light: number;
   /** Swells with every note that is its own, and with all of the last tune. */
   ring: number;

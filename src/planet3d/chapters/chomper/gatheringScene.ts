@@ -58,7 +58,7 @@ const AHEAD = 0.6;
 const SHARK_AWAY = 2.45;
 
 /** Everybody fits between these two, and this much of the sky over them. */
-const CAST = { left: -4.35, right: 5.2, tall: 5.6 };
+const CAST = { left: -4.65, right: 5.35, tall: 5.6 };
 const FOV = 40;
 /** From the group to the lens: a little from the left and from above. */
 const FROM = new Vector3(-0.14, 0.13, 1).normalize();
@@ -130,6 +130,8 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
     if (turned) back.pose();
   };
   let asked = 0;
+  /** Held until the shore is left, so that the browser keeps them. */
+  const drawings: HTMLImageElement[] = [];
   let gone = false;
   disposer.onDispose(() => {
     gone = true;
@@ -152,6 +154,13 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
       else keep(made);
     }),
     () => {
+      // The poster opens on their drawings: fetched now, they are there in its first picture.
+      for (const { poses } of listSelectableCharacters()) {
+        const drawing = new Image();
+        drawing.src = poses.finishAwakened?.url ?? poses.main.url;
+        drawing.decode().catch(() => undefined);
+        drawings.push(drawing);
+      }
       addBack(HERO, stage.hero);
       const made = createBeads(own);
       beads = beadWorlds.map((world, index) => ({ bead: made[chapterOrder.indexOf(world)], index }));

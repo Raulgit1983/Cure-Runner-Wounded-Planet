@@ -21,8 +21,8 @@ import { fourSongs } from '../../scores/fourSongs';
  */
 export interface SongLights {
   readonly node: Group;
-  /** Lays the song out; nothing shines yet. */
-  write(notes: readonly EndingNote[], homeOf: (line: number) => TuneHome): void;
+  /** Lays the song out; nothing shines yet. `upright`: the screen is taller than wide. */
+  write(notes: readonly EndingNote[], homeOf: (line: number) => TuneHome, upright: boolean): void;
   clear(): void;
   /** `beat`: how far the song is. */
   update(beat: number, camera: PerspectiveCamera, calm: boolean): void;
@@ -43,6 +43,8 @@ const LINES = fourSongs.map(({ from }) => from);
 const LINE_BEATS = 8;
 /** The strip of sky where every tune is written, in halves of the screen. */
 const STRIP = { low: 0.74, high: 0.9 };
+/** Lower on an upright phone: the camera of the phone covers the middle of its upper edge. */
+const STRIP_UPRIGHT = { low: 0.7, high: 0.85 };
 /** Beats the lights of a tune need to reach their world. */
 const SETTLE = 2;
 
@@ -147,7 +149,8 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
 
   return {
     node,
-    write(notes, homeOf) {
+    write(notes, homeOf, upright) {
+      const strip = upright ? STRIP_UPRIGHT : STRIP;
       const last = notes[notes.length - 1];
       const total = last.beat + last.beats;
       const starts = LINES.filter((beat) => beat < total);
@@ -165,7 +168,7 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
         // The last tune is the end of the song: it stays.
         const leaves = line === starts.length - 1 ? 1e6 : end + 0.05 * (i - notes.indexOf(own[0]));
         const x = -0.76 + (1.52 * (beat - starts[line])) / LINE_BEATS + 0.06;
-        const y = mix(STRIP.low, STRIP.high, (midi - low) / Math.max(1, high - low));
+        const y = mix(strip.low, strip.high, (midi - low) / Math.max(1, high - low));
         const its = homeOf(line);
         place.setXYZ(i, x, y, 0);
         sound.setXYZ(i, beat, beats, lead ? 1 : 0);
