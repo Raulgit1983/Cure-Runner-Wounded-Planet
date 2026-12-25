@@ -312,8 +312,10 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     const far = 1 + 1.25 * rig.opening;
     hero.scale = far;
     shark.scale = far * (rig.opening > 0 ? 1 : 0.8);
-    // He stays by the hero: the air ahead belongs to Chomper.
-    shark.closeness = 0.62 * (1 - rig.opening);
+    // By the hero while the danger is low, higher when the ink passes over him
+    // or a note needs the room.
+    const near = !begun ? 0 : over === 'won' ? 0.3 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
+    shark.closeness += (near * (1 - rig.opening) - shark.closeness) * (1 - Math.exp(-seconds * 5));
   };
 
   const attack = (phase: string, kind: string) => () => seen.phase === phase && seen.attack === kind && seen.phaseProgress > 0.45;
@@ -354,7 +356,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     step,
     place(seconds) {
       const { value: time } = kit.uniforms.uTime;
-      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, resting: over === 'won' ? quietTime : -1 });
+      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1 });
       const show = meeting.left > 0 || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
       notes.update(course, 0, time, kit.uniforms.uPulse.value, rig.camera, calm());

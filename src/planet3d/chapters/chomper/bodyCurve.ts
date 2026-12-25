@@ -45,13 +45,13 @@ const SIZE = 0.87 / 89;
 const drawn = DRAWN.map(([x, y], i): Spot => {
   const across = (393 - x) * SIZE;
   const towards = i < 5 ? (5 - i) * 0.17 : i > 18 ? (i - 18) * 0.12 : 0;
-  return [COIL[0] + across * 0.8, COIL[1] + (767 - y) * SIZE, COIL[2] - across * 0.45 + towards];
+  return [COIL[0] + across * 0.76, COIL[1] + (767 - y) * SIZE, COIL[2] - across * 0.45 + towards];
 });
 const redAtRest = drawn.slice(0, COIL_POINT + 1);
 const goldAtRest = drawn.slice(COIL_POINT);
 
 /** Down beside the coil: the head that is not acting makes room. */
-const goldAside: readonly Spot[] = [COIL, [2.95, -0.35, -1.0], [3.1, 0.35, -0.55], [3.55, 0.95, -0.35], [3.75, 1.3, 0.1], [3.45, 1.35, 0.55]];
+const goldAside: readonly Spot[] = [COIL, [2.85, -0.45, -1.1], [2.95, 0.25, -0.75], [3.5, 0.95, -0.6], [4.15, 1.2, -0.3], [4.3, 0.85, 0.15], [3.95, 0.45, 0.4]];
 const redBack: readonly Spot[] = [
   [4.5, 3.9, -1.7], [4.95, 4.25, -2.1], [5.35, 3.95, -2.5], [5.4, 3.3, -2.7], [5.05, 2.7, -2.7], [4.75, 2.05, -2.6],
   [4.95, 1.3, -2.6], [5.1, 0.6, -2.55], [4.75, 0, -2.35], [4.1, -0.15, -2.0], COIL
@@ -92,7 +92,7 @@ export const poses = {
   ),
   /** On the entry screen he leans down to see who has come. */
   curious: pose(
-    [[1.75, 3.0, -2.9], [2.45, 3.25, -3.1], [3.25, 3.7, -3.2], [4.1, 3.6, -3.1], [4.7, 2.8, -2.9], [4.8, 1.8, -2.7], [4.9, 0.8, -2.6], [4.5, 0, -2.3], COIL],
+    [[1.8, 2.25, -2.9], [2.45, 2.75, -3.15], [3.2, 3.4, -3.25], [4.1, 3.5, -3.1], [4.7, 2.8, -2.9], [4.8, 1.8, -2.7], [4.9, 0.8, -2.6], [4.5, 0, -2.3], COIL],
     [COIL, [2.95, -0.35, -1.2], [3.2, 0.3, -0.9], [3.6, 0.9, -0.8], [3.7, 1.35, -0.6], [3.35, 1.5, -0.3]]
   ),
   /** Won: he curls up and rests, both heads on his own coils. */

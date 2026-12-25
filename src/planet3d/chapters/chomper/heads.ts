@@ -20,8 +20,8 @@ export interface ChomperHead {
   pose(): void;
 }
 
-const GOLD_DEEP = '#a8842a';
-const GOLD_LIGHT = '#eac650';
+const GOLD_DEEP = '#c2952a';
+const GOLD_LIGHT = '#ffd95e';
 const FANG = '#d9b53c';
 const FANG_TIP = '#f7e59a';
 
@@ -158,7 +158,7 @@ const sickle = (builder: ToyBuilder, line: readonly Point[], width: readonly num
     path,
     profile: (t) => [along(width, t), 0.03 + 0.075 * along([1, 1.15, 1, 0.7, 0], t)],
     sides: 8,
-    paint: (t, theta) => mixInk(GOLD_DEEP, GOLD_LIGHT, 0.35 + t * 0.35 + 0.35 * Math.cos(theta) * inside),
+    paint: (t, theta) => mixInk(GOLD_DEEP, GOLD_LIGHT, 0.62 + t * 0.25 + 0.3 * Math.cos(theta) * inside),
     depth: v(1, 0, 0)
   });
   for (const t of teeth) {
@@ -192,11 +192,11 @@ export const createGoldHead = (kit: Kit): ChomperHead => {
   builder.block({ a: 0.24, b: 0.25, c: 0.3, n: 2.6 }, 3, () => new Color('#237c7f'), v(0, 0, -0.16));
   builder.block({ a: 0.18, b: 0.19, c: 0.16, n: 2.4 }, 3, (p) => mixInk('#8a6b22', '#c9a43a', 0.5 + p.y * 2), v(0, 0.02, 0.08));
   builder.bone = 1;
-  sickle(builder, [[0.02, 0.08], [-0.12, 0.38], [-0.17, 0.7], [-0.03, 1.0], [0.26, 1.1], [0.55, 0.98], [0.7, 0.76]], [0.08, 0.14, 0.165, 0.145, 0.085, 0.005], [0.4, 0.55, 0.7], 1);
+  sickle(builder, [[0.02, 0.08], [-0.16, 0.4], [-0.22, 0.78], [-0.08, 1.12], [0.22, 1.25], [0.52, 1.14], [0.68, 0.9]], [0.08, 0.14, 0.165, 0.145, 0.085, 0.005], [0.4, 0.55, 0.7], 1);
   builder.bone = 2;
   // The loop: two thin sickles that meet at the tip, hollow between them.
-  sickle(builder, [[0.08, 0.05], [0.24, 0.34], [0.52, 0.55], [0.82, 0.63], [1.18, 0.56]], [0.07, 0.1, 0.11, 0.085, 0.005], [0.42, 0.62], 1);
-  sickle(builder, [[0.1, 0.0], [0.34, -0.03], [0.62, 0.1], [0.84, 0.32], [1.0, 0.54]], [0.05, 0.07, 0.08, 0.065, 0.005], [0.45, 0.7], -1);
+  sickle(builder, [[0.08, 0.05], [0.2, 0.38], [0.5, 0.64], [0.86, 0.72], [1.26, 0.6]], [0.07, 0.1, 0.11, 0.085, 0.005], [0.5], 1);
+  sickle(builder, [[0.1, 0.0], [0.38, -0.06], [0.72, 0.06], [0.96, 0.3], [1.1, 0.56]], [0.05, 0.07, 0.08, 0.065, 0.005], [0.55], -1);
   builder.bone = 3;
   sickle(builder, [[0.02, -0.04], [0.02, -0.34], [0.2, -0.62], [0.5, -0.72], [0.78, -0.58], [0.93, -0.32], [0.92, -0.04]], [0.07, 0.13, 0.16, 0.145, 0.09, 0.005], [0.42, 0.58, 0.74], -1);
 

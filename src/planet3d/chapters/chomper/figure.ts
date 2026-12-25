@@ -26,6 +26,8 @@ export interface FigureView {
   heroHeight: number;
   /** 1 in the opening shot: seen from far away he is larger, and beside the hero. */
   far: number;
+  /** A low, wide screen has no room for more height. */
+  wide: boolean;
   /** Seconds since the last note, -1 before. */
   resting: number;
 }
@@ -53,7 +55,7 @@ interface Act {
 }
 const head = (open: number, aim: number, pitch = 0, roll = 0, glow = 0, shade = 1): HeadAct => ({ open, aim, pitch, roll, glow, shade });
 /** The other head while one acts: lower, half shut, a little in the dark. */
-const goldWaits = head(0.6, 1.1, 0.2, 0, 0, 0.82);
+const goldWaits = head(0.85, 1.1, 0.02, 0, 0, 0.94);
 const redWaits = head(0.35, 0.35, 0.3, 0.1, 0, 0.78);
 
 const acts = {
@@ -71,7 +73,7 @@ const acts = {
   biteSpent: { pose: poses.redSpent, rate: 5.5, red: head(0.55, 0.35, 0.45, -0.2), gold: head(0.85, 1.05, 0.05) },
   /** Won. First both turn to us; then they lie down. */
   still: { pose: poses.rest, rate: 3, red: head(0.6, 0.02, 0.1), gold: head(0.6, 0.12, 0.05) },
-  asleep: { pose: poses.asleep, rate: 1.7, red: head(0.06, 0.3, 0.2, 0.14, 0, 0.9), gold: head(0.12, 0.42, 0.28, -0.1, 0, 0.9) }
+  asleep: { pose: poses.asleep, rate: 1.7, red: head(-0.08, 0.55, 0.12, 0.5, 0, 0.92), gold: head(0.05, 0.6, 0.15, -1.25, 0, 0.92) }
 } satisfies Record<string, Act>;
 
 /** The jaws reach this far in front of the ball: they, not it, are the danger. */
@@ -192,8 +194,9 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
       const { seconds, time, calm } = view;
       const act = choose(s, view);
       node.rotation.y = -0.95 * view.far;
-      node.scale.setScalar(1 + 0.45 * view.far);
-      node.position.y = -PLANET_RADIUS * 0.45 * view.far;
+      const grown = (view.wide ? -0.15 : 0.45) * view.far;
+      node.scale.setScalar(1 + grown);
+      node.position.y = -PLANET_RADIUS * grown;
       if (seconds > 0) {
         const rate = calm ? act.rate * 0.7 : act.rate;
         for (let i = 0; i < points.length; i += 1) spring(points, speeds, i, act.pose[i], rate, seconds);

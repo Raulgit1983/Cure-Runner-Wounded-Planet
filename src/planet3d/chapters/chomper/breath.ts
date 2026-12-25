@@ -88,7 +88,10 @@ const createLane = ({ uniforms, disposer }: Kit) => {
               float tooth = abs(fract(vAhead * 2.2) - 0.5) * 2.0;
               shape = smoothstep(0.0, 0.08, side - tooth * 0.72) * smoothstep(1.0, 0.94, side);
             }
-            if (uKind > 1.5) shape = smoothstep(1.0, 0.80, side) * (0.55 + 0.45 * smoothstep(0.72, 0.8, side));
+            // A drawn ring on the ground: here he may stay.
+            float round = length(vec2(vAt.x * 2.0 - 1.0, side));
+            float ring = smoothstep(0.80, 0.86, round) * smoothstep(1.0, 0.94, round);
+            if (uKind > 1.5) shape = ring + 0.28 * smoothstep(0.84, 0.5, round);
             float filled = smoothstep(uFill + 0.02, uFill - 0.02, vAt.x);
             vec3 ink = mix(vec3(0.60, 0.36, 0.86), vec3(1.0, 0.97, 0.90), uPale);
             float ends = smoothstep(0.0, 0.03, vAt.x) * smoothstep(1.0, 0.94, vAt.x);
@@ -209,14 +212,14 @@ export const createBreath = (kit: Kit): Breath => {
       if (calmBand.mesh.visible) {
         const { own } = calmBand;
         const at = own.uLane.value;
-        at[0] = 0.85;
-        at[1] = -0.85;
+        at[0] = 1.12;
+        at[1] = -1.12;
         at[2] = 0.045;
-        at[3] = 0.62;
+        at[3] = 0.8;
         own.uKind.value = 2;
         own.uFill.value = 1.1;
         own.uPale.value = 1;
-        own.uAlpha.value = 0.4 * (warning ? smoothstep(0.1, 0.35, s.phaseProgress) : 1 - smoothstep(0.75, 1, s.phaseProgress));
+        own.uAlpha.value = 0.7 * (warning ? smoothstep(0.1, 0.35, s.phaseProgress) : 1 - smoothstep(0.75, 1, s.phaseProgress));
       }
 
       // ---------------------------------------------------- gathering, dripping
