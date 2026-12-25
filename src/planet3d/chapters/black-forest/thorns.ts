@@ -80,7 +80,7 @@ export const createHanging = () => {
   builder.loft({
     path: arch,
     profile: (t) => {
-      const w = (0.3 * (1 - t) + 0.05) * (1 + 0.09 * Math.sin(t * 25));
+      const w = (0.34 * (1 - t) ** 0.85 + 0.008) * (1 + 0.09 * Math.sin(t * 25));
       return [w, w];
     },
     sides: 8,
