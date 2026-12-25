@@ -1,9 +1,10 @@
+import type { PlayableCharacterId } from '@/game/content/playableCharacters';
+import type { MoodTrack } from '../../contracts';
 import type { Mood } from '../../content/worldConfig';
-import type { PlanetSkin } from '../../world/planetWorld';
 
 /**
- * Placeholder: the first world's ball in slate and moonlight. The three moods
- * are the final ones of the art direction and can stay.
+ * The colours of Moonlight Mountain. Asleep it is the teal night of the painted
+ * plate; awake it becomes the violet of the one Mateo coloured himself.
  */
 const sleeping: Mood = {
   skyTop: '#1b2e31', skyMid: '#395054', skyLow: '#577475', skyGlow: '#728f8c', cloud: '#7ea29f',
@@ -22,10 +23,33 @@ const awake: Mood = {
   key: '#fff6e2', keyIntensity: 1, rimIntensity: 1.1, fillSky: '#92a6d0', fillGround: '#45466a', atmosphere: '#c3cff2', stars: 0.45
 };
 
-export const skin: PlanetSkin = {
-  palette: {
-    panel: '#6f949c', panelDeep: '#35454b', panelAwake: '#9cc9cf', strut: '#c4d6d6', hub: '#93b1b6', core: '#8ff0cf',
-    root: '#496769', rootLight: '#88ada9', moss: '#6fa3ad', mossDeep: '#3f585c', rust: '#4a6b7c', bandage: '#cfdcd8', ink: '#1b2e31'
-  },
-  moods: { moods: { sleeping, waking, awake }, stops: [[0, 'sleeping'], [0.12, 'sleeping'], [0.5, 'waking'], [0.88, 'awake'], [1, 'awake']] }
+export const moods: MoodTrack = {
+  moods: { sleeping, waking, awake },
+  stops: [[0, 'sleeping'], [0.12, 'sleeping'], [0.5, 'waking'], [0.88, 'awake'], [1, 'awake']]
+};
+
+export const palette = {
+  /** Pencil line around everything in this world. */
+  ink: '#16232a',
+  /** The plates he runs on, and the dark between them. */
+  slate: ['#35454b', '#3b4d53', '#304046', '#3f5358', '#33464f'],
+  slateEdge: '#5d7a7e',
+  slateDark: '#1b2e31',
+  /** Faces of the mountain, from the painted plate. */
+  rock: ['#3f585c', '#2d3d43', '#243a3f', '#496769', '#35454b'],
+  ridge: '#e8ddc9',
+  /** Crystals: lilac and blue mirrors, mint and ice on their cut edges. */
+  mirror: ['#9fb8d6', '#aebbe0', '#93b9cc', '#b3c9e4'],
+  cut: ['#a9d9bd', '#8fc4b0', '#dff3f1', '#88ada9', '#b7e6d2'],
+  /** Light that wakes inside them. */
+  core: '#8ff0cf',
+  moon: '#fff1d2'
+} as const;
+
+/** What the mirrors show of whoever runs past: his body colour. */
+export const heroTint: Record<PlayableCharacterId, string> = {
+  hero: '#e8dcc0',
+  devi: '#f34533',
+  lovu: '#fa9f0b',
+  divu: '#df3467'
 };
