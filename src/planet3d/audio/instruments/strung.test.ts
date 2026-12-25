@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeContext, FakeNode, FakeParam } from '../fakeContext';
+import { FakeContext, FakeParam } from '../fakeContext';
 import { createFeltPiano, damperTable, PIANO_RATE, pianoPartial, pianoTable, stiffnessOf } from './keys';
 import { createInstrumentKit, midiToHz, type Prepared } from './kit';
 import {
@@ -58,22 +58,8 @@ const sizeOf = (table: Float32Array, rate: number, from: number, to: number) => 
 };
 const tallest = (table: Float32Array) => table.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
 
-/** The paper context, with buffers: tables are real, sources only write down what they are told. */
-class PaperContext extends FakeContext {
-  sampleRate = 44100;
-  readonly sources: Array<FakeNode & { playbackRate: FakeParam; buffer: AudioBuffer | null; loop: boolean }> = [];
-  createBuffer = (channels: number, length: number, rate: number) => {
-    const data = Array.from({ length: channels }, () => new Float32Array(length));
-    return { duration: length / rate, length, sampleRate: rate, numberOfChannels: channels, getChannelData: (i: number) => data[i] };
-  };
-  createBufferSource = () => {
-    const source = Object.assign(this.createOscillator(), { playbackRate: new FakeParam(), buffer: null, loop: false });
-    this.sources.push(source);
-    return source;
-  };
-}
 const band = () => {
-  const context = new PaperContext();
+  const context = new FakeContext();
   return { context, kit: createInstrumentKit(context.asContext), out: context.out };
 };
 
@@ -228,8 +214,8 @@ describe('played', () => {
       for (const seconds of [0.15, 0.6, 2]) {
         const { context, kit, out } = band();
         make(kit)(out, { at: 1, seconds, midi: 60, level: 0.3 });
-        expect(Math.min(...context.oscillators.map(({ startsAt }) => startsAt))).toBe(1);
-        for (const { endsAt } of context.oscillators) expect(endsAt).toBeLessThanOrEqual(1 + seconds + 0.07);
+        expect(Math.min(...context.sources.map(({ startsAt }) => startsAt))).toBe(1);
+        for (const { endsAt } of context.sources) expect(endsAt).toBeLessThanOrEqual(1 + seconds + 0.07);
         expect(context.nodes.length).toBeLessThanOrEqual(10 + CELLO_BOX.length);
         const kept = make === createCello ? CELLO_BOX.length : 0;
         context.goTo(5);

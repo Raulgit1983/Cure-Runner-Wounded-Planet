@@ -20,10 +20,17 @@ const RATE = 44100;
 const at = (table: Float32Array, hertz: number, from = 0, to = table.length) => {
   let x = 0;
   let y = 0;
+  // A hand that turns: far cheaper than a sine for every sample.
+  const turnX = Math.cos((2 * Math.PI * hertz) / RATE);
+  const turnY = Math.sin((2 * Math.PI * hertz) / RATE);
+  let handX = 1;
+  let handY = 0;
   for (let i = from; i < to; i += 1) {
-    const turn = (2 * Math.PI * hertz * i) / RATE;
-    x += table[i] * Math.cos(turn);
-    y += table[i] * Math.sin(turn);
+    x += table[i] * handX;
+    y += table[i] * handY;
+    const next = handX * turnX - handY * turnY;
+    handY = handX * turnY + handY * turnX;
+    handX = next;
   }
   return Math.hypot(x, y);
 };

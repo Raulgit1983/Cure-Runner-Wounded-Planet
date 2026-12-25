@@ -81,7 +81,8 @@ export class FakeNode {
   readonly release = new FakeParam();
   type = '';
   wave: Float32Array | null = null;
-  buffer: unknown = null;
+  buffer: AudioBuffer | null = null;
+  loop = false;
   startsAt = Number.NaN;
   endsAt = Number.POSITIVE_INFINITY;
   onended: (() => void) | null = null;
@@ -132,6 +133,8 @@ export class FakeContext {
   readonly nodes: FakeNode[] = [];
   /** Everything that can be started: oscillators, tables, constants. */
   readonly sources: FakeNode[] = [];
+  /** Every table that was computed. */
+  readonly buffers: AudioBuffer[] = [];
   readonly asked: Asked[] = [];
   private make = (kind: Kind = 'other') => {
     const node = new FakeNode(kind);
@@ -158,14 +161,17 @@ export class FakeContext {
   createPeriodicWave = (_real: Float32Array, partials: Float32Array) => partials;
   createBuffer = (numberOfChannels: number, length: number, sampleRate: number) => {
     const channels = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
-    return {
+    const buffer = {
       numberOfChannels,
       length,
       sampleRate,
       duration: length / sampleRate,
       getChannelData: (channel: number) => channels[channel],
-      copyToChannel: (from: Float32Array, channel: number) => channels[channel].set(from)
+      copyToChannel: (from: Float32Array, channel: number) => channels[channel].set(from),
+      copyFromChannel: (into: Float32Array, channel: number) => into.set(channels[channel].subarray(0, into.length))
     };
+    this.buffers.push(buffer);
+    return buffer;
   };
 
   /** Lets time pass, and tells every sound that is over. */

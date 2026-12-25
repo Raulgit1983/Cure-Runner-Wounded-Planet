@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeContext, FakeNode, FakeParam } from '../fakeContext';
+import { FakeContext, FakeNode } from '../fakeContext';
 import { createInstrumentKit, midiToHz, type InstrumentKit, type Prepared } from './kit';
 import {
   bellWith,
@@ -112,24 +112,8 @@ describe('the tables', () => {
   });
 });
 
-/** Paper for tables: the shared one only knows oscillators. */
-class TablePaper extends FakeContext {
-  sampleRate = RATE;
-  readonly sources: Array<FakeNode & { playbackRate: FakeParam; loop?: boolean }> = [];
-  buffers = 0;
-  createBuffer = (_channels: number, length: number, sampleRate: number) => {
-    this.buffers += 1;
-    const data = new Float32Array(length);
-    return { length, sampleRate, duration: length / sampleRate, getChannelData: () => data };
-  };
-  createBufferSource = () => {
-    const node = Object.assign(this.createGain(), { playbackRate: new FakeParam() });
-    this.sources.push(node);
-    return node;
-  };
-}
 const paper = (make: (kit: InstrumentKit) => Prepared) => {
-  const context = new TablePaper();
+  const context = new FakeContext();
   const bar = make(createInstrumentKit(context.asContext));
   return { context, bar };
 };
@@ -147,11 +131,11 @@ describe('the instruments', () => {
   ] as const)('%s: on the beat, gone soon after its value, few nodes', (_name, make, nodes) => {
     const { context, bar } = paper(make);
     bar.prepare?.([72]);
-    const { buffers } = context;
+    const tables = context.buffers.length;
     bar(context.out, { at: 1, seconds: 0.5, midi: 72, level: 0.3 });
-    expect(context.buffers).toBe(buffers);
+    expect(context.buffers).toHaveLength(tables);
     expect(context.nodes).toHaveLength(nodes);
-    for (const source of [...context.sources, ...context.oscillators]) {
+    for (const source of context.sources) {
       expect(source.startsAt).toBe(1);
       expect(source.endsAt).toBeLessThan(1.6);
       source.onended?.();
