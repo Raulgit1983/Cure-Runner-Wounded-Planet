@@ -26,7 +26,7 @@ const WORTH = 1500;
 const HIDES: Readonly<Record<FarShot, number>> = {
   none: 0,
   // The world still turns a little in this one.
-  opening: PLANET_RADIUS * 0.94,
+  opening: PLANET_RADIUS * 0.97,
   near: PLANET_RADIUS * 0.985,
   far: PLANET_RADIUS * 0.985,
   out: PLANET_RADIUS * 0.985

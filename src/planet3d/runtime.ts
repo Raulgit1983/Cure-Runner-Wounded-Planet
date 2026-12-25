@@ -228,7 +228,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       // And it can leave from anywhere: from the entry card, for example.
       if (shot === 'opening') from[2].copy(rig.camera.position);
       farSide.update(world.ground, shot, from);
-      const heavy = away > 0.02 && (lighter || renderer.info.render.triangles > MOST_TRIANGLES);
+      const heavy = away > 0 && (lighter || renderer.info.render.triangles > MOST_TRIANGLES);
       if (heavy !== lighter) {
         lighter = heavy;
         world.setDetail(detail());
@@ -365,8 +365,15 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       }
     };
 
+    /** The next world is built, whoever sent for it: the film may end. */
+    const comeDown = () => {
+      voyage.land();
+      pushIn.stop();
+    };
+
     const advance = (seconds: number) => {
       if (voyage.phase === 'flying') {
+        if (ready) comeDown();
         film(seconds);
         turnPage();
         return;
@@ -548,10 +555,6 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         if (running) return;
         running = true;
         ladder.rest();
-        if (ready && voyage.phase === 'flying') {
-          voyage.land();
-          pushIn.stop();
-        }
         keepLooping();
       },
       stop,
