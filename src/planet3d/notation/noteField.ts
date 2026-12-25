@@ -40,6 +40,8 @@ const GROWN = 6.5;
 const LEAVES = 2.6;
 /** Beats a caught one takes to sink once its value has been heard. */
 const SINKS = 0.3;
+/** A little shorter than in print, so it stays clear of the head that follows. */
+const FLAG_SIZE = { wide: 0.86, high: 0.84 };
 /** Single symbols lean this far towards the camera. Groups lie in the track. */
 const YAW = 0.42;
 /** A rest has no pitch: it always hangs at the same height. */
@@ -239,7 +241,7 @@ export const createNoteField: CreateNoteField = (kit) => {
       put('bar', x0 * size, (y0 - BEAM.thick) * size, (x1 - x0) * size, BEAM.thick * size, lit, grey, (y1 - y0) * size, size);
     }
     if (symbols[symbol].flags) {
-      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, size, size, lit, grey, 0, 0.7 * size);
+      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, FLAG_SIZE.wide * size, FLAG_SIZE.high * size, lit, grey, 0, 0.6 * size);
     }
   };
   const halo = (at: Vector3, size: number, power: number, sounding: number, full = true) => {

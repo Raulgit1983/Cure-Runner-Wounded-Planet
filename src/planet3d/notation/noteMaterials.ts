@@ -11,24 +11,26 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
       name: 'planet3d-note',
       uniforms: { ...uniforms },
       vertexShader: /* glsl */ `
-        attribute vec2 aTone;
+        attribute vec2 aTone; attribute float aRise;
+        varying float vRise;
         varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vTone;
         void main() {
           mat4 place = modelMatrix * instanceMatrix;
           vec4 world = place * vec4(position, 1.0);
-          vWorld = world.xyz; vLocal = position; vTone = aTone;
+          vWorld = world.xyz; vLocal = position; vTone = aTone; vRise = aRise;
           vNormalW = mat3(normalize(place[0].xyz), normalize(place[1].xyz), normalize(place[2].xyz)) * normal;
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
         uniform sampler2D uDetail;
+        varying float vRise;
         varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vTone;
         void main() {
           vec3 n = normalize(vNormalW);
           vec3 view = normalize(cameraPosition - vWorld);
           vec3 marks = texture2D(uDetail, vLocal.xy * 0.75 + 0.2).rgb;
-          float high = smoothstep(-0.45, 0.5, vLocal.y + vLocal.x * 0.4);
+          float high = smoothstep(0.0, 1.0, vRise);
           vec3 gold = mix(vec3(0.90, 0.46, 0.07), vec3(1.0, 0.74, 0.22), high);
           // Against the orange dawn: paler, creamier, a thicker line around it.
           float dawn = smoothstep(0.62, 0.84, uProgress) * (1.0 - 0.75 * uGlory.y);
@@ -99,9 +101,9 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           float soft = exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r);
           // An open head must stay open while it shines: its light is a ring.
           float core = mix(exp(-pow((r - 0.52) * 7.0, 2.0)) * 0.5, exp(-r * r * 26.0), vFull);
-          soft *= mix(0.8 - 0.4 * exp(-r * r * 14.0), 1.0, vFull);
+          soft *= mix(exp(-r * r * 2.5) * (0.8 - 0.45 * exp(-r * r * 14.0)), 1.0, vFull);
           vec3 colour = vec3(1.0, 0.62, 0.20) * soft * 0.42 * vPower * dawn;
-          colour += (vec3(1.0, 0.80, 0.42) * soft * 0.5 + vec3(1.0, 0.88, 0.6) * core * 0.4) * vSounding;
+          colour += (vec3(1.0, 0.80, 0.42) * soft * 0.5 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding;
           gl_FragColor = vec4(colour, 1.0);
         }`
     })

@@ -24,8 +24,11 @@ const collect = () => {
       hulls.push(hull.x, hull.y, hull.z);
       return positions.length / 3 - 1;
     },
-    build() {
+    /** `low` to `high`: heights between which the gold goes from amber to bright. */
+    build(low: number, high: number) {
       const geometry = new BufferGeometry();
+      const rise = normals.flatMap((_, i) => (i % 3 ? [] : [(positions[i + 1] + positions[i] * 0.4 - low) / (high - low)]));
+      geometry.setAttribute('aRise', new BufferAttribute(new Float32Array(rise), 1));
       geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
       geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
       geometry.setAttribute('aHull', new BufferAttribute(new Float32Array(hulls), 3));
@@ -43,7 +46,7 @@ const pebble = (shape: HeadShape, points = 22) => {
   const out = collect();
   const edge = headRing(shape, 'edge', points, 0.03);
   // Seen from the side the thickness covers part of the hole, so it is cut wider.
-  const hole = headRing(shape, 'hole', points).map(([x, y]): Point => [x, y * 1.06]);
+  const hole = headRing(shape, 'hole', points).map(([x, y]): Point => [x * (shape === 'whole' ? 1.2 : 1), y * 1.06]);
   const open = hole.length > 0;
   /** From the back of the outer edge, over the front, to the middle or the hole. */
   const profile: ReadonlyArray<{ in: number; z: number; side: number; front: number; hull: Point }> = open
@@ -90,11 +93,11 @@ const pebble = (shape: HeadShape, points = 22) => {
     const flat = edge.map(([x, y]) => out.push(x, y, -DEPTH, back, new Vector3(x, y, 0).normalize().setZ(-1)));
     for (let i = 1; i < points - 1; i += 1) out.indices.push(flat[0], flat[i + 1], flat[i]);
   }
-  return out.build();
+  return out.build(-0.45, 0.5);
 };
 
 /** Any other outline, cut out straight, with the front edge a little worn. */
-const cut = (outline: readonly Point[]) => {
+const cut = (outline: readonly Point[], low: number, high: number) => {
   const out = collect();
   const points = outline.map(([x, y]) => new Vector2(x, y));
   if (ShapeUtils.isClockWise(points)) points.reverse();
@@ -128,7 +131,7 @@ const cut = (outline: readonly Point[]) => {
     const [c, d] = rim[(i + 1) % count];
     out.indices.push(a, b, c, b, d, c);
   }
-  return out.build();
+  return out.build(low, high);
 };
 
 export const partGeometry: Record<PartId, () => BufferGeometry> = {
@@ -136,7 +139,7 @@ export const partGeometry: Record<PartId, () => BufferGeometry> = {
   headOpen: () => pebble('open'),
   headWhole: () => pebble('whole'),
   /** One by one from its lower left corner: stems and beams, stretched. */
-  bar: () => cut([[0, 0], [1, 0], [1, 1], [0, 1]]),
-  flag: () => cut(FLAG),
-  rest: () => cut(REST)
+  bar: () => cut([[0, 0], [1, 0], [1, 1], [0, 1]], -0.45, 0.5),
+  flag: () => cut(FLAG, -3, 0.2),
+  rest: () => cut(REST, -1.2, 1.2)
 };
