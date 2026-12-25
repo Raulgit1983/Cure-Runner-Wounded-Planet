@@ -66,7 +66,7 @@ export const buildNotaSol = (light: boolean) => {
     cap: true
   });
   const [ballX, ballY] = at(-7, 28);
-  toy.block({ a: 0.068, b: 0.068, c: 0.05, n: 2.2 }, 4, (p) => mixInk(GOLD, EDGE, p.y / 0.068), new Vector3(ballX, ballY, curve.points[0].z));
+  toy.block({ a: 0.068, b: 0.068, c: 0.05, n: 2.2 }, 4, (p) => mixInk(GOLD, EDGE, p.y / 0.068), new Vector3(ballX, ballY, curve.points[0].z + 0.045));
 
   // The green drop that hangs from it.
   toy.glow = 0.2;
