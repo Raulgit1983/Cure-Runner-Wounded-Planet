@@ -31,9 +31,9 @@ export const STEM = {
   length: 2.45
 };
 export const BEAM = {
-  /** Half a space, and a quarter of a space of air before the next one. */
+  /** Half a space, and a third of a space of air before the next one. */
   thick: 0.35,
-  next: 0.54,
+  next: 0.58,
   /** Steepest climb, about ten degrees. */
   slope: 0.18,
   /** No stem of a group is shorter than this: one beam, two beams. */

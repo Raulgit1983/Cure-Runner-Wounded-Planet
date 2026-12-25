@@ -97,7 +97,7 @@ const pebble = (shape: HeadShape, points = 22) => {
 };
 
 /** Any other outline, cut out straight, with the front edge a little worn. */
-const cut = (outline: readonly Point[], low: number, high: number) => {
+const cut = (outline: readonly Point[], low: number, high: number, worn = 0.5) => {
   const out = collect();
   const points = outline.map(([x, y]) => new Vector2(x, y));
   if (ShapeUtils.isClockWise(points)) points.reverse();
@@ -114,7 +114,7 @@ const cut = (outline: readonly Point[], low: number, high: number) => {
   for (const side of [1, -1]) {
     const ids = points.map((p, i) => {
       const o = outward[i];
-      return out.push(p.x, p.y, side * DEPTH, new Vector3(o.x * 0.5, o.y * 0.5, side).normalize(), new Vector3(o.x, o.y, side));
+      return out.push(p.x, p.y, side * DEPTH, new Vector3(o.x * worn, o.y * worn, side).normalize(), new Vector3(o.x, o.y, side));
     });
     for (const [a, b, c] of faces) {
       if (side > 0) out.indices.push(ids[a], ids[b], ids[c]);
@@ -142,5 +142,6 @@ export const partGeometry: Record<PartId, () => BufferGeometry> = {
   /** One by one from its lower left corner: stems and beams, stretched. */
   bar: () => cut([[0, 0], [1, 0], [1, 1], [0, 1]], -0.45, 0.5),
   flag: () => cut(FLAG, -3, 0.2),
-  rest: () => cut(REST, -1.2, 1.2)
+  // Flat like paper: with worn edges its few triangles would show as facets.
+  rest: () => cut(REST, -1.2, 1.2, 0)
 };

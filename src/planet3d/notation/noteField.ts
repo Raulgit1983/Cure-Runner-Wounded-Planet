@@ -41,14 +41,24 @@ const LEAVES = 2.6;
 /** Beats a caught one takes to sink once its value has been heard. */
 const SINKS = 0.3;
 /** Shorter than in print: touching the head that follows it would read as a beam. */
-const FLAG_SIZE = { wide: 0.76, high: 0.62 };
+const FLAG_SIZE = { wide: 0.7, high: 0.62 };
 /** Single symbols lean this far towards the camera. Groups lie in the track. */
 const YAW = 0.42;
+/**
+ * In a group only the heads turn towards the camera, each about its own beat, so
+ * they stay slanted ovals. Four in a beat have less room: they turn less, and
+ * are a little flatter, or from the side they look like balls.
+ */
+const GROUP_HEADS = { few: { yaw: YAW, high: 1, deep: 1 }, quick: { yaw: 0.16, high: 0.84, deep: 0.7 } };
+/** A beam ends a hair outside its stems, so their sides never flicker into each other. */
+const BEAM_OVER = 0.025;
 /** A rest has no pitch: it always hangs at the same height. */
 const REST_HEIGHT = 1.5;
 const REST_SIZE = 0.9;
 /** Its own pale colour, see `noteMaterials.ts`. */
 const REST_TONE = 2;
+/** Light left in a head once it has been heard. */
+const WARM = 0.2;
 /** Of a held note on the ground: half its width, its height, and one piece of it. */
 const BAND = { half: 0.24, high: 0.05, piece: 0.5 };
 /** Mark on the ground under every other head: this is its place in the bar. */
@@ -185,6 +195,9 @@ export const createNoteField: CreateNoteField = (kit) => {
   const up = new Vector3();
   const out = new Vector3();
   const origin = new Vector3();
+  /** Width and depth of the next parts: the frame's own, or turned within it. */
+  const wideAxis = new Vector3();
+  const deepAxis = new Vector3();
   const spot = new Vector3();
   const known = new WeakMap<CourseNote, Standing>();
   let unit = HEAD;
@@ -204,6 +217,11 @@ export const createNoteField: CreateNoteField = (kit) => {
     right.set(c * Math.cos(yaw), -s * Math.cos(yaw), Math.sin(yaw));
     out.set(-c * Math.sin(yaw), s * Math.sin(yaw), Math.cos(yaw));
     origin.copy(up).multiplyScalar(PLANET_RADIUS + height);
+    turnParts(0);
+  };
+  const turnParts = (yaw: number) => {
+    wideAxis.copy(right).multiplyScalar(Math.cos(yaw)).addScaledVector(out, Math.sin(yaw));
+    deepAxis.copy(out).multiplyScalar(Math.cos(yaw)).addScaledVector(right, -Math.sin(yaw));
   };
   /** One part at (x, y) of the frame, stretched and slanted. In head widths. */
   const put = (id: PartId, x: number, y: number, width: number, height: number, lit: number, grey: number, slant = 0, thick = 1) => {
@@ -213,15 +231,15 @@ export const createNoteField: CreateNoteField = (kit) => {
     const wide = width * unit;
     const high = height * unit;
     const deep = thick * unit;
-    e[0] = right.x * wide + up.x * slant * unit;
-    e[1] = right.y * wide + up.y * slant * unit;
-    e[2] = right.z * wide + up.z * slant * unit;
+    e[0] = wideAxis.x * wide + up.x * slant * unit;
+    e[1] = wideAxis.y * wide + up.y * slant * unit;
+    e[2] = wideAxis.z * wide + up.z * slant * unit;
     e[4] = up.x * high;
     e[5] = up.y * high;
     e[6] = up.z * high;
-    e[8] = out.x * deep;
-    e[9] = out.y * deep;
-    e[10] = out.z * deep;
+    e[8] = deepAxis.x * deep;
+    e[9] = deepAxis.y * deep;
+    e[10] = deepAxis.z * deep;
     e[12] = origin.x + (right.x * x + up.x * y) * unit;
     e[13] = origin.y + (right.y * x + up.y * y) * unit;
     e[14] = origin.z + (right.z * x + up.z * y) * unit;
@@ -238,7 +256,7 @@ export const createNoteField: CreateNoteField = (kit) => {
   const putJoints = (symbol: SymbolId, { stems, beams }: Engraving, size: number, lit: number, grey: number) => {
     for (let i = 0; i < beams.length; i += 1) {
       const { x0, x1, y0, y1 } = beams[i];
-      put('bar', x0 * size, (y0 - BEAM.thick) * size, (x1 - x0) * size, BEAM.thick * size, lit, grey, (y1 - y0) * size, size);
+      put('bar', (x0 - BEAM_OVER) * size, (y0 - BEAM.thick) * size, (x1 - x0 + BEAM_OVER * 2) * size, BEAM.thick * size, lit, grey, (y1 - y0) * size, size);
     }
     if (symbols[symbol].flags) {
       put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, FLAG_SIZE.wide * size, FLAG_SIZE.high * size, lit, grey, 0, 0.6 * size);
@@ -291,7 +309,10 @@ export const createNoteField: CreateNoteField = (kit) => {
     if (ahead > APPEARS || over > LEAVES) return;
 
     let mark = known.get(lead);
-    if (!mark) known.set(lead, (mark = standing(notes, first, count, course)));
+    // Chomper offers one note after another in the same object: a new one starts clean.
+    if (!mark || mark.symbol !== lead.symbol || (lead.state === 'waiting' && mark.touched[0] !== Infinity)) {
+      known.set(lead, (mark = standing(notes, first, count, course)));
+    }
     let caught = false;
     for (let i = 0; i < count; i += 1) {
       const collected = notes[first + i].state === 'collected';
@@ -338,22 +359,35 @@ export const createNoteField: CreateNoteField = (kit) => {
     else stand(mark.middle * beatAngle - travel, 0, 0);
     let joint = 0;
     let allMissed = 1;
+    const head = spec.head === 'whole' ? 'headWhole' : spec.head === 'open' ? 'headOpen' : 'headFull';
+    const shape = count === 1 ? null : spec.beams.length > 1 ? GROUP_HEADS.quick : GROUP_HEADS.few;
+    if (shape) turnParts(shape.yaw);
     for (let i = 0; i < count; i += 1) {
       const note = notes[first + i];
       const sounding = soundingNow(note, mark.touched[i], here);
       const grey = note.state === 'missed' ? 1 : 0;
       if (!grey) allMissed = 0;
-      // Caught it stays warm; while it is heard it is nearly white.
-      const lit = Math.max(sounding, note.state === 'collected' ? 0.4 : 0);
+      // While it is heard it is nearly white; then gold again, only warmer.
+      const lit = Math.max(sounding, note.state === 'collected' ? WARM : 0);
       joint = Math.max(joint, lit * 0.85);
       const swell = size * (calm ? 1 : 1 + 0.18 * strikeOf(note, mark.touched[i], here));
-      const head = spec.head === 'whole' ? 'headWhole' : spec.head === 'open' ? 'headOpen' : 'headFull';
-      put(head, xs[i] * size, ys[i] * size, swell, swell, lit, grey, 0, spec.head === 'full' ? swell : swell * 0.7);
-      if (engraving.stems.length) putStem(engraving, i, size, lit * 0.85, caught ? 0 : grey);
+      const deep = spec.head === 'full' ? swell : swell * 0.7;
+      put(head, xs[i] * size, ys[i] * size, swell, swell * (shape ? shape.high : 1), lit, grey, 0, deep * (shape ? shape.deep : 1));
       if (spec.dotted) {
         const dot = (DOT.radius * 2 + 0.06) * size;
         put('headFull', (xs[i] + DOT.x) * size, (ys[i] + mark.dot) * size, dot * 0.95, dot * 1.36, lit, grey, 0, dot * 1.6);
       }
+    }
+    if (shape) {
+      // The stems leave the turned sides of the heads, all in one plane.
+      const reach = (STEM.outer - STEM.width / 2) * unit * size;
+      origin.addScaledVector(out, reach * Math.sin(shape.yaw)).addScaledVector(right, reach * (Math.cos(shape.yaw) - 1));
+      turnParts(0);
+    }
+    for (let i = 0; i < engraving.stems.length; i += 1) {
+      const note = notes[first + i];
+      const lit = Math.max(soundingNow(note, mark.touched[i], here), note.state === 'collected' ? WARM : 0);
+      putStem(engraving, i, size, lit * 0.85, note.state === 'missed' && !caught ? 1 : 0);
     }
     putJoints(mark.symbol, engraving, size, joint, allMissed);
   };

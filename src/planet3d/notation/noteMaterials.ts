@@ -4,6 +4,18 @@ import { PLANET_RADIUS, planetPalette } from '../content/worldConfig';
 import { lightingGlsl } from '../render/inkMaterials';
 
 /** How the written music is painted: gold, its ink line, halos, threads, bands. */
+/**
+ * What is caught keeps its place on the screen but is measured a step nearer:
+ * the hero stands on it, and the written shape must stay whole while it sounds.
+ */
+const forwardGlsl = /* glsl */ `
+  vec4 forward(vec3 world, float by) {
+    vec4 clip = projectionMatrix * viewMatrix * vec4(world, 1.0);
+    vec4 near = projectionMatrix * viewMatrix * vec4(world + normalize(cameraPosition - world) * by, 1.0);
+    clip.z = near.z / near.w * clip.w;
+    return clip;
+  }`;
+
 export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
   /** aTone.x: 0 = gold, 1 = sounding. aTone.y: 1 = passed by, matte and dark; 2 = a rest, matte and pale. */
   const gold = disposer.add(
@@ -14,12 +26,13 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
         attribute vec2 aTone; attribute float aRise;
         varying float vRise;
         varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vTone;
+        ${forwardGlsl}
         void main() {
           mat4 place = modelMatrix * instanceMatrix;
           vec4 world = place * vec4(position, 1.0);
           vWorld = world.xyz; vLocal = position; vTone = aTone; vRise = aRise;
           vNormalW = mat3(normalize(place[0].xyz), normalize(place[1].xyz), normalize(place[2].xyz)) * normal;
-          gl_Position = projectionMatrix * viewMatrix * world;
+          gl_Position = forward(world.xyz, 1.5 * smoothstep(0.0, 0.12, aTone.x));
         }`,
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
@@ -58,7 +71,8 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
       uniforms: { uInk: { value: new Color(planetPalette.ink) }, uProgress: uniforms.uProgress },
       vertexShader: /* glsl */ `
         uniform float uProgress;
-        attribute vec3 aHull;
+        attribute vec3 aHull; attribute vec2 aTone;
+        ${forwardGlsl}
         void main() {
           mat4 place = modelMatrix * instanceMatrix;
           vec4 world = place * vec4(position, 1.0);
@@ -68,7 +82,7 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           mat3 turn = mat3(normalize(place[0].xyz), normalize(place[1].xyz), place[2].xyz / size);
           float wide = (0.011 + away * 0.0011) * (1.0 + 0.45 * smoothstep(0.62, 0.84, uProgress)) * min(1.0, size * 3.5);
           world.xyz += turn * aHull * wide;
-          gl_Position = projectionMatrix * viewMatrix * world;
+          gl_Position = forward(world.xyz, 1.5 * smoothstep(0.0, 0.12, aTone.x));
         }`,
       fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
     })
@@ -92,8 +106,8 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           vec4 view = viewMatrix * vec4(position, 1.0);
           gl_PointSize = min(aLook.x * (1.0 + 0.16 * uPulse) * uPointScale / -view.z, 240.0);
           // Waiting, it shines from behind the symbol and leaves its ink alone.
-          // While it sounds the hero stands on it: its light comes to the front.
-          view.xyz *= 1.0 + mix(0.5, -1.5, min(1.0, vSounding * 4.0)) / length(view.xyz);
+          // While it sounds its light comes before the hero, still behind the symbol.
+          view.xyz *= 1.0 + mix(0.5, -1.2, min(1.0, vSounding * 4.0)) / length(view.xyz);
           gl_Position = projectionMatrix * view;
         }`,
       fragmentShader: /* glsl */ `
@@ -106,7 +120,7 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           float core = exp(-r * r * 26.0) * vFull;
           soft = mix(exp(-pow((r - 0.3) * 4.0, 2.0)) * 0.8, soft, vFull);
           vec3 colour = vec3(1.0, 0.62, 0.20) * soft * 0.42 * vPower * dawn;
-          colour += (vec3(1.0, 0.64, 0.18) * soft * 0.55 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding * (0.2 + 0.8 * dawn);
+          colour += (vec3(1.0, 0.64, 0.18) * soft * 0.55 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding * (0.5 + 0.5 * dawn);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })

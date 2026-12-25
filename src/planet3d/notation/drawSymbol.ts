@@ -34,9 +34,11 @@ export const inkRest = (pen: Pen, x: number, y: number) => {
   shape(pen, REST, x, y);
   pen.fill();
 };
-export const inkStem = (pen: Pen, { stems }: Engraving, index: number) => {
+export const inkStem = (pen: Pen, { stems, beams, down }: Engraving, index: number) => {
   const { x, from, to } = stems[index];
-  pen.fillRect(x, Math.min(from, to), STEM.width, Math.abs(to - from));
+  // It ends inside its beam: two soft edges on one line would show as a notch.
+  const end = beams.length ? to + (down ? BEAM.thick : -BEAM.thick) / 2 : to;
+  pen.fillRect(x, Math.min(from, end), STEM.width, Math.abs(end - from));
 };
 /** Everything that joins the heads: the beams of a group, or a lone flag. */
 export const inkJoints = (pen: Pen, symbol: SymbolId, { stems, beams, down }: Engraving) => {

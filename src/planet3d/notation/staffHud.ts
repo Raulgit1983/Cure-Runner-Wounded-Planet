@@ -24,7 +24,7 @@ const METER_AT = 36;
 const NOTES_FROM = 56;
 const NOTES_WIDE = EDGE.right - NOTES_FROM;
 
-const PAPER = 'rgba(24, 26, 46, 0.74)';
+const PAPER = 'rgba(24, 26, 46, 0.9)';
 const LINES = 'rgba(255, 245, 234, 0.42)';
 const SIGNS = '#ddd5d3';
 /** Opaque on purpose: where a stem crosses its beam nothing gets darker. */
