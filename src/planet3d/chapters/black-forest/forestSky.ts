@@ -67,10 +67,10 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             float h = height + (wash - 0.5) * 0.18;
             vec3 colour = mix(uSkyLow, uSkyMid, smoothstep(-0.34, -0.04, h));
             colour = mix(colour, uSkyTop, smoothstep(-0.06, 0.30, h));
-            // The warm band of the dawn is thin; below it the night is deep again.
-            colour = mix(colour, uSkyTop, 0.8 * smoothstep(-0.36, -0.52, h));
-            float dawn = (h + 0.35) / 0.055;
-            colour = mix(colour, uSkyGlow, 0.38 * exp(-dawn * dawn));
+            // The warm light of the embers lies low, and under it the night is deep again.
+            colour = mix(colour, uSkyTop, 0.85 * smoothstep(-0.24, -0.50, h));
+            float dawn = (h + 0.31) / 0.10;
+            colour = mix(colour, uSkyGlow, 0.42 * exp(-dawn * dawn));
             colour = mix(colour, uCloud, smoothstep(0.52, 0.86, wisps * 0.62 + wash * 0.42) * smoothstep(0.36, 0.0, abs(height + 0.12)) * 0.34);
             float scribble = texture2D(uDetail, vec2(around * 2.1 + height * 0.9, height * 3.0)).r;
             float other = texture2D(uDetail, vec2(around * 1.5, height * 4.4 - around * 0.8)).g;

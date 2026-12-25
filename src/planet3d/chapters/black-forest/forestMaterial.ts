@@ -163,7 +163,7 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
               float turn = float(i) * 1.2566 + 0.5;
               spot = max(spot, smoothstep(0.20, 0.15, distance(vMark, vec2(cos(turn), sin(turn)) * 0.66) + 0.05 * sin(float(i) * 4.0)));
             }
-            lit = mix(lit, vec3(0.66, 0.80, 0.64) * (0.34 + 0.40 * uKey) * mix(0.42, 1.0, open), spot * 0.85);
+            lit = mix(lit, mix(vec3(0.20, 0.38, 0.40), vec3(0.66, 0.80, 0.64), open) * (0.34 + 0.40 * uKey), spot * 0.85);
           }
           lit *= mix(0.72, 1.12, open);
           float front = clamp(dot(n, view), 0.0, 1.0);
