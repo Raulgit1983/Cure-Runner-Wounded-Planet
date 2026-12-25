@@ -660,6 +660,17 @@ body.planet3d-open .app-shell * {
   }
 }
 
+/* A tablet held upright shows the world larger: the words go under it, where the card will be. */
+@media (min-width: 600px) and (max-aspect-ratio: 5 / 4) {
+  .planet3d__line {
+    transform: translateY(162px);
+  }
+
+  .planet3d__end[data-end="line"] .planet3d__line {
+    transform: translateY(150px);
+  }
+}
+
 /* Computers and tablets on their side: also beside the three, not over them. */
 @media (min-aspect-ratio: 5 / 4) and (min-height: 521px) {
   .planet3d__entry {
