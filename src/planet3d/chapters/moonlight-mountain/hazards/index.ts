@@ -13,7 +13,8 @@ const HIGH_SIGHT = 1.75;
 const PER_KIND = 5;
 const LEDGES = 3;
 const MOST_SLABS = 12;
-/** Beats of ground for each slab: one for every half beat of running. */
+const LYING = 0.05;
+/** Beats of ground for each slab. */
 const SLAB_BEATS = 0.75;
 
 /** Each piece carries: what it has become (0 danger, 1 safe), how far it has crumpled, its own phase. */
@@ -165,7 +166,11 @@ export const createMountainHazards = (kit: Kit, world: World, own: MountainUnifo
   const standing: Standing[] = Array.from({ length: PER_KIND * 4 }, () => ({
     id: 0, kind: 0, beat: 0, place: new Matrix4(), phase: 0, safe: 0, crumpled: 0, seen: false
   }));
-  const ledges = Array.from({ length: LEDGES }, () => ({ id: 0, from: 0, to: 0, height: 0, up: 1, seen: false, lit: new Float32Array(MOST_SLABS) }));
+  const ledges = Array.from({ length: LEDGES }, () => ({
+    id: 0, from: 0, to: 0, height: 0, up: 1, seen: false, lit: new Float32Array(MOST_SLABS),
+    /** Each slab lying on the ground, ready to be lifted. */
+    places: Array.from({ length: MOST_SLABS }, () => new Matrix4())
+  }));
 
   /** One helper does all the placing, so nothing is made while running. */
   const helper = new Object3D();
@@ -173,13 +178,14 @@ export const createMountainHazards = (kit: Kit, world: World, own: MountainUnifo
   world.ground.add(helper);
   const matrix = new Matrix4();
   const size = new Vector3();
+  const lift = new Vector3();
 
   const placeHazards = ({ hazards, beatAngle }: CourseView, seconds: number, retreat: number, beats: number) => {
     for (const piece of standing) piece.seen = false;
     for (const hazard of hazards) {
-      let piece = standing.find((entry) => entry.id === hazard.id);
+      let piece = withId(standing, hazard.id);
       if (!piece) {
-        piece = standing.find((entry) => entry.id === 0);
+        piece = withId(standing, 0);
         if (!piece) continue;
         piece.id = hazard.id;
         piece.kind = kindOf(hazard);
@@ -220,9 +226,9 @@ export const createMountainHazards = (kit: Kit, world: World, own: MountainUnifo
   const placeLedges = ({ ledges: coming, beatAngle }: CourseView, seconds: number, retreat: number, beats: number) => {
     for (const piece of ledges) piece.seen = false;
     for (const ledge of coming) {
-      let piece = ledges.find((entry) => entry.id === ledge.id);
+      let piece = withId(ledges, ledge.id);
       if (!piece) {
-        piece = ledges.find((entry) => entry.id === 0);
+        piece = withId(ledges, 0);
         if (!piece) continue;
         piece.id = ledge.id;
         piece.from = ledge.from;
@@ -230,6 +236,17 @@ export const createMountainHazards = (kit: Kit, world: World, own: MountainUnifo
         piece.height = ledge.height;
         piece.up = 1;
         piece.lit.fill(0);
+        const count = slabsOf(piece.to - piece.from);
+        const step = (piece.to - piece.from) / count;
+        const long = step * beatAngle * (PLANET_RADIUS + piece.height) * 0.965;
+        for (let i = 0; i < count; i += 1) {
+          // Lying down, its top stays a finger above the ground.
+          world.placeOnTrack(helper, (piece.from + step * (i + 0.5)) * beatAngle, LYING);
+          helper.updateMatrix();
+          // Every other one turned round, so that no two look alike side by side.
+          const turned = i % 2 ? 1 : -1;
+          piece.places[i].copy(helper.matrix).scale(size.set(long * turned, 1, 1.15 * turned));
+        }
       }
       piece.seen = true;
       piece.up += ((ledge.state === 'folded' ? 0 : 1) - piece.up) * (1 - Math.exp(-seconds * 11));
@@ -254,11 +271,9 @@ export const createMountainHazards = (kit: Kit, world: World, own: MountainUnifo
       for (let i = 0; i < count; i += 1) {
         const beat = piece.from + step * (i + 0.5);
         if (Math.abs(beat - beats) * beatAngle > LOW_SIGHT + 0.1) continue;
-        // Lying down, its top stays a finger above the ground.
-        world.placeOnTrack(helper, beat * beatAngle, 0.05 + (piece.height - 0.05) * up);
-        helper.updateMatrix();
-        const long = step * beatAngle * (PLANET_RADIUS + piece.height) * 0.965;
-        matrix.copy(helper.matrix).scale(size.set(i % 2 ? long : -long, 1, i % 2 ? 1.15 : -1.15));
+        matrix.copy(piece.places[i]);
+        lift.setFromMatrixColumn(matrix, 1).multiplyScalar((piece.height - LYING) * up);
+        matrix.setPosition(lift.x + matrix.elements[12], lift.y + matrix.elements[13], lift.z + matrix.elements[14]);
         slabs.add(matrix, piece.lit[i], 0, (i * 0.31) % 1);
       }
     }
@@ -275,4 +290,9 @@ export const createMountainHazards = (kit: Kit, world: World, own: MountainUnifo
   };
 };
 
+/** The piece that draws this one; 0 finds a free piece. */
+const withId = <T extends { id: number }>(pieces: readonly T[], id: number) => {
+  for (const piece of pieces) if (piece.id === id) return piece;
+  return null;
+};
 const slabsOf = (length: number) => Math.min(MOST_SLABS, Math.max(2, Math.round(length / SLAB_BEATS)));

@@ -47,9 +47,9 @@ export const setAt = (aspect: number, entry: number, away: number, out: StageSet
   const sideways = smoothstep(PORTRAIT_ASPECT, LANDSCAPE_ASPECT, aspect);
   const close = smoothstep(0, 1, clamp01(entry));
   for (const key of keys) {
-    const at = (shot: Shot) => mix(shot.portrait[key], shot.landscape[key], sideways);
-    out[key] = mix(mix(at(CHASE), at(ENTRY), close), at(WIDE), away);
+    out[key] = mix(mix(valueIn(CHASE, key, sideways), valueIn(ENTRY, key, sideways), close), valueIn(WIDE, key, sideways), away);
   }
   return out;
 };
+const valueIn = (shot: Shot, key: keyof StageSet, sideways: number) => mix(shot.portrait[key], shot.landscape[key], sideways);
 export const emptySet = (): StageSet => ({ ...CHASE.portrait });

@@ -193,6 +193,16 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
       stage.peakAround += turned;
       stage.moonUp += raised;
       stage.peakFoot += raised;
+      // On a short phone the ending slides the picture up, to leave room for the
+      // words. The moon comes down, and the peak, smaller, steps out from
+      // behind the hero: its two tips and the notch are what matters here.
+      const { view } = camera;
+      const slid = Math.max(0, (view?.enabled ? (view.offsetY / view.fullHeight) * camera.fov : 0) - 2.2) * rig.away;
+      stage.moonUp -= slid * 0.75;
+      stage.peakFoot += slid * 0.95;
+      stage.peakTall -= slid;
+      stage.moonAround += slid * 1.1;
+      stage.peakAround += slid * 1.05;
       const risen = gesture.rise * ending * (stage.moonSize * 0.3 + 0.4 * beat) * (camera.aspect > 1.2 ? 0.5 : 1);
       towards(sky.moon, stage.moonAround, stage.moonUp + risen);
       sky.moonSize = stage.moonSize * DEGREE;

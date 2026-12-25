@@ -241,7 +241,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           vec3 colour = pencilLight(albedo, n, view, marks);
           if (vKind > 0.5) {
             vec3 r = reflect(-view, n);
-            r = normalize(mix(r, uMoonDir, uTip * 0.8));
+            r = normalize(mix(r, uMoonDir, uTip * 0.35));
             vec3 seen = mirrored(vWorld, r, 0.30) * (0.45 + vColour * 0.75);
             colour = mix(colour, seen * (1.0 - marks.x * 0.18), 0.22 + 0.36 * lit);
             // Two strokes of light, as one draws a mirror. They slide as he runs past.
@@ -254,7 +254,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           vec3 glow = mix(uCore, vColour, 0.65);
           colour += glow * lit * (0.05 + 0.13 * inner + (0.06 + 0.08 * (1.0 - vAlong)) * uMoonBeat) * (vKind > 0.5 ? 0.8 : 1.15);
           colour += uCore * (wave * 0.30 + vNod * 0.35) + uMoonlight * run.x * 0.75;
-          colour += uMoonlight * uTip * lit * (0.05 + 0.12 * uMoonBeat);
+          colour += uMoonlight * uTip * lit * vAlong * (0.05 + 0.12 * uMoonBeat);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })
