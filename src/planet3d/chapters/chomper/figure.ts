@@ -214,7 +214,7 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
         const grip = smoothstep(0.18, CHOMPER_BITE_PATH.stageProgress, p) * smoothstep(0.86, 0.66, p);
         const point = resolveChomperBitePoint(p);
         const x = aheadOf(point.x);
-        const ahead = (calm ? mix(3.5, x, CALM_REACH) : x) + JAW_REACH;
+        const ahead = (calm ? mix(2.5, x, CALM_REACH) : x) + JAW_REACH;
         pull(0, (ahead - shown[0]) * grip, (Math.max(0.4, heightOf(point.y)) + BITE_LIFT - shown[1]) * grip, -shown[2] * grip);
       }
       for (const entry of heads) poseHead(entry, act, s, view);

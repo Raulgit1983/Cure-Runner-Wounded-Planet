@@ -25,6 +25,7 @@
 
 /* The staff under the line, on the hero's side: the other one is Chomper's. */
 .planet3d__encounter-staff .planet3d__staff {
+  display: block;
   top: calc(max(12px, env(safe-area-inset-top)) + 112px);
   left: max(12px, env(safe-area-inset-left));
   transform: translateY(-8px) scale(0.8);

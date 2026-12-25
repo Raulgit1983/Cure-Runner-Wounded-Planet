@@ -13,7 +13,11 @@ export type BodyPose = Float32Array;
 /** Height of the round shore under a place, seen from the hero's feet. */
 export const groundAt = (x: number, z: number) => Math.sqrt(Math.max(0, PLANET_RADIUS * PLANET_RADIUS - x * x - z * z)) - PLANET_RADIUS;
 /** A point lying on the shore, `height` above it. */
-const lying = (x: number, height: number, z: number): Spot => [x, groundAt(x, z) + height, z];
+const lying = (left: number, height: number, z: number): Spot => {
+  // A little to the right: the hero stands beside him, not in front.
+  const x = left + 0.6;
+  return [x, groundAt(x, z) + height, z];
+};
 
 export const CONTROLS = 24;
 /** Point where the two necks meet, resting in the water. */
