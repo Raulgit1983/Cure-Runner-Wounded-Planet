@@ -1,7 +1,7 @@
 import { createAir, createDust, createPad, createSub } from '../instruments/electronics';
 import { createInstrumentKit, midiToHz, type InstrumentKit } from '../instruments/kit';
 import { createPercussion, type Percussion } from '../instruments/percussion';
-import { answerOf, createSpace, HALL, ROOM, type Space } from '../space';
+import { answerOf, CABIN, createSpace, ECHO, HALL, ROOM, type Space } from '../space';
 
 /**
  * What holds the band together, one thing at a time: percussion, rooms, echo,
@@ -74,13 +74,13 @@ const groove = (withSpace: boolean): Scene => ({
     const { context, kit, drums, when } = stage;
     const space: Space = createSpace(context, out);
     space.mix.gain.value = 0.7;
-    space.echoEvery(0, BEAT * 0.75);
+    space.tempo(0, BEAT);
     const place = (room: number, hall: number, echo = 0) => {
       const here = send(context, 1, space.mix);
       if (withSpace) {
-        here.connect(send(context, room, space.room));
-        here.connect(send(context, hall, space.hall));
-        if (echo) here.connect(send(context, echo, space.echo));
+        here.connect(send(context, room, space.room('workshop')));
+        here.connect(send(context, hall, space.room('hall')));
+        if (echo) here.connect(send(context, echo, space.echo(ECHO)));
       }
       return here;
     };
@@ -88,8 +88,8 @@ const groove = (withSpace: boolean): Scene => ({
     const wood = place(0.3, 0.16);
     const breath = place(0.1, 0.5);
     const lead = place(0.22, 0.28, 0.3);
-    const pad = createPad(kit, withSpace ? space.ensemble : space.mix, 0.1);
-    if (withSpace) space.ensembleOut.connect(send(context, 0.35, space.hall));
+    const pad = createPad(kit, withSpace ? space.chorus().input : space.mix, 0.1);
+    if (withSpace) space.chorus().out.connect(send(context, 0.35, space.room('hall')));
     const sub = createSub(kit);
     const dust = createDust(kit, place(0.2, 0.2));
     const air = createAir(kit, place(0, 0.3), 'forest');
@@ -164,13 +164,13 @@ export const scenes: Record<string, Scene> = {
   shore: { seconds: 30, build: ({ kit }, out) => { const air = createAir(kit, out, 'shore'); air.tune(0, 52); air.level(0, 0.3, 0.6); } },
   // Quiet enough to stay in the straight part of the curve and under the limiter.
   dryNoise: { seconds: 4, build: throughSpace((stage, space) => hiss(stage, space.mix, 0.2, 1.2, 0.02)) },
-  roomNoise: { seconds: 4, build: throughSpace((stage, space) => hiss(stage, space.room, 0.2, 1.2, 0.02)) },
-  hallNoise: { seconds: 5, build: throughSpace((stage, space) => hiss(stage, space.hall, 0.2, 1.2, 0.02)) },
+  roomNoise: { seconds: 4, build: throughSpace((stage, space) => hiss(stage, space.room('workshop'), 0.2, 1.2, 0.02)) },
+  hallNoise: { seconds: 5, build: throughSpace((stage, space) => hiss(stage, space.room('hall'), 0.2, 1.2, 0.02)) },
   drySound: { seconds: 4, build: throughSpace((stage, space) => pluck(stage, space.mix, 0.2, 67, 0.05)) },
-  roomSound: { seconds: 4, build: throughSpace((stage, space) => pluck(stage, space.room, 0.2, 67, 0.05)) },
-  hallSound: { seconds: 5, build: throughSpace((stage, space) => pluck(stage, space.hall, 0.2, 67, 0.05)) },
-  echoSound: { seconds: 5, build: throughSpace((stage, space) => { space.echoEvery(0, BEAT * 0.75); pluck(stage, space.echo, 0.2, 67, 0.05); }) },
-  echoTone: { seconds: 5, build: throughSpace((stage, space) => { space.echoEvery(0, BEAT * 0.75); tone(stage, space.echo, 0.1, 4.8, 1000, 0.03); }) },
+  roomSound: { seconds: 4, build: throughSpace((stage, space) => pluck(stage, space.room('workshop'), 0.2, 67, 0.05)) },
+  hallSound: { seconds: 5, build: throughSpace((stage, space) => pluck(stage, space.room('hall'), 0.2, 67, 0.05)) },
+  echoSound: { seconds: 5, build: throughSpace((stage, space) => { space.tempo(0, BEAT); pluck(stage, space.echo(ECHO), 0.2, 67, 0.05); }) },
+  echoTone: { seconds: 5, build: throughSpace((stage, space) => { space.tempo(0, BEAT); tone(stage, space.echo(ECHO), 0.1, 4.8, 1000, 0.03); }) },
   // A stumble (half tempo for 0.75 s) must not bend it; a new song must move it, without a crackle.
   echoBends: {
     seconds: 8,
@@ -178,15 +178,15 @@ export const scenes: Record<string, Scene> = {
       for (let i = 0; i < 240; i += 1) {
         const at = i / 30;
         const beat = at > 2 && at < 2.75 ? BEAT * 2 : at > 5 ? 0.5 : BEAT;
-        stage.when(at, (now) => space.echoEvery(now, beat * 0.75));
+        stage.when(at, (now) => space.tempo(now, beat));
       }
-      tone(stage, space.echo, 0.1, 5.6, 440, 0.02);
+      tone(stage, space.echo(ECHO), 0.1, 5.6, 440, 0.02);
       // Knocks to measure the distance with.
-      for (const at of [0.5, 3, 7]) stage.drums.knock(space.echo, at, 0.05);
+      for (const at of [0.5, 3, 7]) stage.drums.knock(space.echo(ECHO), at, 0.05);
     })
   },
-  ensembleSaw: { seconds: 6, build: throughSpace((stage, space) => tone(stage, space.ensemble, 0.1, 5.9, 220, 0.03, 'sawtooth')) },
-  ensembleNoise: { seconds: 6, build: throughSpace((stage, space) => hiss(stage, space.ensemble, 0.1, 5.9, 0.02)) },
+  ensembleSaw: { seconds: 6, build: throughSpace((stage, space) => tone(stage, space.chorus().input, 0.1, 5.9, 220, 0.03, 'sawtooth')) },
+  ensembleNoise: { seconds: 6, build: throughSpace((stage, space) => hiss(stage, space.chorus().input, 0.1, 5.9, 0.02)) },
   drive: { seconds: 6, build: throughSpace((stage, space) => [0.05, 0.2, 0.5, 1, 2].forEach((level, i) => tone(stage, space.mix, 0.1 + i * 1.1, 1.1 + i * 1.1, 440, level))) },
   overload: {
     seconds: 3,

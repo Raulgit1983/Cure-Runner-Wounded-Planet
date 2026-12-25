@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bandpass } from './instruments/seeded';
-import { answerOf, DRIVE_ROOM, HALL, ROOM, warmth, type Place } from './space';
+import { FakeContext, FakeNode } from './fakeContext';
+import { answerOf, CABIN, createSpace, DRIVE_ROOM, ECHO, HALL, ROOM, warmth, type Place } from './space';
 
 const RATE = 44100;
 const energy = (table: Float32Array, from = 0, to = table.length) => {
@@ -57,6 +58,106 @@ describe.each(places)('the %s', (_name, place, least, most) => {
   });
   it('is the same place every time', () => {
     expect(answerOf(place, RATE)[1]).toEqual(right);
+  });
+});
+
+describe('the cabin', () => {
+  const [left, right] = answerOf(CABIN, RATE);
+  /** One steep border, run backwards so that its own ringing does not make a tail longer. */
+  const border = (kind: 'above' | 'below', hertz: number, q: number) => {
+    const turn = (2 * Math.PI * hertz) / RATE;
+    const [cos, wide] = [Math.cos(turn), Math.sin(turn) / (2 * q)];
+    const sign = kind === 'below' ? 1 - cos : 1 + cos;
+    const [b0, b1] = [sign / 2 / (1 + wide), (kind === 'below' ? sign : -sign) / (1 + wide)];
+    const [a1, a2] = [(-2 * cos) / (1 + wide), (1 - wide) / (1 + wide)];
+    let [x1, x2, y1, y2] = [0, 0, 0, 0];
+    return (x: number) => {
+      const y = b0 * (x + x2) + b1 * x1 - a1 * y1 - a2 * y2;
+      [x2, x1, y2, y1] = [x1, x, y1, y];
+      return y;
+    };
+  };
+  const between = (table: Float32Array, low: number, high: number) => {
+    const steps = [0.541, 1.307].flatMap((q) => [border('above', low, q), border('below', high, q)]);
+    const out = new Float32Array(table.length + 8000);
+    for (let i = out.length - 1; i >= 0; i -= 1) out[i] = steps.reduce((value, step) => step(value), table[i] ?? 0);
+    return out;
+  };
+  /** Seconds to 60 dB less, from the slope between -5 and -25 dB. */
+  const falls = (table: Float32Array) => {
+    let left = energy(table);
+    const all = left;
+    let five = 0;
+    for (let i = 0; i < table.length; i += 1) {
+      left -= table[i] * table[i];
+      if (!five && left < all * 10 ** -0.5) five = i;
+      if (left < all * 10 ** -2.5) return ((i - five) / RATE) * 3;
+    }
+    return Number.POSITIVE_INFINITY;
+  };
+
+  it('dies away in 0.52, 0.83 and 0.43 s: low, middle and high', () => {
+    for (const side of [left, right]) {
+      const tail = side.subarray(Math.round(0.051 * RATE));
+      for (const [low, high, wanted] of [[60, 250, 0.52], [250, 2000, 0.83], [2000, 8000, 0.43]]) {
+        expect(Math.abs(falls(between(tail, low, high)) / wanted - 1)).toBeLessThan(0.12);
+      }
+    }
+  });
+  it('waits 18 ms, and has one wall on each side at 31 and 47', () => {
+    expect(energy(left, 0, 0.0175 * RATE) + energy(right, 0, 0.0175 * RATE)).toBeLessThan(energy(left) * 1e-6);
+    const louder = (at: number) => 10 * Math.log10(energy(left, at * RATE, (at + 0.003) * RATE) / energy(right, at * RATE, (at + 0.003) * RATE));
+    expect(louder(0.031)).toBeGreaterThan(2.5);
+    expect(louder(0.047)).toBeLessThan(-2.5);
+    // It opens the picture and is still there in one single speaker.
+    expect(likeness(left, right)).toBeLessThan(0.75);
+    const mono = left.map((value, i) => (value + right[i]) / 2);
+    expect(10 * Math.log10(energy(mono) / ((energy(left) + energy(right)) / 2))).toBeGreaterThan(-3);
+  });
+});
+
+describe('what comes back', () => {
+  const build = () => {
+    const context = new FakeContext();
+    return { context, space: createSpace(context.asContext, context.out) };
+  };
+  const made = (context: FakeContext, run: () => void) => {
+    const before = context.nodes.length;
+    run();
+    return context.nodes.length - before;
+  };
+
+  it('builds only what is asked for, and each thing once', () => {
+    const { context, space } = build();
+    expect(context.nodes.filter(({ kind }) => kind === 'late')).toHaveLength(0);
+    expect(made(context, () => space.room('cabin'))).toBeGreaterThan(0);
+    expect(made(context, () => space.room('cabin'))).toBe(0);
+    const near = space.echo(ECHO);
+    expect(space.echo({ ...ECHO })).toBe(near);
+    expect(space.echo({ beats: 1.5, again: 0.5, tone: 1500 })).not.toBe(near);
+    space.dispose();
+    expect(context.nodes.filter(({ connected }) => connected)).toHaveLength(0);
+  });
+  it('gives each tape its own part of the beat, also to one that comes later', () => {
+    const { context, space } = build();
+    const times = () => context.nodes.flatMap(({ delayTime }) => delayTime.moves.map(({ value }) => value));
+    space.echo(ECHO);
+    space.tempo(0, 0.5);
+    space.echo({ beats: 1.5, again: 0.5, tone: 1500 });
+    expect(times()).toEqual([0.375, 0.75]);
+    // A stumble bends the tempo for a moment: no tape moves.
+    space.tempo(1, 0.6);
+    space.tempo(1.5, 0.5);
+    expect(times()).toHaveLength(2);
+  });
+  it('steps 12 dB aside for a written silence', () => {
+    const { context, space } = build();
+    space.rest(2, 0.5);
+    const [returns] = context.nodes.filter(({ gain }) => gain.moves.length);
+    expect(returns).toBeInstanceOf(FakeNode);
+    expect(20 * Math.log10(returns.gain.read(2.2))).toBeCloseTo(-12, 0);
+    expect(returns.gain.read(1.99)).toBe(1);
+    expect(returns.gain.read(3.2)).toBeGreaterThan(0.99);
   });
 });
 
