@@ -229,6 +229,28 @@ describe('another lap', () => {
     expect(tunes(context).length).toBeGreaterThan(before);
   });
 
+  it('starts well whatever the clock said when the button was pressed', () => {
+    // On fast screens a picture may still carry the clock of the entry screen.
+    for (const old of [3, 8.4, 30]) {
+      const context = new FakeContext();
+      const music = createChapterMusic(score, context.asContext, context.out);
+      const frame = (time: number, beats: number) => {
+        context.goTo(time);
+        music.frame({ time, beats, tempo: score.bpm, light: 0 });
+      };
+      const memory = createSongMemory(score);
+      score.phrases.A1.notes.forEach((_, index) => memory.caught(score.phrases.A1, index));
+      frame(0, old);
+      music.begin(8, memory);
+      frame(0.01, old + 0.02);
+      frame(0.02, 7.9);
+      music.phrase(0, 8);
+      frame(0.03, 7.92);
+      expect(tunes(context)).toHaveLength(1);
+      expect(tunes(context)[0].startsAt).toBeCloseTo(0.03 + (0.08 * 60) / score.bpm - ENGINE_DELAY, 6);
+    }
+  });
+
   it('a pause alone keeps the song', () => {
     const { context, music, frame } = underWay();
     music.quiet();

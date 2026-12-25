@@ -82,6 +82,8 @@ export const createChapterMusic = (
   let beatsNow = 0;
   let beatSeconds = 60 / score.bpm;
   let songStart = Number.POSITIVE_INFINITY;
+  /** A song that has been announced and waits for the clock to come to it. */
+  let nextSong = Number.POSITIVE_INFINITY;
   let endingStart = Number.POSITIVE_INFINITY;
   let memory: Remembering | null = null;
   let answer: WrittenPhrase | null = null;
@@ -89,7 +91,6 @@ export const createChapterMusic = (
   let padChord = -1;
   let bassChord = -1;
   let padOpen = false;
-  let justBegun = false;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
 
   const sound = ({ voice, share, beat, beats, midi }: Waiting) => {
@@ -217,11 +218,15 @@ export const createChapterMusic = (
       const { outputLatency = 0 } = context as Partial<AudioContext>;
       const wanted = Math.min(MOST_LATENCY, Math.max(0, outputLatency));
       latency = steady ? latency + (wanted - latency) * 0.02 : wanted;
-      // A new run starts its beats over. The song before it is not to be heard
-      // while the world turns back; the one just begun stays.
+      // A new run starts its beats over. If the clock goes back into a song, that
+      // song is the one before: it is not heard while the world turns back.
       const startsOver = steady && beats < beatsNow - 0.5;
-      if (startsOver && !justBegun) forget();
-      justBegun = false;
+      if (startsOver && beats > songStart) forget();
+      // The clock may be set to the new run one picture after `begin`.
+      if (Number.isFinite(nextSong) && beats < nextSong + 1) {
+        songStart = nextSong;
+        nextSong = Number.POSITIVE_INFINITY;
+      }
       if (!sounding || startsOver) nextStep = Math.ceil(beats * STEPS_PER_BEAT);
       if (!sounding) {
         sounding = true;
@@ -245,8 +250,7 @@ export const createChapterMusic = (
     begin(start, songMemory: Remembering) {
       forget();
       memory = songMemory;
-      songStart = start;
-      justBegun = true;
+      nextSong = start;
     },
     note(note) {
       sound({ ...note, voice: 'lead', share: 1 });
@@ -290,7 +294,7 @@ export const createChapterMusic = (
     quiet() {
       // Asked twice in a row: it was not a pause, that run is over.
       if (!sounding) {
-        if (!justBegun) forget();
+        forget();
         return;
       }
       sounding = false;
