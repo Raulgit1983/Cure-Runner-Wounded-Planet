@@ -219,7 +219,7 @@ same file means that somebody left his directory.
 | Per picture, chase shot, highest quality | Limit | Now (placeholders) |
 | --- | --- | --- |
 | triangles | 145,000 aim, 150,000 at most | 157,000 to 173,000 |
-| draw calls | 80 | 60 to 68 |
+| draw calls | 80 | 60 to 68; Chomper about 100 with his boxes (f) |
 | of which: hero + shark with ink and shadows | 24,000 / 8 | 4 quads |
 | hazards and ledges in sight | 10,000 / 10 | about 6,000 |
 | notes, beams, threads, bands, halos | 12,000 / 15 | inside |
@@ -1331,6 +1331,11 @@ The 2D plate is much darker (mean `#0f1f39`); lift it this far or a phone outdoo
 
 - «¡Ahora!» keeps its DOM cue; in 3D the path line turns from purple to white for its 120 ms, visible without sound and without colour vision because it also **doubles in width**.
 - **Three readings per attack**: which head (place), line height (ground or overhead), and shape (wave, spray, flower). Colour is never the only one.
+- **The note on offer** is drawn with its written value and height (built). The rule catches it at
+  1.93 whatever its height, so the higher ones are caught a moment before he is up there: let
+  the head of the note come down to him on the catch, or it looks taken from afar.
+- **Room for the words**: at 390×844 the instruction line ends 115 px from the top. The red head
+  at rest and rearing stays below it; today's boxes do not.
 - **Notes won**: six. With each, one sixth of the body takes light from the coil outward (belly plates glow `#ffe08a` .35). On the sixth both heads turn toward us, close, and Chomper lowers itself and coils to rest: it is not defeated, broken or explained. No blood, no fall, no meaning added.
 - **Energy** (3): the hero's own gem and eyes dim one step per hit.
 - **Budget**: Chomper 5.4k + hero 2.5k + arena 20k + effects 6k; ≤ 40 draws.
