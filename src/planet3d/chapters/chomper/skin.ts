@@ -1,22 +1,24 @@
 import type { Mood } from '../../content/worldConfig';
-import type { PlanetSkin } from '../../world/planetWorld';
+import type { MoodTrack } from '../../contracts';
 
-/** Placeholder: the forest's far shore, still and nearly dark. */
+/** The forest's far shore: still and nearly dark, and dawn as the notes come back. */
 const still: Mood = {
-  skyTop: '#02040d', skyMid: '#0c1a33', skyLow: '#1f3550', skyGlow: '#39557a', cloud: '#26405e',
-  key: '#b9d0e6', keyIntensity: 0.85, rim: '#8fb0d6', rimIntensity: 0.8,
-  fillSky: '#3a5878', fillGround: '#141f33', atmosphere: '#4d79a8', moon: '#8fa6bd', stars: 0.6,
+  skyTop: '#030817', skyMid: '#0d1d3a', skyLow: '#1f3a5a', skyGlow: '#335a6c', cloud: '#2a4a68',
+  key: '#b4cfe2', keyIntensity: 0.85, rim: '#86b4c8', rimIntensity: 0.8,
+  fillSky: '#3a5c78', fillGround: '#141f33', atmosphere: '#4d79a8', moon: '#8fa6bd', stars: 0.75,
   shadowTint: '#eaf2ff', lightTint: '#fbfdff'
 };
-const calm: Mood = {
-  ...still,
-  skyTop: '#0c1a33', skyMid: '#1f3f66', skyLow: '#4d7896', skyGlow: '#ffd9a0', rim: '#ffd9a0', rimIntensity: 0.95, fillSky: '#567ea0', fillGround: '#2a3350'
+const listening: Mood = {
+  skyTop: '#0c1636', skyMid: '#26386c', skyLow: '#5a5f93', skyGlow: '#8a86a8', cloud: '#7a82b4',
+  key: '#cddcea', keyIntensity: 0.92, rim: '#b7a8cf', rimIntensity: 0.9,
+  fillSky: '#4d668e', fillGround: '#1f2843', atmosphere: '#7a86b8', moon: '#a9b4cc', stars: 0.5,
+  shadowTint: '#efeeff', lightTint: '#fffaf6'
+};
+const dawn: Mood = {
+  skyTop: '#28417f', skyMid: '#8a78ae', skyLow: '#f0a487', skyGlow: '#ffd092', cloud: '#ffc6a4',
+  key: '#fff0dc', keyIntensity: 1.02, rim: '#ffbe86', rimIntensity: 1.0,
+  fillSky: '#7488b0', fillGround: '#4a3f58', atmosphere: '#ffc79c', moon: '#ffe6c8', stars: 0.12,
+  shadowTint: '#f6efff', lightTint: '#fff8ee'
 };
 
-export const skin: PlanetSkin = {
-  palette: {
-    panel: '#3d5f74', panelDeep: '#1b3142', panelAwake: '#6c93a6', strut: '#4b6a7c', hub: '#3f5b6c', core: '#9fd6ff',
-    root: '#22384a', rootLight: '#3f5b6c', moss: '#335a68', mossDeep: '#1c3440', rust: '#2f4a63', bandage: '#8da4b3', ink: '#04070f'
-  },
-  moods: { moods: { still, calm }, stops: [[0, 'still'], [0.2, 'still'], [1, 'calm']] }
-};
+export const moods: MoodTrack = { moods: { still, listening, dawn }, stops: [[0, 'still'], [0.5, 'listening'], [1, 'dawn']] };

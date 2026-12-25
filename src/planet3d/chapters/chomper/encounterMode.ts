@@ -6,23 +6,26 @@ import {
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { CHOMPER_RULES as R, ChomperEncounter, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import type { ChapterMode, CourseNote, CourseView, ModeHost, ModeState } from '../../contracts';
-import { smoothstep } from '../../core/random';
+import { mix, smoothstep } from '../../core/random';
 import { midiOf, STEP_HEIGHT } from '../../game/notation';
 import { button, make } from '../../hud/dom';
 import { planetText } from '../../content/planetText';
-import { createNoteField } from '../../notation';
+import { PLANET_RADIUS } from '../../content/worldConfig';
+import { createNoteField, createStaffHud } from '../../notation';
 import { createEffects } from '../../play/effects';
 import { createSongMemory } from '../../scores/songMemory';
 import { heightOf, songBeat } from './arenaSpace';
 import { createCueBot } from './bot';
+import { COIL } from './bodyCurve';
 import { createArenaFigure } from './figure';
+import { createSongLights } from './songLights';
 import './encounter.css';
 
 /**
  * The encounter: the 2D game's rules, untouched, seen from the side in 3D. The
  * ground stands still and the song follows the encounter's own clock.
- * Placeholder drawing by the integrator; the rules and the seams are final.
  */
+/** Chomper rises to his full height before the first warning. */
 const SET_OFF_SECONDS = 1.3;
 const HIT_SECONDS = 0.55;
 /** After the sixth note the song plays whole, at least this long; then the poster. */
@@ -34,6 +37,18 @@ const HURRY = 5;
 const LOWEST_STEP = 7;
 /** The song starts one empty cycle in, so its beats are never negative. */
 const FIRST_BEAT = 8;
+/** A note comes from Chomper to its place over the hero, and goes back if nobody wants it. */
+const NOTE_FROM_BEATS = 1.35;
+const NOTE_FROM_HEIGHT = 0.9;
+const NOTE_COMES_SECONDS = 0.4;
+const NOTE_GOES_SECONDS = 0.25;
+/** The top of the hero's head, where a caught note meets him. */
+const HEAD_TOP = 1.55;
+/**
+ * Where the shark goes, added to his own flight: across, up. He never covers a
+ * sign, the note or Chomper's face.
+ */
+const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.65], rest: [-2.85, -1.45] } as const;
 
 export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const { stage, kit, chapter, layer, calm } = host;
@@ -44,7 +59,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const figure = createArenaFigure(kit);
   const notes = createNoteField(kit);
   const effects = createEffects(world, kit.uniforms, kit.disposer);
-  world.node.add(figure.node, notes.node, effects.node);
+  const songLights = createSongLights(kit);
+  world.node.add(figure.node, notes.node, effects.node, songLights.node);
 
   // ----------------------------------------------------------------- marks
   const bar = make('div', 'planet3d__bar');
@@ -70,12 +86,17 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   );
   lost.append(lostPanel);
   lost.hidden = true;
-  layer.append(bar, instruction, lost);
+  // The two bars Chomper gives back note by note, inked as they come.
+  const staff = createStaffHud();
+  const paper = make('div', 'planet3d__encounter-staff');
+  paper.append(staff.node);
+  layer.append(bar, instruction, paper, lost);
 
   let encounter = new ChomperEncounter();
   let seen: ChomperSnapshot = encounter.snapshot();
   let bot: ReturnType<typeof createCueBot> | null = null;
   let memory = createSongMemory(written);
+  let begun = false;
   let settingOff = 0;
   let hitLock = 0;
   let hits = 0;
@@ -83,6 +104,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let restSeconds = REST_SECONDS;
   let hurried = false;
   let over: 'no' | 'lost' | 'won' = 'no';
+  /** Notes caught in this play, as the staff wants them. */
+  const caught = new Set<number>();
+  /** The caught note on its way down to the hero: it arrives as it sounds. */
+  const meeting = { left: 0, total: 1, from: 0, fromHeight: 0 };
+  let songFrom = 0;
+  let songBeats = 0;
+  let lastBar = -1;
 
   /** The one note on offer, for the shared note field. */
   const offered: CourseNote = {
@@ -91,14 +119,27 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   };
   const none: CourseNote[] = [];
   const some = [offered];
+  let hangs = 0;
+  /**
+   * Beats between the note and the hero. The path moves, never the note's own beat:
+   * the note field remembers where on the path each note stands.
+   */
+  let away = 0;
+  const travelled = () => -away * course.beatAngle;
   /** The written note, with its true value; higher in the air is higher in pitch. */
   const offer = (index: number) => {
     if (offered.id === index + 1) return;
     const { beats, value, step, mark } = motif.notes[index];
     Object.assign(offered, {
       id: index + 1, index, mark, beats, value, step, symbol: motif.marks[mark].symbol,
-      midi: midiOf(written, step), height: heightOf(R.noteY) + (step - LOWEST_STEP) * STEP_HEIGHT
+      midi: midiOf(written, step)
     });
+    hangs = heightOf(R.noteY) + (step - LOWEST_STEP) * STEP_HEIGHT;
+  };
+  /** Shows the bar that holds the note to come. */
+  const writeStaff = (index: number) => {
+    const note = motif.notes[Math.min(index, motif.notes.length - 1)];
+    staff.show(written, motif, note.at < written.meter ? 0 : 1, caught);
   };
   const course: CourseView & { notes: readonly CourseNote[] } = {
     notes: none, rests: [], hazards: [], ledges: [], beatAngle: (Math.PI * 2) / written.beatsPerLap, start: 0, end: 0
@@ -110,25 +151,33 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     const energy = chomperStatus(seen.lives, R.lives, seen.notes, R.notesToWin);
     if (status.textContent !== energy) status.textContent = energy;
   };
-  const start = () => {
-    encounter.start();
-    seen = encounter.snapshot();
+  /** Before the first warning the song is already counting: he arrives on time. */
+  const comeIn = () => {
     over = 'no';
     lost.hidden = true;
+    begun = true;
+    settingOff = SET_OFF_SECONDS;
     layer.dataset.bar = 'on';
-    clock.sync(FIRST_BEAT + songBeat(seen));
+    caught.clear();
+    meeting.left = 0;
+    songLights.clear();
+    writeStaff(0);
+    staff.setVisible(true);
+    clock.sync(FIRST_BEAT + songBeat({ phase: 'warning', phaseElapsed: -SET_OFF_SECONDS, cycle: 0 }));
     host.music()?.begin(FIRST_BEAT, memory);
     write();
   };
   const restart = () => {
     encounter = new ChomperEncounter();
     memory = createSongMemory(written);
+    hits = 0;
     hitLock = 0;
     host.music()?.quiet();
     for (let index = 0; index < world.lights.length; index += 1) world.setLight(index, 0);
     stage.hero.motion.finished = false;
     rig.pullBack = 0;
-    start();
+    seen = encounter.snapshot();
+    comeIn();
     host.refocus();
   };
 
@@ -141,15 +190,20 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       music?.cue('stumble');
     }
     if (now.notes > before.notes) {
-      const note = motif.notes[now.notes - 1];
-      memory.caught(motif, now.notes - 1);
+      const index = now.notes - 1;
+      const note = motif.notes[index];
+      memory.caught(motif, index);
       // On the next quarter of a beat, for exactly what it is worth.
-      music?.note({ beat: Math.ceil(clock.beats * 4) / 4, beats: note.beats, midi: midiOf(written, note.step) }, now.notes);
-      effects.sparkle(notes.locate(offered, 0, spot), 0.7);
-      const share = now.notes / R.notesToWin;
-      for (let index = 0; index < world.lights.length * share; index += 1) world.setLight(index, 1);
-      world.emitWave(0, 0, 1.2);
+      const beat = Math.ceil(clock.beats * 4) / 4;
+      music?.note({ beat, beats: note.beats, midi: midiOf(written, note.step) }, now.notes);
+      // The rule feels a note at one height, the pitch hangs it higher: it comes
+      // down to his head and gets there when it is heard.
+      offer(index);
+      meeting.total = meeting.left = Math.max(0.09, ((beat - clock.beats) * 60) / written.bpm);
+      meeting.from = away;
+      meeting.fromHeight = offered.height;
     }
+    if (now.phase === 'warning' && before.phase === 'recovery') writeStaff(now.notes);
     if (now.phase === 'lost') {
       over = 'lost';
       layer.dataset.bar = 'off';
@@ -165,19 +219,54 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       const from = Math.ceil(clock.beats / 4 + 0.5) * 4;
       const song = memory.ending();
       const last = song[song.length - 1];
-      restSeconds = Math.max(REST_SECONDS, ((from + last.beat + last.beats - clock.beats) * 60) / written.bpm);
+      songFrom = from;
+      songBeats = last.beat + last.beats;
+      lastBar = -1;
+      songLights.write(song);
+      restSeconds = Math.max(REST_SECONDS, ((from + songBeats - clock.beats) * 60) / written.bpm);
       host.music()?.finale(from, song);
       host.reached('finale');
     }
   };
   const spot = rig.camera.position.clone();
 
+  /** Hero and note have met: light, ink on the staff, a ring over the water. */
+  const met = () => {
+    const { notes: count } = seen;
+    caught.add(count - 1);
+    writeStaff(count - 1);
+    effects.sparkle(notes.locate(offered, travelled(), spot), 0.7);
+    for (let index = 0; index < (world.lights.length * count) / R.notesToWin; index += 1) world.setLight(index, 1);
+    world.emitWave(0, 0, calm() ? 0.6 : 1.2);
+  };
+  /** Where the note on offer is at this moment. */
+  const carryNote = (seconds: number) => {
+    if (meeting.left > 0) {
+      meeting.left -= seconds;
+      const share = Math.min(1, 1 - meeting.left / meeting.total);
+      away = mix(meeting.from, 0, share);
+      offered.height = mix(meeting.fromHeight, stage.hero.motion.height + HEAD_TOP, share * share);
+      if (meeting.left <= 0) met();
+    } else if (seen.phase === 'recovery') {
+      offer(seen.notes);
+      const { phaseElapsed: t } = seen;
+      const here = calm() ? 1 : smoothstep(0, NOTE_COMES_SECONDS, t) * smoothstep(R.recoverySeconds, R.recoverySeconds - NOTE_GOES_SECONDS, t);
+      away = NOTE_FROM_BEATS * (1 - here);
+      offered.height = mix(NOTE_FROM_HEIGHT, hangs, here);
+    }
+  };
+
   const step = (seconds: number) => {
     const { hero } = stage;
     const { motion } = hero;
     if (settingOff > 0) {
       settingOff = Math.max(0, settingOff - seconds);
-      rig.entry = settingOff / SET_OFF_SECONDS;
+      rig.entry = Math.min(rig.entry, settingOff / SET_OFF_SECONDS);
+      if (settingOff === 0) {
+        encounter.start();
+        seen = encounter.snapshot();
+        write();
+      }
     }
     if (over === 'no' && seen.phase !== 'ready') {
       if (bot?.(seen)) encounter.jump();
@@ -190,6 +279,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
         write();
       }
     }
+    carryNote(seconds);
     hitLock = Math.max(0, hitLock - seconds);
     clock.setBpm(written.bpm);
     motion.height = Math.max(0, heightOf(seen.heroY));
@@ -212,12 +302,19 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       motion.grounded = true;
       motion.velocityY = 0;
       rig.pullBack = 0.3 * smoothstep(0.5, REST_SECONDS, quietTime);
+      if (quietTime > 1.6) staff.setVisible(false);
+      // Every bar of the song crosses the water from where he sleeps.
+      const now = Math.floor((clock.beats - songFrom) / 4);
+      if (now >= 0 && now !== lastBar && clock.beats - songFrom < songBeats) {
+        lastBar = now;
+        world.emitWave(COIL[0] / PLANET_RADIUS, COIL[2], calm() ? 0.35 : 0.8);
+      }
       if (quietTime >= restSeconds && before < restSeconds) {
         host.reached('line');
         host.reached('card');
       }
     }
-    if (seen.phase === 'ready') {
+    if (!begun) {
       const { opening } = rig;
       world.spin = 0.9 * opening;
       world.setLight(world.heart, 0.6 * opening);
@@ -226,14 +323,30 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
     const far = 1 + 1.25 * rig.opening;
     hero.scale = far;
-    shark.scale = far;
+    shark.scale = far * (rig.opening > 0 ? 1 : 0.8);
+    // By the hero while the danger is low, higher when the ink passes over him
+    // or a note needs the room.
+    const near = !begun ? 0 : over === 'won' ? 0.3 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
+    const place = !begun || settingOff > 0
+      ? (rig.entry > 0.4 && rig.opening < 0.2 ? 'entry' : 'free')
+      // He comes down beside them once the camera has made room.
+      : over === 'won' ? (quietTime > 4.2 ? 'rest' : 'free')
+      // Out of the way before the jaws come back and the note comes out.
+      : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
+    const drift = 1 - Math.exp(-seconds * 3.5);
+    const { position } = shark.node;
+    position.x += (SHARK_PLACES[place][0] - position.x) * drift;
+    // He rises with every jump; over the note there is room for half of it only.
+    const high = SHARK_PLACES[place][1] - (place === 'note' ? motion.height * 0.5 : 0);
+    position.y += (high - position.y) * drift;
+    shark.closeness += (near * (1 - rig.opening) - shark.closeness) * (1 - Math.exp(-seconds * 5));
   };
 
   const attack = (phase: string, kind: string) => () => seen.phase === phase && seen.attack === kind && seen.phaseProgress > 0.45;
 
   return {
     get canPause() {
-      return over === 'no' && seen.phase !== 'ready';
+      return over === 'no' && begun;
     },
     moments: {
       ready: () => seen.phase === 'ready',
@@ -250,10 +363,9 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       card: () => quietTime >= restSeconds
     },
     begin() {
-      if (seen.phase !== 'ready') return;
+      if (begun) return;
       rig.entry = 1;
-      settingOff = SET_OFF_SECONDS;
-      start();
+      comeIn();
     },
     press() {
       if (over === 'won') hurried ||= quietTime > HURRY_AFTER;
@@ -268,12 +380,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     step,
     place(seconds) {
       const { value: time } = kit.uniforms.uTime;
-      figure.update(seen, time, calm());
-      figure.node.visible = rig.away < 0.6;
-      const show = seen.phase === 'recovery' && seen.noteAvailable && over === 'no';
-      if (show) offer(seen.notes);
+      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1 });
+      const show = meeting.left > 0 || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
-      notes.update(course, 0, time, kit.uniforms.uPulse.value, rig.camera, calm());
+      notes.update(course, travelled(), time, kit.uniforms.uPulse.value, rig.camera, calm());
+      // A tap hurries the ending: the last lights come together then.
+      const sung = clock.beats - songFrom;
+      songLights.update(hurried ? Math.max(sung, (quietTime / restSeconds) * (songBeats + 1)) : sung, rig.camera, calm());
       effects.density = stage.particles;
       effects.calm = calm();
       effects.update(seconds, stage.hero.motion.height);
@@ -305,6 +418,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       };
     },
     dispose() {
+      staff.dispose();
+      shark.node.position.set(0, 0, 0);
       layer.replaceChildren();
       delete layer.dataset.bar;
     }
