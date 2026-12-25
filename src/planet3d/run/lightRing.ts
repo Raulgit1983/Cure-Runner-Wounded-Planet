@@ -18,7 +18,7 @@ export const createLightRing = ({ uniforms, disposer }: Kit): LightRing => {
   const reach = { value: 0 };
   const power = { value: 0 };
   const node = new Mesh(
-    disposer.add(new SphereGeometry(PLANET_RADIUS + 0.22, 64, 48)),
+    disposer.add(new SphereGeometry(PLANET_RADIUS + 0.22, 32, 24)),
     disposer.add(
       new ShaderMaterial({
         name: 'planet3d-ring-of-light',

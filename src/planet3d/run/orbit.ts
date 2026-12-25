@@ -38,6 +38,9 @@ const DIP = 1.5;
 /** After the song the line goes on turning, slowly. In units per beat. */
 const DRIFT = 0.35;
 
+/** A line of sight that comes this close to the middle of the world ends in it. */
+const HIDDEN = PLANET_RADIUS - 2.8;
+
 /** Where the wide shot looks from: opposite the moon. */
 const FRONT_SIDE: Direction = [-0.898, 0, 0.439];
 
@@ -62,6 +65,15 @@ export const createOrbit = (kit: Kit, heads: number): Orbit => {
   let songEnd = 0;
   const at = new Vector3();
   const slot = new Vector3();
+  const sight = new Vector3();
+
+  /** The world stands before all of it: the lens cannot see a corner of the note. */
+  const behindTheWorld = (place: Vector3, camera: PerspectiveCamera) => {
+    sight.copy(place).sub(camera.position);
+    const far = sight.length();
+    const nearest = -camera.position.dot(sight) / far;
+    return nearest > 0 && nearest < far && camera.position.lengthSq() - nearest * nearest < HIDDEN * HIDDEN;
+  };
 
   const placeOfSong = (beat: number) => {
     const last = songBeats.length - 1;
@@ -152,6 +164,7 @@ export const createOrbit = (kit: Kit, heads: number): Orbit => {
           // Those that pass by the hero stay small: his face is not theirs.
           grown = (0.35 + 0.65 * smoothstep(0, 0.45, t)) * mix(1, 0.4, smoothstep(0.88, 0.97, at.y / at.length()));
         } else at.copy(slot);
+        if (behindTheWorld(at, camera)) continue;
         // Smaller where the line turns away: there the notes stand one behind
         // another, and at full size they would be a thicket.
         grown *= mix(0.38, 1, smoothstep(0.1, 0.75, Math.abs(Math.cos((along - now) / RADIUS))));

@@ -73,7 +73,7 @@ const HERO = 1.75;
 const SKY = { depth: 9, radius: 0.92, gap: 0.235 };
 const TRAIL = { heads: 48, size: 0.4, length: 8.5, speed: 2 };
 /** Tiburoncín flies beside him, a little ahead: to the right and up. */
-const BESIDE = { right: 2.35, up: 0.25 };
+const BESIDE = { right: 2.35, up: 0.1 };
 
 export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
   const beads = createBeads(kit);
@@ -269,8 +269,10 @@ export const createVoyage = (kit: Kit, calm: () => boolean): Voyage => {
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       hero.scale = shark.scale = scale;
-      beside(camera, shark, k * scale);
-      shark.closeness = mix(shark.closeness, 1, k);
+      // The shark goes to his side first: above him it would leave the picture.
+      const aside = smoothstep(0, 0.3, k);
+      beside(camera, shark, aside * scale);
+      shark.closeness = mix(shark.closeness, 1, aside);
     },
     fly(seconds, time, camera, hero, shark) {
       if (!trip) return;
