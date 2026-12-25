@@ -1,9 +1,9 @@
 import type { Mood } from '../../content/worldConfig';
-import type { PlanetSkin } from '../../world/planetWorld';
+import type { MoodTrack } from '../../contracts';
 
 /**
- * Placeholder: the first world's ball in earth and pine. The three moods are
- * the final ones of the art direction and can stay.
+ * The light of the forest: asleep, listening, awake. Colours come from Mateo's
+ * coloured sheet, lifted so that a phone in daylight still shows them.
  */
 const asleep: Mood = {
   skyTop: '#030e27', skyMid: '#08152e', skyLow: '#0f1f39', skyGlow: '#294449', cloud: '#294449',
@@ -22,10 +22,7 @@ const awake: Mood = {
   key: '#dff0dc', keyIntensity: 0.95, rim: '#ffbe86', rimIntensity: 0.95, fillSky: '#4f8a86', fillGround: '#33304a', atmosphere: '#8ff0cf'
 };
 
-export const skin: PlanetSkin = {
-  palette: {
-    panel: '#4f7a72', panelDeep: '#2a4a52', panelAwake: '#6fa08c', strut: '#8a7060', hub: '#6b5650', core: '#8ff0cf',
-    root: '#4a3a34', rootLight: '#7a5f66', moss: '#4f9189', mossDeep: '#1f4a4a', rust: '#6b3d1c', bandage: '#a99a86', ink: '#080d16'
-  },
-  moods: { moods: { asleep, listening, awake }, stops: [[0, 'asleep'], [0.12, 'asleep'], [0.5, 'listening'], [0.88, 'awake'], [1, 'awake']] }
+export const moods: MoodTrack = {
+  moods: { asleep, listening, awake },
+  stops: [[0, 'asleep'], [0.12, 'asleep'], [0.5, 'listening'], [0.88, 'awake'], [1, 'awake']]
 };
