@@ -97,3 +97,42 @@ it('gives a tip without width a slope, so that it is never black', () => {
   const { normal } = toy.build().body.attributes;
   for (let i = 0; i < normal.count; i += 1) expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 5);
 });
+
+describe('pieces that always face the lens', () => {
+  it('leave out only what cannot be seen from up to 50 degrees aside', () => {
+    const [whole, facing] = [new ToyBuilder(), new ToyBuilder()];
+    facing.facesLens = true;
+    for (const toy of [whole, facing]) toy.block(body, 7, '#f34533');
+    expect(facing.triangles).toBeLessThan(whole.triangles * 0.9);
+    const lens = new Vector3(Math.sin(0.87), 0, Math.cos(0.87));
+    /** Area of the triangles that look towards the lens (or away from it), as the lens sees it. */
+    const seen = (toy: ToyBuilder, part: 'body' | 'hull', side: 1 | -1) => {
+      const geometry = toy.build()[part];
+      const index = geometry.index!;
+      const at = (i: number) => new Vector3().fromBufferAttribute(geometry.attributes.position, index.getX(i));
+      let area = 0;
+      for (let i = 0; i < index.count; i += 3) area += Math.max(0, side * at(i + 1).sub(at(i)).cross(at(i + 2).sub(at(i))).dot(lens));
+      return area;
+    };
+    expect(seen(facing, 'body', 1)).toBeCloseTo(seen(whole, 'body', 1), 2);
+    expect(seen(facing, 'hull', -1)).toBeGreaterThan(seen(whole, 'hull', -1) * 0.5);
+  });
+});
+
+it('makes a sticker that faces the viewer, whichever way it is drawn, for less than a patch', () => {
+  const square = [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.1], [-0.1, 0.1]] as const;
+  for (const outline of [square, [...square].reverse()]) {
+    const [toy, patch] = [new ToyBuilder(), new ToyBuilder()];
+    toy.sticker(body, outline, '#dbe510', { lift: 0.03 });
+    patch.patch(body, outline, '#dbe510', 0.03);
+    expect(toy.triangles).toBeLessThan(patch.triangles / 2);
+    const { body: geometry } = toy.build();
+    const index = geometry.index!;
+    const at = (i: number) => new Vector3().fromBufferAttribute(geometry.attributes.position, index.getX(i));
+    for (let i = 0; i < index.count; i += 3) {
+      const face = at(i + 1).sub(at(i)).cross(at(i + 2).sub(at(i)));
+      // The wall looks sideways; everything else at the viewer.
+      expect(face.z).toBeGreaterThan(-1e-3);
+    }
+  }
+});

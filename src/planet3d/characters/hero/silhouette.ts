@@ -21,8 +21,8 @@ export const drawSilhouette = (
   const pen = picture.getContext('2d');
   if (pen) {
     toy.pose();
-    const { position, aBone } = toy.ink.geometry.attributes;
-    const index = toy.ink.geometry.index!;
+    const { position, aBone } = toy.body.geometry.attributes;
+    const index = toy.body.geometry.index!;
     const places: Matrix4[] = bones.map((bone) => bone.matrixWorld);
     const p = new Vector3();
     const scale = PIXELS / units;

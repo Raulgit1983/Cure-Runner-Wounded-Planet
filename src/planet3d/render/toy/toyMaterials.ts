@@ -39,6 +39,8 @@ export interface ToyOptions {
   marks?: number;
   /** How hard the pencil was pressed: share of light a stroke takes away. */
   press?: number;
+  /** 0 = a stroke is a grey shadow, 1 = more of the same wax: it deepens the colour (orange turns red). */
+  wax?: number;
   ink?: string;
 }
 
@@ -57,7 +59,7 @@ const ditherGlsl = /* glsl */ `
 `;
 
 export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, options: ToyOptions): Toy => {
-  const { bones, thickness = 0.02, marks = 1.1, press = 0.34, ink: inkColour = TOY_INK } = options;
+  const { bones, thickness = 0.02, marks = 1.1, press = 0.34, wax = 0, ink: inkColour = TOY_INK } = options;
   if (bones.length > BONES) throw new Error(`A toy has at most ${BONES} pivots.`);
   const matrices = Array.from({ length: BONES }, () => new Matrix4());
   const parts = Array.from({ length: BONES }, () => new Vector4(0, 0, 0, 1));
@@ -73,7 +75,7 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
         name: 'planet3d-toy',
         side: FrontSide,
         vertexColors: true,
-        uniforms: { ...uniforms, ...own, uMarkScale: { value: marks }, uPress: { value: new Vector2(press, 1.06 + (press - 0.34) * 0.3) } },
+        uniforms: { ...uniforms, ...own, uMarkScale: { value: marks }, uPress: { value: new Vector2(press, 1.06 + (press - 0.34) * 0.3) }, uWax: { value: wax } },
         vertexShader: /* glsl */ `
           ${placeGlsl}
           attribute vec2 aMark;
@@ -96,13 +98,13 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           ${ditherGlsl}
-          uniform sampler2D uDetail; uniform float uMarkScale; uniform vec2 uPress; uniform float uGlow; uniform float uShade;
+          uniform sampler2D uDetail; uniform float uMarkScale; uniform vec2 uPress; uniform float uWax; uniform float uGlow; uniform float uShade;
           varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow; varying vec4 vPart;
           void main() {
             dither();
             // Pressed harder, the paper between the strokes is lighter: same colour from afar.
             vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
-            vec3 albedo = vColour * (uPress.y - marks.x * uPress.x);
+            vec3 albedo = vColour * (uPress.y - marks.x * uPress.x * mix(vec3(1.0), 1.35 - vColour, uWax));
             albedo = max(vec3(0.0), mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 1.10));
             vec3 lit = pencilLight(albedo, normalize(vNormalW), normalize(cameraPosition - vWorld), marks);
             // Half of it lights itself: no mood may turn Mateo's red into brown.

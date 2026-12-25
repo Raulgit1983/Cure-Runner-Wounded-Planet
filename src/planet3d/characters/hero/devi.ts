@@ -1,9 +1,9 @@
 import { Color } from 'three';
 import { mixInk, ToyBuilder, type Block, type Point } from '../../render/toy';
-import { at, BONE, canLight, GEM, hangFrom, horn, knob, shaded, swell, taper, washed, type HeroModel } from './rig';
+import { at, BONE, browGem, canLight, drawn, hangFrom, horn, knob, shaded, swell, washed, type HeroModel } from './rig';
 
 /** The loud one: long swept horns, an enormous mouth, two fangs that do not match. */
-const body: Block = { a: 0.54, b: 0.5, c: 0.47, n: 3.2, crown: 1.65 };
+const body: Block = { a: 0.525, b: 0.5, c: 0.47, n: 3.2, crown: 1.65 };
 
 const joints: HeroModel['joints'] = {
   hornL: [-0.36, 0.3, -0.18],
@@ -23,19 +23,20 @@ const MOUTH: Point[] = [
 ];
 /** Runs along the lower edge of the mouth. */
 const LIP: Point[] = [
-  [-0.33, -0.405], [-0.24, -0.4], [-0.15, -0.366], [-0.05, -0.331], [0.05, -0.32], [0.15, -0.335], [0.25, -0.376], [0.33, -0.385]
+  [-0.31, -0.408], [-0.24, -0.4], [-0.15, -0.366], [-0.05, -0.331], [0.05, -0.32], [0.15, -0.335], [0.25, -0.38], [0.31, -0.395]
 ];
-const FANG_LEFT: Point[] = [[-0.425, -0.12], [-0.36, -0.065], [-0.28, -0.045], [-0.215, -0.08], [-0.215, -0.355], [-0.32, -0.235]];
-const FANG_RIGHT: Point[] = [[0.25, -0.085], [0.32, -0.058], [0.385, -0.065], [0.385, -0.115], [0.34, -0.205], [0.295, -0.29], [0.268, -0.19]];
-const EYE: Point[] = [
+const FANG_LEFT = drawn([[-0.43, -0.125], [-0.36, -0.065], [-0.28, -0.045], [-0.222, -0.065], [-0.222, -0.2], [-0.218, -0.36], [-0.218, -0.36], [-0.32, -0.255]], 0.11);
+const FANG_RIGHT = drawn([[0.255, -0.09], [0.32, -0.058], [0.38, -0.065], [0.383, -0.115], [0.345, -0.21], [0.297, -0.31], [0.297, -0.31], [0.268, -0.19]], 0.11);
+const EYE = drawn([
   [0.105, 0.055], [0.18, 0.112], [0.27, 0.122], [0.335, 0.17], [0.395, 0.19], [0.42, 0.15], [0.42, 0.02], [0.385, 0.005],
   [0.315, 0.03], [0.26, -0.005], [0.18, -0.035], [0.125, 0]
-];
+], 0.07);
 
 export const createDevi = (): HeroModel => {
   const toy = new ToyBuilder();
   const parts = { body, joints };
 
+  toy.facesLens = true;
   hangFrom(toy, parts, 'body');
   toy.block(body, 7, washed('#c93a2b', '#f9543c', '#ff8a68', (p) => 0.55 + p.y * 0.95 + p.x * 0.3));
 
@@ -53,8 +54,8 @@ export const createDevi = (): HeroModel => {
 
   hangFrom(toy, parts, 'body');
   const spike = (t: number, theta: number) => new Color(Math.sin(theta) < 0 && t < 0.7 ? '#c6cc18' : '#e8543c');
-  horn(toy, [at(-0.44, 0.09, -0.16), at(-0.58, 0.13, -0.16), at(-0.655, 0.3, -0.16)], 0.085, spike, 3, 5);
-  horn(toy, [at(0.45, 0.1, -0.16), at(0.58, 0.13, -0.16), at(0.65, 0.28, -0.16)], 0.08, spike, 3, 5);
+  horn(toy, [at(-0.44, 0.09, -0.16), at(-0.58, 0.13, -0.16), at(-0.655, 0.3, -0.16)], 0.085, spike, 4, 5);
+  horn(toy, [at(0.45, 0.1, -0.16), at(0.58, 0.13, -0.16), at(0.65, 0.28, -0.16)], 0.08, spike, 4, 5);
 
   // No legs, and hands like two stones on a short wrist: he has no more in any drawing.
   const hand = (name: 'handL' | 'handR', side: 1 | -1, x: number, y: number) => {
@@ -64,44 +65,42 @@ export const createDevi = (): HeroModel => {
       toy,
       at(fromX - side * 0.06, fromY + 0.01, z),
       at(x + side * 0.125, y - 0.01, z),
-      [0.085, 0.08, 0.118, 0.135, 0.118, 0.07],
+      [0.085, 0.078, 0.11, 0.132, 0.132, 0.112, 0.07],
       (t, theta) => mixInk('#cf3c2b', '#ff7a55', 0.5 + Math.sin(theta) * 0.1 + t * 0.35),
-      6
+      8
     );
   };
   hand('handL', -1, -0.65, -0.26);
   hand('handR', 1, 0.645, -0.18);
 
-  toy.glow = 1;
   hangFrom(toy, parts, 'gem');
-  toy.gem(body, [0.085, 0.385], 0.062, 0.12, 0.075, GEM);
-  toy.glow = 0;
+  browGem(toy, body, [0.085, 0.385], 0.056, 0.115, 0.07);
 
-  // The eye that was scribbled out, harder on one stroke than on the other.
+  // The eye that was scribbled out: twice over on one stroke, once on the other.
   hangFrom(toy, parts, 'body');
-  toy.stroke(body, [[-0.37, 0.27], [-0.19, 0.14], [0.01, -0.01]], swell(0.036));
-  toy.stroke(body, [[0.05, 0.24], [-0.17, 0.13], [-0.39, 0.02]], taper(0.021), undefined, 0.028);
+  toy.stroke(body, [[-0.385, 0.28], [-0.2, 0.155], [0.012, -0.015]], swell(0.033));
+  toy.stroke(body, [[-0.35, 0.215], [-0.2, 0.125], [-0.045, 0.005]], swell(0.019));
+  toy.stroke(body, [[0.045, 0.245], [-0.06, 0.205], [-0.19, 0.12], [-0.4, 0.012]], swell(0.017));
 
   hangFrom(toy, parts, 'mouth');
   // Dark at the corners, red in the middle; at the finish it lights from inside.
-  toy.patch(
+  toy.sticker(
     body,
     MOUTH,
     (p) => {
       const deep = Math.min(1, Math.abs(p.x) / 0.42);
-      toy.glow = 1 - deep * 0.75;
+      toy.glow = Math.max(0, 1 - (p.x / 0.36) ** 2 - ((p.y + 0.23) / 0.17) ** 2);
       return mixInk('#b0424a', '#3f161c', deep * deep * 1.1 + Math.max(0, -0.05 - p.y) * 0.2);
     },
-    0.022,
-    0.02
+    { lift: 0.022, border: 0.02, rings: 3 }
   );
   toy.glow = 0;
-  toy.stroke(body, LIP, (t) => 0.006 + 0.02 * Math.sin(Math.PI * t) ** 0.5, '#ff9a72', 0.042);
-  toy.patch(body, FANG_LEFT, shaded({ x: -0.29, y: -0.17 }, 0.2), 0.05);
-  toy.patch(body, FANG_RIGHT, shaded({ x: 0.33, y: -0.14 }, 0.16), 0.045, 0.014);
+  toy.stroke(body, drawn(LIP, 0.05, false), (t) => 0.006 + 0.02 * Math.sin(Math.PI * t) ** 0.5, '#ff9a72', 0.042);
+  toy.sticker(body, FANG_LEFT, shaded({ x: -0.29, y: -0.17 }, 0.2), { lift: 0.05 });
+  toy.sticker(body, FANG_RIGHT, shaded({ x: 0.33, y: -0.14 }, 0.16), { lift: 0.045, border: 0.015 });
 
   hangFrom(toy, parts, 'eye');
-  toy.patch(body, EYE, canLight(toy, shaded({ x: 0.26, y: 0.08 }, 0.16)), 0.035);
+  toy.sticker(body, EYE, canLight(toy, shaded({ x: 0.26, y: 0.08 }, 0.16)), { lift: 0.03 });
 
-  return { builder: toy, body, joints, size: 1.6 / 1.48, lights: [{ bone: BONE.mouth, colour: '#b2ee14', strength: 0.95 }] };
+  return { builder: toy, body, joints, size: 1.6 / 1.48, lights: [{ bone: BONE.mouth, colour: '#d6e00e', strength: 0.8 }] };
 };

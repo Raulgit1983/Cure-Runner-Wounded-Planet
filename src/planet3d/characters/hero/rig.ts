@@ -1,5 +1,5 @@
 import { Color, Object3D, Vector3 } from 'three';
-import { bow, mixInk, ToyBuilder, type Block, type Point, type Toy } from '../../render/toy';
+import { bow, mixInk, TOY_INK, ToyBuilder, type Block, type Point } from '../../render/toy';
 import type { HeroPose } from '../poses';
 
 /**
@@ -54,7 +54,7 @@ export const horn = (
   [from, over, to]: readonly [Vector3, Vector3, Vector3],
   width: number,
   paint: (t: number, theta: number) => Color,
-  rings = 7,
+  rings = 9,
   sides = 7
 ) =>
   toy.loft({
@@ -104,10 +104,49 @@ export const canLight = (toy: ToyBuilder, paint: (p: Vector3) => Color) => (p: V
 export const shaded = ({ x, y }: { x: number; y: number }, reach = 0.12) => (p: Vector3) =>
   mixInk('#a3b00f', '#e9f31d', 0.62 + ((p.y - y) * 0.8 + (p.x - x) * 0.45) / (reach * 2));
 
-/** A line that swells in the middle, like a marker pressed hard. */
-export const swell = (half: number) => (t: number) => half * (0.45 + 0.75 * Math.sin(Math.PI * (t * 0.86 + 0.07)));
-/** A line that leaves the paper at the end. */
-export const taper = (half: number) => (t: number) => half * (1.05 - 0.6 * t);
+/** A line of his marker: it lands with a point, is pressed in the middle and leaves with a point. */
+export const swell = (half: number) => (t: number) => 0.003 + half * Math.sin(Math.PI * t) ** 0.55;
+/** The same, pressed at the start and let go little by little. */
+export const taper = (half: number) => (t: number) => 0.003 + half * Math.min(1, t * 9) * (1 - t) ** 0.6;
+
+/**
+ * A round line through the points, every `step` or closer. A point written
+ * twice is a corner. `closed`: an outline, without repeating the first point.
+ */
+export const drawn = (points: readonly Point[], step = 0.06, closed = true): Point[] => {
+  const count = points.length;
+  const pick = (i: number) => (closed ? points[(i + count) % count] : points[Math.min(count - 1, Math.max(0, i))]);
+  const line: Point[] = [];
+  for (let i = 0; i < (closed ? count : count - 1); i += 1) {
+    const [before, from, to, after] = [pick(i - 1), pick(i), pick(i + 1), pick(i + 2)];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (length === 0) continue;
+    const parts = Math.ceil(length / step);
+    for (let j = 0; j < parts; j += 1) {
+      const t = j / parts;
+      const through = (k: 0 | 1) =>
+        from[k] +
+        0.5 * t * (to[k] - before[k] + t * (2 * before[k] - 5 * from[k] + 4 * to[k] - after[k] + t * (3 * (from[k] - to[k]) + after[k] - before[k])));
+      line.push([through(0), through(1)]);
+    }
+  }
+  if (!closed) line.push(points[count - 1]);
+  return line;
+};
+
+/** The stone on his brow, inside its own ink line like everything Mateo cut out. */
+export const browGem = (toy: ToyBuilder, body: Block, [x, y]: Point, halfWidth: number, halfHeight: number, depth: number) => {
+  const [w, h] = [halfWidth + 0.018, halfHeight + 0.028];
+  // Above the top of the head there is no skin to draw on: there the outline does it.
+  const top = Math.min(y + h, body.b * 0.94);
+  // Narrower there: the stone leans out over it.
+  const half = Math.max(w * (1 - (top - y - 0.02) / h) * 0.7, 0.004);
+  const around: Point[] = [[x - w, y + 0.02], [x - w / 2, y - h / 2], [x, y - h], [x + w / 2, y - h / 2], [x + w, y + 0.02], [x + half, top], [x - half, top]];
+  toy.sticker(body, around, TOY_INK, { lift: 0.016, border: 0, middle: [x, y] });
+  toy.glow = 1;
+  toy.gem(body, [x, y], halfWidth, halfHeight, depth, GEM);
+  toy.glow = 0;
+};
 
 export const oval = (x: number, y: number, halfWidth: number, halfHeight: number, points = 12): Point[] =>
   Array.from({ length: points }, (_, i) => {

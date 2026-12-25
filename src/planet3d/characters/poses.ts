@@ -53,6 +53,8 @@ export interface HeroStyle {
   squash: number;
   lean: number;
   sway: number;
+  /** Radians his face turns to where he runs. The wider his face, the less: both eyes, always. */
+  turn: number;
   /** Radians the hands swing. */
   swing: number;
   /** Height of the body leaving the ground, going up and coming down. */
@@ -82,7 +84,7 @@ export interface HeroStyle {
 export const HERO_STYLES: Readonly<Record<'devi' | 'lovu' | 'divu', HeroStyle>> = {
   /** A small bull. */
   devi: {
-    hop: 0.13, squash: 0.08, lean: 0.14, sway: 0.04, swing: 0.55,
+    hop: 0.13, squash: 0.08, lean: 0.14, sway: 0.04, turn: 0.21, swing: 0.55,
     takeoff: 0.84, rise: 1.2, fall: 0.97,
     landing: { low: 0.72, hold: 0.06, recover: 0.2, overshoots: 1 },
     handsUp: -0.8, handsDown: 0.75, hornsTop: 0.25, gemTop: 0,
@@ -92,7 +94,7 @@ export const HERO_STYLES: Readonly<Record<'devi' | 'lovu' | 'divu', HeroStyle>> 
   },
   /** A crate with opinions. */
   lovu: {
-    hop: 0.065, squash: 0.04, lean: 0.05, sway: 0.09, swing: 0.26,
+    hop: 0.065, squash: 0.04, lean: 0.05, sway: 0.09, turn: 0.22, swing: 0.26,
     takeoff: 0.9, rise: 1.1, fall: 1,
     landing: { low: 0.86, hold: 0.08, recover: 0.13, overshoots: 0 },
     handsUp: -0.34, handsDown: 1.25, hornsTop: 0, gemTop: 0.1,
@@ -102,7 +104,7 @@ export const HERO_STYLES: Readonly<Record<'devi' | 'lovu' | 'divu', HeroStyle>> 
   },
   /** A rubber ball. */
   divu: {
-    hop: 0.18, squash: 0.12, lean: 0.08, sway: 0.05, swing: 0,
+    hop: 0.18, squash: 0.12, lean: 0.08, sway: 0.05, turn: 0.15, swing: 0,
     takeoff: 0.74, rise: 1.26, fall: 0.95,
     landing: { low: 0.62, hold: 0.04, recover: 0.3, overshoots: 2 },
     handsUp: 0, handsDown: 0, hornsTop: 0.12, gemTop: 0,
@@ -116,8 +118,6 @@ const TAU = Math.PI * 2;
 const HIT_SECONDS = 0.55;
 /** A landing at this speed (2D pixels per second) counts whole. */
 const HARD_LANDING = 900;
-/** Turn of the face while he runs: enough to say where to, never losing an eye. */
-export const RUN_TURN = 0.28;
 /** More than this and the open eye slips over the edge of the body. */
 export const MAX_TURN = 0.44;
 
@@ -157,6 +157,10 @@ export const hitAt = (left: number) => {
   const t = 1 - Math.min(HIT_SECONDS, left) / HIT_SECONDS;
   return left <= 0 ? 0 : smoothstep(0, 0.14, t) * (1 - smoothstep(0.5, 1, t));
 };
+
+/** He drops his head back and throws his horns forward, like a bull. 0..1 in, radians out. */
+export const tossAt = (t: number) =>
+  0.62 * Math.sin(Math.PI * clamp01((t - 0.22) / 0.78)) - 0.26 * Math.sin(Math.PI * clamp01(t / 0.34));
 
 export interface HeroMover {
   readonly pose: Readonly<HeroPose>;
@@ -293,13 +297,15 @@ export const createHeroMover = (style: HeroStyle, seed: number): HeroMover => {
       if (seconds > 0) {
         let tall = 1 + (style.rise - 1) * up + (style.fall - 1) * down;
         if (sinceTakeoff < 0.05) tall = style.takeoff;
+        // Two strokes of the paddles, and every one lifts him.
+        if (style.trick === 'flap') tall += 0.1 * mid * Math.abs(Math.sin(TAU * trick));
         stretch.follow(calm ? 1 + (tall - 1) * 0.2 : tall, seconds, calm ? 14 : 40, calm ? 1 : 0.75);
         // Chomper's place: no running, but his body keeps the beat.
         const flinch = hit * style.hit.lean * (calm ? 0.6 : 1);
-        const thrown = style.trick === 'toss' ? 0.4 * mid : style.trick === 'flap' ? 0.2 * Math.sin(TAU * trick) : 0;
+        const thrown = style.trick === 'toss' ? tossAt(trick) : style.trick === 'flap' ? 0.2 * Math.sin(TAU * trick) : 0;
         const forward = style.lean * (run * (0.35 + 0.65 * ground) + 0.5 * up - 0.3 * down);
         lean.follow(forward * (1 - hit) * (calm ? 0.6 : 1) + flinch + thrown * (calm ? 0.25 : 1), seconds, hit > 0 ? 30 : 20 * quick, calm ? 1 : 0.8);
-        const facing = finished ? 0 : RUN_TURN * run + (idle * inTime.value > 0.5 ? 0.24 : 0.1) * idle;
+        const facing = finished ? 0 : style.turn * (run + (idle * inTime.value > 0.5 ? 0.85 : 0.4) * idle);
         const glance = glanceIn < 0 ? 0.13 * glanceTo * idle * (finished ? 0 : 1) : 0;
         turn.follow(facing + glance - 0.12 * top, seconds, finished ? 12 : 7, 1);
       }
@@ -333,9 +339,10 @@ export const createHeroMover = (style: HeroStyle, seed: number): HeroMover => {
         const swing = style.swing * feet * small;
         const lag = style.trick === 'flap' ? 0.12 : 0;
         const stride = Math.sin(TAU * (motion.beats - lag));
-        const flap = style.trick === 'flap' ? 1.1 * Math.abs(Math.sin(TAU * trick)) : 0.7 * mid;
+        const flap = style.trick === 'flap' ? 1.5 * Math.abs(Math.sin(TAU * trick)) : style.trick === 'toss' ? 0.9 * mid : 0;
         const both = (style.handsUp * up + style.handsDown * (down + 0.45 * top)) * (calm ? 0.5 : 1) + flap * small - tired * 0.2 * idle;
-        const settle = (landing - 1) * -1.1;
+        // Divu has cheeks there: they may only tremble, or they would sink into him.
+        const settle = (landing - 1) * (style.trick === 'roll' ? -0.4 : -1.1);
         handL.follow(both + swing * stride + settle + hit * style.hit.handL, seconds, 22 * quick, calm ? 1 : 0.6);
         handR.follow(both - swing * stride + settle + finish * (style.trick === 'toss' ? 0.35 : 0), seconds, 22 * quick, calm ? 1 : 0.6);
         tired += (1 - motion.energy - tired) * (1 - Math.exp(-seconds * 6));
