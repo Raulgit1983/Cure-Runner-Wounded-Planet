@@ -158,3 +158,25 @@ that act as hazards.
 - Raúl asked for it to be uploaded directly once it is ready and verified
   ("Súbela directa"): that step is done by the orchestrating session, not by a
   builder.
+
+## Tercer aviso de Raúl, 2026-12-25 — el sonido
+
+Tras oír las cuatro canciones del viaje en 3D: «las canciones de ahora no me gustan
+mucho, los timbres son muy pobres». Lo que pide:
+
+- **Respetar la primera versión** (la escena 3D del pase de diciembre, que sigue en
+  su página de revisión): su calidad y su armonía pentatónica para el primer mundo.
+  «También se puede complicar más hacia adelante en los otros niveles».
+- **Tímbrica muy rica.** Referencia: Tomáš Dvořák (Floex; *Samorost*, *Machinarium*):
+  banda con vientos y cuerdas más electrónica. «Está entre eso y esto que tú
+  propusiste aquí». Solo inspiración: no se cita ninguna melodía, ritmo ni grabación,
+  y no hay muestras grabadas; todo instrumento se construye en código.
+- Pidió pasar la escucha fina a ChatGPT si Claude no podía. Desde la sesión en la
+  nube no hay conexión con ese servicio: queda el encargo listo en
+  [escucha-floex-encargo.md](escucha-floex-encargo.md) para que lo pase él.
+
+Qué cambia en el diseño: la regla «el único ritmo rápido que se oye es el escrito
+en el camino» queda sustituida. La banda vuelve a acompañar con sus capas (corazón,
+bajo, percusión suave, figura corrida, campanas, eco al compás), pero nunca de modo
+que se confunda con el ritmo escrito: la melodía es siempre la voz más clara.
+Nadie más que Raúl puede juzgar el sonido: se le entrega en audio, con alternativas.

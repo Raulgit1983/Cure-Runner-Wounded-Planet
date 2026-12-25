@@ -34,6 +34,11 @@ After playing the December pass on his own device, Raúl asked for more
   untouched, and no file under `src/assets` or `public` is modified. Raúl's
   reason: "ver que de una cosa se puede convertir en otra y seguir
   evolucionando es algo hermoso."
+- **The sound must be rich** (third word from Raúl, same day, after hearing the
+  songs): "los timbres son muy pobres". He likes the first 3D scene's sound and
+  its pentatonic harmony for the first world, and points to Tomáš Dvořák (Floex)
+  for timbre: a band of winds, strings and electronics. See "Music and rhythm
+  direction" below.
 - **Written music must be true.** A note on screen is the note value it shows:
   it sounds what it is worth, sits where the beat puts it, and higher means
   higher in pitch. The song assembles itself from what the player collects, in
@@ -301,6 +306,9 @@ Music principles:
 - Rhythm should help the player anticipate movement, pickups and hazards.
 - Silence/noise contrast can carry educational meaning.
 - Written music is true (2026-12-25): a symbol shown is the value that sounds — a negra lasts a beat, two beamed corcheas are two half beats, four semicorcheas fill one beat, a blanca holds two — placed where the beat puts it, with height as pitch.
+- Timbre is part of the music (Raúl, 2026-12-25, after hearing the first songs of the 3D journey: "los timbres son muy pobres"): the sound must be rich, a small living band, never bare oscillators. His reference is Tomáš Dvořák (Floex; the scores of Machinarium and Samorost): wind instruments, strings, piano and mallets woven with gentle electronics. Inspiration only: no melody, rhythm or recording of his is quoted, and there are no recorded samples; every instrument is built in code.
+- The first world sings in C major pentatonic (C D E G A), tune and harmony, as in the first 3D scene of the December pass, which Raúl likes and wants respected: its layers that enter with the light, its echo on the beat. Later worlds may grow more complex ("se puede complicar más hacia adelante").
+- Nobody but Raúl can judge the sound: an agent can measure audio, not hear it. New music is delivered to him as audio files to choose from, and his ear decides.
 
 Possible musical learning themes:
 
