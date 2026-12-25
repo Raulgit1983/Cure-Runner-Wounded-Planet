@@ -311,6 +311,9 @@ export const createCrystals = (kit: Kit, own: MountainUniforms, layout: Mountain
   const random = createRandom(1919);
   const node = new Group();
   const materials = createMaterials(kit, own);
+  // The same paint for the many small ones. Shared with the wall, the renderer
+  // would have to choose its program again twice in every picture.
+  const forMany = createMaterials(kit, own);
 
   const builder = new GeometryBuilder();
   layout.clusters.forEach(({ kind, angle, latitude, light, size }, index) => {
@@ -367,8 +370,8 @@ export const createCrystals = (kit: Kit, own: MountainUniforms, layout: Mountain
   const budGeometry = disposer.add(budBuilder.build());
   const state = new InstancedBufferAttribute(new Float32Array(buds.length * 2), 2).setUsage(DynamicDrawUsage);
   budGeometry.setAttribute('aGrow', state);
-  const budMesh = new InstancedMesh(budGeometry, materials.body, buds.length);
-  const budInk = new InstancedMesh(budGeometry, materials.ink, buds.length);
+  const budMesh = new InstancedMesh(budGeometry, forMany.body, buds.length);
+  const budInk = new InstancedMesh(budGeometry, forMany.ink, buds.length);
   budInk.instanceMatrix = budMesh.instanceMatrix;
   const matrix = new Matrix4();
   buds.forEach(({ direction, angle }, index) => {

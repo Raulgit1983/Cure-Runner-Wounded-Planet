@@ -135,7 +135,8 @@ const createShards = (uniforms: WorldUniforms, disposer: Disposer) => {
     node,
     update(time: number, distance: number, calm: boolean) {
       for (const { mesh, members } of kinds) {
-        members.forEach((shard, slot) => {
+        for (let slot = 0; slot < members.length; slot += 1) {
+          const shard = members[slot];
           const { band } = shard;
           const span = REACH * 2;
           const moved = shard.across - (distance * band.rate * (calm ? 0.5 : 1)) / band.depth;
@@ -152,7 +153,7 @@ const createShards = (uniforms: WorldUniforms, disposer: Disposer) => {
           euler.set(0, calm ? shard.phase : shard.phase + time * shard.spin, shard.lean, 'ZYX');
           matrix.compose(place, turn.setFromEuler(euler), scale.setScalar(shard.size * smoothstep(REACH, REACH * 0.9, Math.abs(across))));
           mesh.setMatrixAt(slot, matrix);
-        });
+        }
         mesh.instanceMatrix.needsUpdate = true;
       }
     }

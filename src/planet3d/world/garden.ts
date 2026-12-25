@@ -8,6 +8,7 @@ import {
   Matrix4,
   Quaternion,
   ShaderMaterial,
+  Sphere,
   Vector3
 } from 'three';
 import { createHorizon } from '../camera/horizon';
@@ -240,6 +241,7 @@ export const createGarden = (
   const phase = new Float32Array(sites.length);
   let inked = true;
   const horizon = createHorizon(SINKS);
+  const ball = new Sphere();
   const sets = [createFern, createBloom].map((create, kind) => {
     const members = sites.map((site, index) => ({ site, index })).filter(({ site }) => site.kind === kind);
     const geometry = disposer.add(create());
@@ -319,9 +321,10 @@ export const createGarden = (
         let slot = 0;
         for (const { index, angle, size, direction, matrix } of places) {
           if (whole) {
-            const middle = PLANET_RADIUS + size * 0.45;
             const { x, y, z } = direction;
-            if (horizon.hides((x * cos - y * sin) * middle, (x * sin + y * cos) * middle, z * middle, size * 0.75)) continue;
+            ball.center.set(x * cos - y * sin, x * sin + y * cos, z).multiplyScalar(PLANET_RADIUS + size * 0.45);
+            ball.radius = size * 0.75;
+            if (horizon.hides(ball)) continue;
           } else if (!standsInView(angle, travel, undefined, LOW_AHEAD)) continue;
           mesh.setMatrixAt(slot, matrix);
           state.setXYZ(slot, grow[index], nod[index], phase[index]);

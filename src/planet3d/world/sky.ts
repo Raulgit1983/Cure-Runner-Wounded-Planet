@@ -233,6 +233,7 @@ export const createSky = (
 
   node.add(dome, stars, halo, moon, streak);
 
+  const discs = [moon, halo] as const;
   const direction = new Vector3();
   const right = new Vector3();
   const up = new Vector3();
@@ -264,7 +265,7 @@ export const createSky = (
       node.position.copy(camera.position);
       const distance = DOME * 0.9;
       const radius = Math.tan(moonSize) * distance;
-      for (const [mesh, scale] of [[moon, 1], [halo, 2.6]] as const) {
+      for (const mesh of discs) {
         // Measured in moon radii, so every screen shows the same share of it.
         right.setFromMatrixColumn(camera.matrixWorld, 0);
         mesh.position
@@ -273,7 +274,7 @@ export const createSky = (
           .addScaledVector(right, -radius * 0.16 * moonRise);
         mesh.position.y += radius * 0.5 * moonRise;
         mesh.quaternion.copy(camera.quaternion);
-        mesh.scale.setScalar(radius * scale);
+        mesh.scale.setScalar(mesh === halo ? radius * 2.6 : radius);
       }
 
       // Every eleven seconds, a different place and slope each time.

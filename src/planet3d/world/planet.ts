@@ -16,6 +16,7 @@ import {
 import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { clamp01 } from '../core/random';
 import { trackPose } from '../core/trackSpace';
+import { standOnTrack } from './standOnTrack';
 import type { Disposer } from '../render/disposer';
 import { LOW_AHEAD, windowed, type ArcWindow } from '../render/arcWindow';
 import { createInkHullMaterial, createToonMaterial, lightingGlsl } from '../render/inkMaterials';
@@ -403,7 +404,6 @@ export const createPlanet = (
   let awake = 0;
   let travel = 0;
   let spin = 0;
-  const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   const measure = () => {
     let sum = 0;
@@ -458,13 +458,7 @@ export const createPlanet = (
       wavePowers[slot] = power;
     },
     placeOnTrack(object, angle, height = 0, lateral = 0) {
-      const pose = trackPose(angle, height, lateral);
-      object.position.fromArray(pose.position);
-      basis.x.fromArray(pose.forward);
-      basis.y.fromArray(pose.up);
-      basis.z.crossVectors(basis.x, basis.y);
-      object.matrix.makeBasis(basis.x, basis.y, basis.z);
-      object.quaternion.setFromRotationMatrix(object.matrix);
+      standOnTrack(object, angle, height, lateral);
       if (object.parent !== node) node.add(object);
     },
     showArc(whole, from) {

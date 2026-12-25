@@ -3,6 +3,7 @@ import type { Kit, World } from '../../contracts';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { clamp01 } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
+import { standOnTrack } from '../../world/standOnTrack';
 import { createMoodBlender, WAVE_SLOTS } from '../../render/worldUniforms';
 import { createMoonTexture } from '../../world/moonTexture';
 import { planetDrawings } from '../../world/planetWorld';
@@ -70,7 +71,6 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
   const gesture = restingGesture();
   const stage = emptySet();
   const look = new Vector3();
-  const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
   const tints = Object.fromEntries(Object.entries(heroTint).map(([id, hex]) => [id, new Color(hex)]));
 
   const measure = () => {
@@ -132,13 +132,7 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
       nextWave = (nextWave + 1) % WAVE_SLOTS;
     },
     placeOnTrack(object: Object3D, angle, height = 0, lateral = 0) {
-      const pose = trackPose(angle, height, lateral);
-      object.position.fromArray(pose.position);
-      basis.x.fromArray(pose.forward);
-      basis.y.fromArray(pose.up);
-      basis.z.crossVectors(basis.x, basis.y);
-      object.matrix.makeBasis(basis.x, basis.y, basis.z);
-      object.quaternion.setFromRotationMatrix(object.matrix);
+      standOnTrack(object, angle, height, lateral);
       if (object.parent !== ground) ground.add(object);
     },
     update(seconds) {

@@ -1,8 +1,9 @@
-import { AdditiveBlending, BackSide, Group, IcosahedronGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, type Object3D } from 'three';
+import { AdditiveBlending, BackSide, Group, IcosahedronGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, Vector3, type Object3D } from 'three';
 import type { Direction, Kit, World } from '../../contracts';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { clamp01, createRandom, smoothstep } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
+import { standOnTrack } from '../../world/standOnTrack';
 import { windowed } from '../../render/arcWindow';
 import { createMoodBlender, WAVE_SLOTS } from '../../render/worldUniforms';
 import { pickSite, type GardenSite } from '../../world/gardenPlan';
@@ -47,8 +48,8 @@ const DEGREE = Math.PI / 180;
 interface Grown {
   place: Matrix4;
   direction: Direction;
-  middle: number;
-  reach: number;
+  /** The ball around it, on the ground. */
+  ball: Sphere;
   phase: number;
 }
 
@@ -122,7 +123,8 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       .makeBasis(x, up, z.crossVectors(x, up))
       .scale(new Vector3().setScalar(spot.size))
       .setPosition(up.x * radius, up.y * radius, up.z * radius);
-    return { place, direction, middle: middle * spot.size, reach: reach * spot.size, phase: spot.phase };
+    const ball = new Sphere(up.clone().multiplyScalar(PLANET_RADIUS + middle * spot.size), reach * spot.size);
+    return { place, direction, ball, phase: spot.phase };
   };
 
   const glades = plan.glades.map((spot) => growOn(spot, 0.2, 1.55, 'free'));
@@ -241,20 +243,18 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   let detail: 0 | 1 | 2 = 0;
 
   const sight = createSight();
+  /** The same, for what turns with the ground: the eye is turned once instead of every plant. */
+  const sightOnGround = createSight();
+  const ball = new Sphere();
   const matrix = new Matrix4();
   const droop = new Matrix4();
   const eyePlace = new Matrix4();
   const hero = new Vector3(0, PLANET_RADIUS + 1, 0);
-  const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
+  const tall = new Vector3();
   const lifted = new Vector3();
   let lift = 0;
   let cos = 1;
   let sin = 0;
-  /** The ground turns about z, so its things are turned by hand to be judged. */
-  const seen = ({ direction: [x, y, z], middle, reach }: Grown) => {
-    const radius = PLANET_RADIUS + middle;
-    return sight.sees((x * cos - y * sin) * radius, (x * sin + y * cos) * radius, z * radius, reach);
-  };
 
   const placeTrees = (frameBeats: number, calm: boolean, away: number, finale: number, camera: Vector3) => {
     for (const kind of TREE_KINDS) flocks[kind].begin();
@@ -272,10 +272,9 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       poseTree(place, tree.ahead, spot.latitude, spot.size, spot.turn, camera, away, 0.25, spot.kind === 'great');
       const e = place.elements;
       const middle = shape.middle;
-      const reach = shape.reach * spot.size;
-      tree.seen =
-        (away > 0 || Math.abs(tree.ahead) < 1.75) &&
-        sight.sees(e[12] + e[4] * middle, e[13] + e[5] * middle, e[14] + e[6] * middle, reach);
+      ball.center.set(e[12] + e[4] * middle, e[13] + e[5] * middle, e[14] + e[6] * middle);
+      ball.radius = shape.reach * spot.size;
+      tree.seen = (away > 0 || Math.abs(tree.ahead) < 1.75) && sight.sees(ball);
       // It moves to where the end needs it only while nobody can see it.
       if (!tree.seen && tree.shift !== wantedShift) settle(tree, wantedShift);
       if (!tree.seen) continue;
@@ -310,9 +309,8 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
    */
   const stretch = (from: Matrix4) => {
     const e = matrix.copy(from).elements;
-    const long = Math.hypot(e[4], e[5], e[6]);
-    basis.y.set(e[4], e[5], e[6]).multiplyScalar((1 - lift) / long).addScaledVector(lifted, lift).setLength(long);
-    basis.y.toArray(e, 4);
+    const long = tall.set(e[4], e[5], e[6]).length();
+    tall.multiplyScalar((1 - lift) / long).addScaledVector(lifted, lift).setLength(long).toArray(e, 4);
     return matrix;
   };
 
@@ -328,14 +326,14 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     leafFlock.begin();
     for (let i = 0; i < glades.length; i += 1) {
       const glade = glades[i];
-      if (!seen(glade)) continue;
+      if (!sightOnGround.sees(glade.ball)) continue;
       const light = lights[i];
       fungi.push(stretch(glade.place), springy(light), 0, glade.phase, 0);
       if (light > 0.01) threads.push(glade.place, light, glade.phase, 0, 0);
     }
     for (let i = 0; i < sprouts.length; i += 1) {
       const sprout = sprouts[i];
-      if (!seen(sprout)) continue;
+      if (!sightOnGround.sees(sprout.ball)) continue;
       const wide = Math.max(0, open[i]);
       // Asleep it hangs its head; it lifts it when it wakes.
       stretch(sprout.place).multiply(droop.makeRotationX((1 - Math.min(1.2, wide)) * 0.24));
@@ -349,10 +347,10 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     }
     const every = detail === 2 || kit.detail === 'light' ? 2 : 1;
     for (let i = 0; i < spears.length; i += every) {
-      if (seen(spears[i])) grass.push(spears[i].place, spears[i].phase, awake * (0.8 + 0.2 * pulse), 0, 0);
+      if (sightOnGround.sees(spears[i].ball)) grass.push(spears[i].place, spears[i].phase, awake * (0.8 + 0.2 * pulse), 0, 0);
     }
-    for (const root of roots) if (seen(root)) rootFlock.push(root.place, awake, 0, 0, 0);
-    if (detail < 2) for (const leaf of leaves) if (seen(leaf)) leafFlock.push(leaf.place, awake, 0, 0, 0);
+    for (const root of roots) if (sightOnGround.sees(root.ball)) rootFlock.push(root.place, awake, 0, 0, 0);
+    if (detail < 2) for (const leaf of leaves) if (sightOnGround.sees(leaf.ball)) leafFlock.push(leaf.place, awake, 0, 0, 0);
     for (const flock of small) flock.end();
     threads.end();
     leafFlock.end();
@@ -435,13 +433,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       wavePowers[slot] = power;
     },
     placeOnTrack(object: Object3D, angle, height = 0, lateral = 0) {
-      const pose = trackPose(angle, height, lateral);
-      object.position.fromArray(pose.position);
-      basis.x.fromArray(pose.forward);
-      basis.y.fromArray(pose.up);
-      basis.z.crossVectors(basis.x, basis.y);
-      object.matrix.makeBasis(basis.x, basis.y, basis.z);
-      object.quaternion.setFromRotationMatrix(object.matrix);
+      standOnTrack(object, angle, height, lateral);
       if (object.parent !== ground) ground.add(object);
     },
     update(seconds) {
@@ -483,6 +475,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
         for (const tree of trees) tree.yawn?.update(seconds, hazardIn, calm || cues.finale >= 0);
       }
       sight.aim(camera);
+      sightOnGround.aim(camera, ground.matrix);
       sky.away = away;
       sky.dark = smoothstep(6.8, 9.6, cues.finale);
       sky.update(camera, travel, calm);

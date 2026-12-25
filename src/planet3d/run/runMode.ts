@@ -97,6 +97,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const taken: Taken[] = [];
   /** Ground under him in beats: after the meeting it no longer follows the song. */
   let ground = clock.beats;
+  /** The same object in every step: the runtime reads it between two of them. */
+  const drive = { beats: 0, perSecond: 0 };
   /** What he shows of a jump that the breath has slowed down. */
   let floating = 0;
   /** He took it from the ground: he goes up to meet it. */
@@ -435,7 +437,9 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     motion.finished = ended && finaleTime > ENDING.breath;
     motion.beats = ground;
     motion.pace = (rolling * 60) / written.bpm;
-    stage.ground = { beats: ground, perSecond: rolling };
+    drive.beats = ground;
+    drive.perSecond = rolling;
+    stage.ground = drive;
 
     const { cues } = stage;
     cues.finale = ended ? finaleTime : -1;
@@ -538,7 +542,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     effects.update(seconds, stage.hero.motion.height);
   };
 
-  const nextHazard = () => model.course.hazards.find((hazard) => hazard.beat > model.beats && hazard.state === 'waiting');
+  const nextHazard = () => {
+    for (const hazard of model.course.hazards) if (hazard.beat > model.beats && hazard.state === 'waiting') return hazard;
+    return undefined;
+  };
   const under = (state: ModeState, ids: readonly string[]) => {
     const note = model.course.notes.find((entry) => Math.abs(entry.beat - model.beats - 1) < 0.02);
     return state.phase === 'running' && note !== undefined && ids.includes(note.symbol);
