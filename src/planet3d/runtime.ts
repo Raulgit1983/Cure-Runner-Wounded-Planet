@@ -10,6 +10,7 @@ import { createBeatClock } from './core/beatClock';
 import { createQualityLadder, type QualityTier } from './core/qualityLadder';
 import { createDissolve, createPushIn } from './play/dissolve';
 import { UNITS_PER_PIXEL } from './game/jumpPhysics';
+import { ENDING } from './run/ending';
 import { createDisposer, type Disposer } from './render/disposer';
 import { createPencilTextures } from './render/pencilTextures';
 import { createPipeline } from './render/pipeline';
@@ -110,8 +111,6 @@ const WAY_OUT: Readonly<Record<FarShot, readonly number[]>> = {
 };
 /** Where the first half of the way out ends. */
 const HALF_OUT = 0.43;
-/** The limit of the design for one picture. */
-const MOST_TRIANGLES = 150_000;
 
 const places = (count: number) => Array.from({ length: count }, () => new Vector3());
 
@@ -214,32 +213,32 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     /** Shots from far away show a whole world: what its far side hides is left out. */
     const farSide = createFarSide();
     const wayOut = { none: [], opening: places(7), near: places(4), far: places(4), out: places(2) } satisfies Record<FarShot, Vector3[]>;
-    /** This shot was over the limit, so the world drops its smallest ink. */
-    let lighter = false;
-    const thinOut = () => {
-      if (!world) return;
-      const { away } = rig;
-      const travelling = voyage.phase === 'leaving' || voyage.phase === 'arriving';
-      const shot: FarShot = away <= 0 ? 'none' : rig.opening > 0 || (travelling && away < 0.999) ? 'opening' : away > 0.999 ? 'out' : away > HALF_OUT ? 'far' : 'near';
+    const wayOf = (shot: FarShot) => {
       const from = wayOut[shot];
       for (let i = 0; i < from.length; i += 1) rig.onTheWay(WAY_OUT[shot][i], from[i]);
       // To and from another world the camera goes on, straight back.
       if (shot === 'opening' || shot === 'out') from[1].multiplyScalar(1.6);
       // And it can leave from anywhere: from the entry card, for example.
       if (shot === 'opening') from[2].copy(rig.camera.position);
-      farSide.update(world.ground, shot, from);
-      const heavy = away > 0 && (lighter || renderer.info.render.triangles > MOST_TRIANGLES);
-      if (heavy !== lighter) {
-        lighter = heavy;
-        world.setDetail(detail());
-      }
+      return from;
     };
-    const detail = () => (lighter && ladder.settings.detail === 0 ? 1 : ladder.settings.detail);
+    const thinOut = () => {
+      if (!world) return;
+      const { away } = rig;
+      const travelling = voyage.phase === 'leaving' || voyage.phase === 'arriving';
+      const shot: FarShot = away <= 0 ? 'none' : rig.opening > 0 || (travelling && away < 0.999) ? 'opening' : away > 0.999 ? 'out' : away > HALF_OUT ? 'far' : 'near';
+      farSide.update(world.ground, shot, wayOf(shot));
+      if (shot !== 'none') return;
+      // The ground has come to rest and the camera is about to leave: from the
+      // ending, where a calm one cuts, or from the entry card to another world.
+      if (cues.finale >= ENDING.still) farSide.prepare(world.ground, options.reducedMotion() ? 'out' : 'near', wayOf(options.reducedMotion() ? 'out' : 'near'));
+      else if (rig.entry === 1) farSide.prepare(world.ground, 'opening', wayOf('opening'));
+    };
 
     const applyQuality = () => {
       hero.castShadow = ladder.settings.castShadow;
       particles = ladder.settings.particles * (options.reducedMotion() ? 0.5 : 1);
-      world?.setDetail(detail());
+      world?.setDetail(ladder.settings.detail);
       pipeline.setSize(width, height, ladder.settings);
     };
 
@@ -427,7 +426,6 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
     const unmount = () => {
       player = null;
       farSide.clear();
-      lighter = false;
       if (world) scene.remove(world.node);
       scene.add(nowhere);
       world = null;

@@ -58,6 +58,8 @@ export const windowed = (geometry: BufferGeometry, ahead = AHEAD): ArcWindow => 
   const { indices, offsets } = sortByArc(index.array, (i) => positions.getX(i), (i) => positions.getY(i));
   geometry.setIndex(indices);
   geometry.setDrawRange(0, total);
+  // For whoever needs all of it while only a window is shown.
+  geometry.userData.whole = total;
   return {
     show(travel, whole) {
       if (whole) {
