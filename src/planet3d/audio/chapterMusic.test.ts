@@ -180,6 +180,65 @@ describe('the clock of the song', () => {
   });
 });
 
+describe('another lap', () => {
+  const score = songs['wounded-planet'];
+  /** A song under way, with a kept phrase about to sing. */
+  const underWay = () => {
+    const context = new FakeContext();
+    const music = createChapterMusic(score, context.asContext, context.out);
+    const memory = createSongMemory(score);
+    score.phrases.A1.notes.forEach((_, index) => memory.caught(score.phrases.A1, index));
+    const frame = (time: number, beats: number) => {
+      context.goTo(time);
+      music.frame({ time, beats, tempo: score.bpm, light: 0 });
+    };
+    music.begin(8, memory);
+    frame(0, 40);
+    music.phrase(4, 40.5);
+    return { context, music, memory, frame };
+  };
+  const tunes = (context: FakeContext) => context.oscillators.filter((node) => isMemory(node) || isLead(node) || isBass(node));
+
+  it('from the pause does not let the old song through', () => {
+    const { context, music, memory, frame } = underWay();
+    music.quiet();
+    music.quiet();
+    const before = tunes(context).length;
+    frame(1, 40);
+    frame(1.4, 40.7);
+    expect(tunes(context)).toHaveLength(before);
+    music.begin(48, memory);
+    frame(5.3, 47.95);
+    music.note({ beat: 48, beats: 1, midi: 60 }, 1);
+    expect(context.oscillators.filter(isLead)).toHaveLength(1);
+  });
+
+  it('from the end neither, and a new song survives the clock going back', () => {
+    const { context, music, memory, frame } = underWay();
+    music.quiet();
+    const before = tunes(context).length;
+    frame(1, 20);
+    frame(1.4, 20.7);
+    expect(tunes(context)).toHaveLength(before);
+    music.begin(16, memory);
+    // The run sets the clock to where the ground stopped, a moment after.
+    frame(1.5, 15.9);
+    expect(tunes(context).length).toBe(before);
+    music.phrase(0, 16);
+    frame(1.52, 15.95);
+    expect(tunes(context).length).toBeGreaterThan(before);
+  });
+
+  it('a pause alone keeps the song', () => {
+    const { context, music, frame } = underWay();
+    music.quiet();
+    const before = tunes(context).length;
+    frame(9, 40);
+    frame(9.4, 40.7);
+    expect(tunes(context).length).toBeGreaterThan(before);
+  });
+});
+
 describe('the song that assembles itself', () => {
   it('sings the last whole phrase in an answer, and kept ones under their return', () => {
     const score = songs['wounded-planet'];

@@ -27,7 +27,7 @@ import { createVoices, type Mix } from './voices';
  * the song (`phrase`, `finale`) and by the chords written under it.
  */
 const LOOKAHEAD = 0.16;
-const MASTER_LEVEL = 0.45;
+const MASTER_LEVEL = 0.42;
 /** The accompaniment is written in corcheas. */
 const STEPS_PER_BEAT = 2;
 /** In a rest only the heart goes on, so that the silence can be counted. */
@@ -88,11 +88,20 @@ export const createChapterMusic = (
   let padChord = -1;
   let bassChord = -1;
   let padOpen = false;
+  let justBegun = false;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
 
   const sound = ({ voice, share, beat, beats, midi }: Waiting) => {
     if (voice === 'lead') voices.lead(at(beat), beats * beatSeconds, midi);
     else voices.memory(at(beat), beats * beatSeconds, midi, share);
+  };
+  /** Back to the heart alone, until the next `begin`. */
+  const forget = () => {
+    songStart = Number.POSITIVE_INFINITY;
+    endingStart = Number.POSITIVE_INFINITY;
+    waiting.length = 0;
+    answer = null;
+    padChord = bassChord = -1;
   };
   const silencePad = (start: number) => {
     if (!padOpen) return;
@@ -207,8 +216,12 @@ export const createChapterMusic = (
       const { outputLatency = 0 } = context as Partial<AudioContext>;
       const wanted = Math.min(MOST_LATENCY, Math.max(0, outputLatency));
       latency = steady ? latency + (wanted - latency) * 0.02 : wanted;
-      // A new run starts its beats over.
-      if (!sounding || beats < beatsNow - 0.5) nextStep = Math.ceil(beats * STEPS_PER_BEAT);
+      // A new run starts its beats over. The song before it is not to be heard
+      // while the world turns back; the one just begun stays.
+      const startsOver = steady && beats < beatsNow - 0.5;
+      if (startsOver && !justBegun) forget();
+      justBegun = false;
+      if (!sounding || startsOver) nextStep = Math.ceil(beats * STEPS_PER_BEAT);
       if (!sounding) {
         sounding = true;
         // A pause ended the pad and the bass: let their chord come back at once.
@@ -229,12 +242,10 @@ export const createChapterMusic = (
       flush(now);
     },
     begin(start, songMemory: Remembering) {
+      forget();
       memory = songMemory;
       songStart = start;
-      endingStart = Number.POSITIVE_INFINITY;
-      waiting.length = 0;
-      answer = null;
-      padChord = bassChord = -1;
+      justBegun = true;
     },
     note(note) {
       sound({ ...note, voice: 'lead', share: 1 });
@@ -276,7 +287,11 @@ export const createChapterMusic = (
       }
     },
     quiet() {
-      if (!sounding) return;
+      // Asked twice in a row: it was not a pause, that run is over.
+      if (!sounding) {
+        if (!justBegun) forget();
+        return;
+      }
       sounding = false;
       const now = context.currentTime;
       master.gain.cancelScheduledValues(now);

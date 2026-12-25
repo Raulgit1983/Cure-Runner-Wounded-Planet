@@ -209,7 +209,7 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
       oscillator.type = index === 0 ? 'triangle' : 'sawtooth';
       oscillator.frequency.value = 110;
       oscillator.detune.value = cents;
-      oscillator.connect(gain(index === 0 ? 0.4 : 0.21, padGate));
+      oscillator.connect(gain(index === 0 ? 0.3 : 0.27, padGate));
       oscillator.start();
       return oscillator;
     })
@@ -246,7 +246,7 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
       });
     },
     figure(at, midi) {
-      struck(parts.figure, at, { from: midiToHz(midi), seconds: 0.26, level: 0.075, type: 'triangle' });
+      struck(parts.figure, at, { from: midiToHz(midi), seconds: 0.26, level: 0.1, type: 'triangle' });
     },
     bell(at, midi, level, seconds, far) {
       const pitch = midiToHz(midi);
@@ -270,7 +270,7 @@ export const createVoices = (context: BaseAudioContext, destination: AudioNode, 
         padGate.gain.setTargetAtTime(open ? 1 : 0, soon(at), open ? 0.09 : 0.02);
       },
       light(now, light) {
-        padTone.frequency.setTargetAtTime(560 + 2000 * light ** 1.3, now, 0.5);
+        padTone.frequency.setTargetAtTime(700 + 2100 * light ** 1.3, now, 0.5);
         padLevel.gain.setTargetAtTime(0.09 + 0.05 * light, now, 0.6);
       }
     },
