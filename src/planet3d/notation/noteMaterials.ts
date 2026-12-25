@@ -100,10 +100,10 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           float dawn = 1.0 - 0.6 * smoothstep(0.62, 0.84, uProgress);
           float soft = exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r);
           // An open head must stay open while it shines: its light is a ring.
-          float core = mix(exp(-pow((r - 0.52) * 7.0, 2.0)) * 0.5, exp(-r * r * 26.0), vFull);
-          soft *= mix(exp(-r * r * 2.5) * (0.8 - 0.45 * exp(-r * r * 14.0)), 1.0, vFull);
+          float core = exp(-r * r * 26.0) * vFull;
+          soft = mix(exp(-pow((r - 0.3) * 4.0, 2.0)) * 0.8, soft, vFull);
           vec3 colour = vec3(1.0, 0.62, 0.20) * soft * 0.42 * vPower * dawn;
-          colour += (vec3(1.0, 0.80, 0.42) * soft * 0.5 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding;
+          colour += (vec3(1.0, 0.64, 0.18) * soft * 0.55 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding;
           gl_FragColor = vec4(colour, 1.0);
         }`
     })

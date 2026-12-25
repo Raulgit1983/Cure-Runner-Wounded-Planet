@@ -311,11 +311,12 @@ export const createNoteField: CreateNoteField = (kit) => {
       const sounding = soundingNow(note, mark.touched[i], here);
       const angle = note.beat * beatAngle - travel;
       const floor = floorUnder(note.beat, course);
-      const seen = size * (missed ? 0.3 : 1);
+      // Once caught it is only a trace: it would cross the hero's face.
+      const seen = size * (missed ? 0.3 : 1 - 0.75 * smoothstep(0, 0.2, here - mark.touched[i]));
       if (threadCount < THREADS) {
         const foot = locate(angle, floor);
         threadFoot.setXYZW(threadCount, foot.x, foot.y, 0, note.height);
-        const head = locate(angle, note.height * (1 - sink));
+        const head = locate(angle, note.height * (1 - sink) - 0.32 * unit);
         threadHead.setXYZW(threadCount, head.x, head.y, 0, seen);
         threadCount += 1;
       }

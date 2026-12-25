@@ -32,7 +32,11 @@ export const createFound = (kit: Kit): FoundObject => {
   );
   light.position.z = -0.25;
   light.renderOrder = 1;
-  node.add(light, medal, toy.node);
+  // A step towards the camera: his horns pass behind it, not through it.
+  const near = new Group();
+  near.position.z = 0.7;
+  near.add(light, medal);
+  node.add(near, toy.node);
   node.visible = false;
 
   return {
