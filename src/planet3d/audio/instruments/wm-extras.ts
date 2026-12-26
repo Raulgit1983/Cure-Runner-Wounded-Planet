@@ -20,9 +20,9 @@ export const glass: Bar = {
   ring: { ratio: 1, level: 1, partials: [1], twin: 0.05, seconds: 1.9, attack: 0.0015 },
   modes: [
     // It speaks for a tenth of a second and leaves the note alone.
-    { ratio: 3.98, level: 0.3, seconds: 0.24 },
-    { ratio: 9.4, level: 0.24, seconds: 0.11 },
-    { ratio: 16.7, level: 0.12, seconds: 0.06 }
+    { ratio: 3.98, level: 0.55, seconds: 0.28 },
+    { ratio: 9.4, level: 0.45, seconds: 0.11 },
+    { ratio: 16.7, level: 0.16, seconds: 0.05 }
   ],
   contact: 0.0003,
   dulls: 5000,
