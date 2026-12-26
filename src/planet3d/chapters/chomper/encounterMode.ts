@@ -24,6 +24,7 @@ import { createFight } from './fight';
 import { fetchGatheringFile, gatheringFile } from './gatheringFile';
 import type { GatheringScene } from './gatheringScene';
 import { createGlows } from './glow';
+import { createHurry } from './hurry';
 import { askToLeave } from './leaveQuestion';
 import { createSongLights, type TuneHome } from './songLights';
 import { createTouchGuard, listenToFingers } from './touchGuard';
@@ -44,10 +45,6 @@ const LOST_SECONDS = 0.9;
 const HUSH_SECONDS = 0.35;
 /** After the sixth note the song plays whole, at least this long; then the poster. */
 const REST_SECONDS = 5.5;
-/** Who keeps a finger down this long wants the poster sooner. Tapping never hurries it. */
-const HURRY_AFTER = 2;
-const HURRY_HOLD = 1;
-const HURRY = 5;
 /** The motif's lowest head hangs where the rule has its one note. */
 const LOWEST_STEP = 7;
 /** The song starts one empty cycle in, so its beats are never negative. */
@@ -62,6 +59,8 @@ const HEAD_TOP = 1.55;
 /** Between his horns: there it goes in the last part of its value, never down to his face. */
 const BROW = 1.1;
 const GOES_IN_BEATS = 0.25;
+/** A value this short lays no band on the ground: there the arrows of a warning have their place. */
+const NO_BAND = 1.99;
 /** The three that rise over the water at the end. */
 const WORLDS = 3;
 const STAYS: TuneHome = { x: 0, y: 0, goes: 0 };
@@ -164,9 +163,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let hits = 0;
   let quietTime = 0;
   let restSeconds = REST_SECONDS;
-  let hurried = false;
-  /** Seconds the finger has been down over the ending, or -1 while there is none. */
-  let held = -1;
+  const hurry = createHurry();
   let over: 'no' | 'lost' | 'won' = 'no';
   /** Notes caught in this play, as the staff wants them. */
   const caught = new Set<number>();
@@ -175,7 +172,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let songFrom = 0;
   let songBeats = 0;
   let lastBar = -1;
-  /** How far the ending has been shown, in beats of its song. A long touch makes it run ahead. */
+  /** How far the ending has been shown, in beats of its song. A finger kept down makes it run ahead. */
   let shownBeat = 0;
   /** The gathering of this ending, if it was there when the last note came. */
   let staged: GatheringScene | null = null;
@@ -187,6 +184,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   };
   /** A caught note stays with him until this beat: as long as it sounds. */
   let ringsUntil = -1;
+  const sounds = () => meeting.left > 0 || clock.beats < ringsUntil;
   const none: CourseNote[] = [];
   const some = [offered];
   let hangs = 0;
@@ -309,8 +307,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       over = 'won';
       write();
       quietTime = 0;
-      hurried = false;
-      held = -1;
+      hurry.reset();
       layer.dataset.bar = 'off';
       stage.hero.motion.finished = true;
       const from = songStart(clock.beats);
@@ -333,13 +330,15 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const met = () => {
     const { notes: count } = seen;
     caught.add(count - 1);
-    writeStaff(count - 1);
+    // Caught at the last moment it is heard when the next one is already asked for.
+    writeStaff(seen.phase === 'warning' ? count : count - 1);
     effects.sparkle(notes.locate(offered, travelled(), spot), 0.7);
     for (let index = 0; index < (world.lights.length * count) / R.notesToWin; index += 1) world.setLight(index, 1);
     world.emitWave(0, 0, calm() ? 0.6 : 1.2);
   };
   /** Where the note on offer is at this moment. */
   const carryNote = (seconds: number) => {
+    if (seen.phase === 'warning') offered.beats = Math.min(offered.beats, NO_BAND);
     if (meeting.left > 0) {
       meeting.left -= seconds;
       const share = Math.min(1, 1 - meeting.left / meeting.total);
@@ -421,18 +420,12 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     stage.ground = { beats: 0, perSecond: 0 };
     if (over === 'won') {
       const before = quietTime;
-      if (held >= 0) {
-        held += seconds;
-        hurried ||= held >= HURRY_HOLD;
-      }
-      quietTime += seconds * (hurried ? HURRY : 1);
+      quietTime += hurry.step(seconds);
       motion.height = 0;
       motion.grounded = true;
       motion.velocityY = 0;
       for (const at of PREPARE_AT) if (before < at && quietTime >= at) staged?.prepare();
-      // Hurried, the picture leaves the sound behind and both end together.
-      if (hurried) shownBeat += (songBeats + 0.5 - shownBeat) * Math.min(1, (quietTime - before) / Math.max(1e-6, restSeconds - before));
-      else shownBeat = clock.beats - songFrom;
+      shownBeat = clock.beats - songFrom + (hurry.ahead * written.bpm) / 60;
       if (before < restSeconds) staged?.step(shownBeat);
       // The poster is over: from here on the shore belongs to whoever leaves it.
       else staged?.clear();
@@ -459,14 +452,14 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     shark.scale = far * (rig.opening > 0 ? 1 : 0.8);
     // By the hero while the danger is low, higher when the ink passes over him
     // or a note needs the room.
-    const near = !begun ? 0 : over === 'won' ? 0.75 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
+    const near = !begun ? 0 : over === 'won' ? 0.75 : sounds() || seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
     const place = !begun || settingOff > 0
       ? (rig.entry > 0.4 && rig.opening < 0.2 ? 'entry' : 'free')
       // First he makes room for the note over the hero and for the world that rises
       // behind them; he comes down on the other side once that one is up.
       : over === 'won' ? (calm() ? shownBeat >= 0 : quietTime > 4.2) ? 'rest' : rig.camera.aspect > 1.2 ? 'aside-wide' : 'aside'
       // Out of the way before the jaws come back and the note comes out.
-      : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
+      : sounds() || seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
     // Reduced motion: his new place comes with the next picture, not by flying there.
     const drift = calm() && (place === 'rest' || settingOff > 0) ? 1 : 1 - Math.exp(-seconds * 3.5);
     const { position } = shark.node;
@@ -507,21 +500,20 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       comeIn();
     },
     press() {
-      if (over === 'won' && quietTime > HURRY_AFTER) held = 0;
+      if (over === 'won') hurry.press(quietTime);
       if (over !== 'no') return;
       if (isEarly(seen)) waits = true;
       else jump();
     },
     release() {
       // The encounter's jump does not depend on how long it is held; the ending does.
-      held = -1;
+      hurry.release();
     },
     step,
     place(seconds) {
       const { value: time } = kit.uniforms.uTime;
       figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1, laid: over === 'won' && calm() && shownBeat >= 0 });
-      const rings = clock.beats < ringsUntil;
-      const show = meeting.left > 0 || rings || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
+      const show = sounds() || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
       notes.update(course, travelled(), time, kit.uniforms.uPulse.value, rig.camera, calm());
       songLights.update(shownBeat, rig.camera, calm());
