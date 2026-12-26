@@ -25,7 +25,7 @@ export const planetA: Palette = {
       body: { rest: 0.46, settle: 62, attack: 11, swell: 0.1, bright: [8, 3.8] }, send: { room: 0.16 }
     },
     // The point of light in front of it.
-    { plays: 'kalimba', level: 0.23, rings: 220, force: 0.75, dark: [3000, 10000], eq: [[340, -7, 0.7]], send: { room: 0.16, echo: 0.105, when: 'end' } },
+    { plays: 'kalimba', level: 0.23, rings: 220, force: 0.8, dark: [3200, 11000], eq: [[340, -7, 0.7]], send: { room: 0.16, echo: 0.105, when: 'end' } },
     // Dawn: somebody joins an octave above.
     { plays: 'flute', level: 0.08, octave: 1, pan: 0.12, light: [[0.4, 0], [0.75, 1]], body: { rest: 0.42, settle: 65, attack: 20 }, send: { room: 0.2 } }
   ],
@@ -49,10 +49,10 @@ export const planetA: Palette = {
   ],
   figure: [
     // Short and dry: the bar, and the wood that touches it.
-    { plays: 'marimba', level: 0.055, rings: 240, touched: { rest: 0.05, settle: 30 }, pan: 0.6, force: 0.6, dark: [2400, 9000], light: [[0.5, 1], [0.8, 0.5]], send: { room: 0.2 }, answers: 7 },
+    { plays: 'marimba', level: 0.055, rings: 240, touched: { rest: 0.05, settle: 48 }, pan: 0.6, force: 0.6, dark: [2400, 9000], light: [[0.5, 1], [0.8, 0.5]], send: { room: 0.2 }, answers: 7 },
     { plays: 'air', level: 0.06, air: [1900, 1.15, 0.2, 2, 40], pan: 0.6, answers: 7 },
     // The same chord in the light, on the other side: gut instead of wood.
-    { plays: 'pizzicato', level: 0.068, rings: 420, pan: -0.55, force: 0.55, dark: 4200, light: [[0.45, 0], [0.7, 1]], send: { room: 0.25 }, answers: 2 }
+    { plays: 'pizzicato', level: 0.07, rings: 320, pan: -0.55, force: 0.55, dark: 4200, light: [[0.45, 0], [0.7, 1]], send: { room: 0.25 }, answers: 2 }
   ],
   bell: [
     { plays: 'vibraphone', level: 0.055, rings: 1400, pan: 0.5, force: 0.4, send: { room: 0.15, far: 0.3 } },
