@@ -1,12 +1,20 @@
 import { openCollaborationMessage } from './CollaborationMessage';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { planetText } from '@/planet3d/content/planetText';
+import { armPanel, type Arming } from '@/planet3d/hud/arming';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 import type { JourneyPosterHost } from './journeyPosterHost';
+
+/**
+ * It comes at the end of a scene that a tap may hurry, and it is the last
+ * picture of the journey: it waits longer than other panels for a new touch.
+ */
+const POSTER_QUIET_MS = 1000;
 
 /** Shared local ending. The story stays open; composing is optional and private. */
 export class JourneyPoster {
   private readonly root: HTMLElement;
+  private readonly arming: Arming;
   private used = false;
 
   constructor(private readonly host: JourneyPosterHost, achievement: string, replay: () => void, home: () => void) {
@@ -54,6 +62,7 @@ export class JourneyPoster {
         if (this.used) return;
         this.used = true;
         this.root.hidden = true;
+        this.arming.hide();
         action();
       };
       // The poster stays up behind the question, so cancelling costs nothing.
@@ -84,11 +93,16 @@ export class JourneyPoster {
     for (const type of ['pointerdown', 'pointerup', 'keydown']) {
       this.root.addEventListener(type, event => event.stopPropagation());
     }
-    this.host.onTeardown(() => this.root.remove());
+    this.arming = armPanel(this.root, POSTER_QUIET_MS);
+    this.host.onTeardown(() => {
+      this.arming.hide();
+      this.root.remove();
+    });
   }
 
   show() {
     this.root.hidden = false;
+    this.arming.show();
     this.root.querySelector('h1')?.setAttribute('tabindex', '-1');
     this.root.querySelector('h1')?.focus({ preventScroll: true });
   }

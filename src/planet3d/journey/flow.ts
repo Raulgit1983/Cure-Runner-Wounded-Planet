@@ -422,7 +422,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     press(at) {
       if (state.paused) return;
       wakeSound();
-      if (state.place === 'entry') touch = { on: at ? (lineUp?.touched(at.x, at.y) ?? null) : character, dx: 0, dy: 0 };
+      if (state.place === 'entry') touch = { on: !entry.ready ? null : at ? (lineUp?.touched(at.x, at.y) ?? null) : character, dx: 0, dy: 0 };
       else if (state.place === 'arrive') runtime.hurryIntro();
       else if (state.place === 'play' || state.place === 'ending') mode?.press();
     },
@@ -471,6 +471,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     dispose() {
       disposed = true;
       takeDown();
+      veil.open();
       layer.replaceChildren();
     }
   };

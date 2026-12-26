@@ -1,4 +1,5 @@
 import { planetText } from '../content/planetText';
+import { armPanel } from '../hud/arming';
 
 /**
  * The DOM around the canvas: a modal <dialog>, because only the top layer
@@ -74,6 +75,9 @@ export const createShell = (): PlanetShell => {
   let retry: (() => void) | null = null;
   again.addEventListener('click', () => retry?.());
   unavailable.append(unavailableCopy, again, back);
+  // Both can come up under the finger that asked for the journey.
+  const arming = armPanel(unavailable);
+  const waiting = armPanel(loader);
 
   const hud = element('div', 'planet3d__hud');
 
@@ -101,7 +105,9 @@ export const createShell = (): PlanetShell => {
     setPhase(phase) {
       if (dialog.dataset.phase === phase) return;
       dialog.dataset.phase = phase;
-      if (phase === 'unavailable') {
+      if (phase !== 'unavailable') arming.hide();
+      else {
+        arming.show();
         // Written now, not before, so the alert is announced.
         unavailableCopy.textContent = planetText.unavailable;
         again.hidden = true;
@@ -112,6 +118,7 @@ export const createShell = (): PlanetShell => {
     offerRetry(action) {
       retry = action;
       dialog.dataset.phase = 'unavailable';
+      arming.show();
       unavailableCopy.textContent = planetText.offline;
       again.hidden = false;
       back.classList.add('editorial-button--secondary');
@@ -129,6 +136,7 @@ export const createShell = (): PlanetShell => {
       others[0].hidden = true;
       slow = window.setTimeout(() => {
         others[0].hidden = false;
+        waiting.show();
       }, SLOW_MS);
     },
     setTitle(text) {
@@ -148,6 +156,8 @@ export const createShell = (): PlanetShell => {
         'close',
         () => {
           window.clearTimeout(slow);
+          arming.hide();
+          waiting.hide();
           callback();
           document.body.classList.remove(BODY_CLASS);
           dialog.remove();
