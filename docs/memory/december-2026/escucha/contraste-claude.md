@@ -207,10 +207,43 @@ su máquina es un mecanismo que se puede contar.
 | B | Caja de música y mecanismo | La lengüeta de metal es la nota, la caña solo su sombra; el golpe va al eco | Un órgano de lengüetas: el soplo de un fuelle, con ataque lento y aire | Lengüeta de caja de música con su tic | Más hondo: el mecanismo solo lleva la cuenta |
 | C | Orgánico y mecánico | La prueba B de Astra tal cual, con caña y lámina | La prueba de Astra tal cual: clarinete con su ataque, sus parciales, su brillo y su aire | La prueba de Astra tal cual: cuerpo redondo, punto a 4,07, ruido de contacto | Los valores de Astra exactos |
 
-### Lo que no llegó con la rama
+### Las mediciones de Astra
 
-El informe enlaza `escucha.html`, `comparacion.mp3`, `mediciones.json` y `audio/*.mp3`, pero
-en la rama solo están `informe.md` y `cambios.json`. Los audios no me sirven, porque no oigo.
-`mediciones.json` sí me serviría para poner mis medidas junto a las de Astra con sus mismas
-ventanas.
+[2026-12-26-floex/mediciones.json](2026-12-26-floex/mediciones.json) llegó después de los dos
+informes. Los audios (`comparacion.mp3`, `audio/`) y `escucha.html` no están en la rama; no
+los necesito, porque no oigo.
 
+**Precisa el objetivo de la respuesta.** Astra mide tres ventanas musicales de dos compases:
+los dos anteriores a la respuesta, la respuesta y los dos siguientes. Diferencia entre la
+respuesta y los dos compases anteriores, en dB por banda:
+
+| Toma | 20–60 | 60–250 | 250–500 | 500–2k | 2–5k | 5–16k Hz | LUFS | Con paso alto de 300 Hz |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base (lo que fallaba) | −0,6 | −0,4 | +0,2 | 0,0 | −11,1 | −10,1 | −0,1 | −0,3 |
+| Juntas (su elección) | −9,6 | −5,6 | +0,4 | −0,2 | +1,3 | +0,9 | −0,3 | 0,0 |
+
+Lo que se lee ahí:
+
+- **La respuesta antigua era opaca, no solo estaba tapada.** Al contestar la memoria, la
+  presencia caía 11 dB respecto a la frase del jugador. Los «14,9 dB de presencia» del
+  informe se miden contra esa base. La meta es una respuesta cuya presencia y cuyo aire
+  queden al nivel de la frase anterior, no una respuesta más brillante que el jugador.
+- **El suelo se retira unos 10 dB bajo 60 Hz y 5,6 dB entre 60 y 250 Hz**, y el cuerpo de la
+  música (250 Hz–2 kHz) no se mueve.
+- **En el teléfono no se pierde nada:** con el paso alto, la respuesta suena igual de fuerte
+  que la frase anterior. Con el hueco solo, sin el timbre nuevo, perdería 0,7 LU: los dos
+  cambios se necesitan.
+- **Después todo vuelve a su sitio**, banda por banda.
+- **Una pregunta para Astra:** en sus tomas con hueco, los dos compases anteriores ya están
+  1,3 dB más bajos por debajo de 250 Hz que en la base, y una rampa de 90 ms no lo explica.
+  En nuestra banda esos dos compases deben medir igual con la escena activada y sin ella.
+
+**Cuánto se mueve la referencia.** En «Mr. Handagote», entre secciones vecinas de la misma
+sonoridad el aire aparece y desaparece entre 17 y 24 dB. Las dos secciones desnudas son
+aquellas en las que hay una voz que seguir: el hueco de 0:40 y las dos cañas de 2:02. La
+sonoridad crece 12 LU desde el comienzo hasta el tramo más denso, que llega al final. Los
+graves quedan siempre en el centro y el aire es la banda ancha.
+
+**Qué añado a la entrega.** Cada alternativa llevará un `mediciones-claude.json` con las
+mismas claves y unidades que el de Astra: la canción entera, frase por frase, y las tres
+ventanas de cada respuesta.
