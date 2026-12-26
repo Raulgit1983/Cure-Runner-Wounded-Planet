@@ -3,12 +3,13 @@ import type { Palette } from '../palette';
 /**
  * C. Players and machines in one band, neither above the other: an engineer's
  * own path, his numbers rebuilt with instruments that breathe. Every note of the
- * tune is a bar and an engineer's tones, with a reed that holds them; the world answers with one reed that takes air,
- * and something small and hard is struck beside it.
+ * tune is a bar and an engineer's tones, with a flute that holds them; the world
+ * answers with a reed that takes air, and something small and hard is struck
+ * beside it.
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: 0.89,
+  trim: 0.63,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
@@ -17,19 +18,23 @@ export const planetC: Palette = {
   loose: { level: 0.1, late: 7 },
 
   lead: [
-    { plays: 'clarinet', level: 0.2, force: [0.5, 0.8], breath: false, dark: [1300, 9000], eq: [[340, -8, 0.7], [1300, 5, 0.7]], body: { rest: 0.36, settle: 45, attack: 14, swell: 0.1 }, send: { room: 0.1 } },
-    // The bar is struck and touched at once, so that it withdraws with the reed.
-    { plays: 'vibraphone', level: 0.42, touched: { rest: 0.42, settle: 24 }, force: 0.55, dark: [1300, 10000], eq: [[340, -10, 0.7], [1300, 4, 0.7]], send: { room: 0.1 } },
+    // The breath in it is a flute: neither the reed of the first band nor the one that answers here.
+    {
+      plays: 'flute', level: 0.21, force: [0.7, 1], breath: false, dark: [2600, 14000], eq: [[340, -8, 0.7], [1200, 5, 0.7], [2900, 10, 0.8]],
+      body: { rest: 0.47, settle: 45, attack: 14, swell: 0.07 }, send: { room: 0.1 }
+    },
+    // The bar is struck and touched at once, so that it withdraws with the flute.
+    { plays: 'vibraphone', level: 0.385, touched: { rest: 0.38, settle: 24 }, force: 0.65, dark: [2400, 10000], eq: [[340, -10, 0.7], [1300, 4, 0.7]], send: { room: 0.1 } },
     // An engineer's strike: the octave, never longer than the note, and a flash.
-    { plays: 'tones', level: 0.4, tones: [[2, 0.28, 3, 300], [5.4, 0.095, 1, 50]], send: { room: 0.1, echo: 0.105, when: 'end' } },
-    { plays: 'air', level: 0.36, air: [3100, 0.87, 0.091, 9, 280], send: { room: 0.1 } },
+    { plays: 'tones', level: 0.365, tones: [[2, 0.28, 3, 300], [5.4, 0.095, 1, 50]], send: { room: 0.1, echo: 0.105, when: 'end' } },
+    { plays: 'air', level: 0.38, air: [3100, 0.87, 0.091, 9, 280], send: { room: 0.1 } },
     // Two octaves up, glass: the doubling climbs with the light.
-    { plays: 'tones', level: 0.06, tones: [[4, 1, 2, 240]], pan: 0.12, light: [[0.4, 0], [0.8, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
+    { plays: 'tones', level: 0.055, tones: [[4, 1, 2, 240]], pan: 0.12, light: [[0.4, 0], [0.8, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
   ],
   memory: [
     { plays: 'clarinet', only: 'shadow', level: 0.043, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
-      plays: 'clarinet', only: 'alone', level: 0.061, light: [[0.2, 0.86], [0.4, 0.97]], pan: -0.37, dark: [1700, 16000],
+      plays: 'clarinet', only: 'alone', level: 0.061, light: [[0.2, 0.86], [0.4, 0.97]], pan: -0.37, dark: [1650, 16000],
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
       body: { rest: 0.53, settle: 100, attack: 58, bright: [9, 5.2] },
       breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] },
@@ -66,7 +71,7 @@ export const planetC: Palette = {
     { plays: 'drumSkin', answers: 3.3, level: 0.42, dark: 500, thin: 190, eq: [[330, -7, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
-    { plays: 'shaker', level: 0.145, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 }, answers: -4 },
+    { plays: 'shaker', level: 0.16, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 }, answers: -4 },
     // The machine half: a wheel with a tooth on every step, one side and the other.
     { plays: 'tones', level: 0.07, hertz: 3150, tones: [[1, 1, 1, 22]], light: [[0, 0.6], [0.6, 1]], pan: 0.65, swings: true }
   ],

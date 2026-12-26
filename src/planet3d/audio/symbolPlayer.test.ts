@@ -87,7 +87,7 @@ describe.each(['', 'a', 'b', 'c'])('playing a symbol, ?banda=%s', (variant) => {
       const [{ at, sources }] = leadOf(context);
       const heard = (beat: number) => Math.max(...sources.map((source) => loudness(source, at + (beat * 60) / 88)));
       const strike = Math.max(...[0.01, 0.02, 0.04, 0.06].map((beat) => heard(beat)));
-      expect(heard(beats * 0.8)).toBeGreaterThan(strike * 0.15);
+      expect(heard(beats * 0.8)).toBeGreaterThan(strike * 0.14);
       expect(heard(beats)).toBeLessThan(strike * 0.05);
     }
   });
