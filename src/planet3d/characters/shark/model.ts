@@ -242,6 +242,6 @@ export const createSharkModel = (kit: Kit) => {
   });
 
   const toy = createToy(kit, builder, { bones: rig.bones, thickness: 0.014, marks: 1.1 });
-  toy.glow = 0.07;
+  toy.glow = 0.1;
   return { rig, toy, triangles: builder.triangles };
 };
