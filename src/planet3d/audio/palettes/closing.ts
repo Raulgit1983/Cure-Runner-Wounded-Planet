@@ -27,19 +27,19 @@ interface Visit {
 }
 export const VISITS: Readonly<Record<ChapterId, Visit>> = {
   // Lit enough for whoever joins its tune an octave above: the reed alone, in the dark, is too near the forest's.
-  'wounded-planet': { light: 0.72, trim: -0.6, bells: -4, without: ['shake', 'knock'] },
+  'wounded-planet': { light: 0.72, trim: 0, bells: -4, without: ['shake', 'knock'] },
   // Its highest glass is kept for the last part.
-  'moonlight-mountain': { light: 0.45, trim: -0.3, bells: -2 },
-  'black-forest': { light: 0.7, trim: -0.5, bells: -6 },
-  chomper: { light: 1, trim: -2.9, bells: 0 }
+  'moonlight-mountain': { light: 0.45, trim: 0.3, bells: -2 },
+  'black-forest': { light: 0.7, trim: -0.7, bells: -6 },
+  chomper: { light: 1, trim: -3.3, bells: 0 }
 };
 /**
  * dB for one of the three bands of the planet alone, on the way and at home, so
  * that the song is as loud with any of them; and for its bells on the way.
  */
 const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart | 'bells', number>>>> = {
-  b: { passes: -0.2, gathers: -0.2, bells: -6 },
-  c: { passes: -0.3, gathers: 0.9, bells: -3 }
+  b: { passes: -0.3, gathers: 0.8, bells: -6 },
+  c: { passes: -0.4, gathers: 0.9, bells: -3 }
 };
 /**
  * The last tune is the planet's. Under it the creature sings with its own low
@@ -48,8 +48,8 @@ const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart | 'bells', numb
  */
 export const HOME: { light: number; trim: number; guests: Readonly<Record<'memory' | 'figure' | 'bell', readonly [world: ChapterId, dB: number]>> } = {
   light: 1,
-  trim: -0.2,
-  guests: { memory: ['chomper', -0.8], figure: ['black-forest', 0], bell: ['moonlight-mountain', -11] }
+  trim: 0.4,
+  guests: { memory: ['chomper', -1.4], figure: ['black-forest', 0], bell: ['moonlight-mountain', -11] }
 };
 
 /** What holds the chords on the way, for every world alike: it costs no tables. A bow joins it for the last part. */

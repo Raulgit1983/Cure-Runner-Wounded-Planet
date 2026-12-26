@@ -13,7 +13,7 @@ import type { Palette } from '../palette';
  */
 export const chomper: Palette = {
   volume: 0.8,
-  trim: 3.0,
+  trim: 3.6,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1500 },
@@ -40,8 +40,8 @@ export const chomper: Palette = {
       body: { rest: 0.55, settle: 110, attack: 58, trembles: 420 },
       breath: { through: [1700, 0.8], peak: 0.13, shape: [14, 125, 0.22, 45] }, send: { room: 0.14 }
     },
-    { plays: 'cello', only: 'alone', octave: -1, level: 0.05, pan: 0.2, force: 0.4, light: [[0.2, 0], [0.34, 0.7], [1, 1]], body: { rest: 0.6, settle: 140, attack: 70 }, send: { room: 0.12 } },
-    { plays: 'clarinet', only: 'alone', level: 0.045, pan: 0.36, force: 0.35, light: [[0.6, 0], [0.68, 0.7], [1, 1]], body: { rest: 0.55, settle: 110, attack: 64, trembles: 410 }, breath: false, send: { room: 0.14 } }
+    { plays: 'cello', only: 'alone', octave: -1, level: 0.05, pan: 0.2, force: 0.4, light: [[0.2, 0], [0.34, 0.7], [1, 0.85]], body: { rest: 0.6, settle: 140, attack: 70 }, send: { room: 0.12 } },
+    { plays: 'clarinet', only: 'alone', level: 0.045, pan: 0.36, force: 0.35, light: [[0.6, 0], [0.68, 0.6], [1, 0.75]], body: { rest: 0.55, settle: 110, attack: 64, trembles: 410 }, breath: false, send: { room: 0.14 } }
   ],
   bass: [
     { plays: 'sub', level: 0.15, body: { rest: 0.4, settle: 185 } },
