@@ -14,6 +14,7 @@ import {
 } from './instruments/mallets';
 import { createPercussion, type DrumPart, type Percussion, type Table } from './instruments/percussion';
 import { seeded } from './instruments/seeded';
+import { createSlitBlock, createWoodBar } from './instruments/wf-extras';
 import { createCello, createHarp, createPizzicato, createStringEnsemble } from './instruments/strings';
 import { createGlass } from './instruments/wm-extras';
 import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass, type Reed } from './instruments/winds';
@@ -238,6 +239,8 @@ const createStand = (kit: InstrumentKit) => {
         case 'harp': return once(plays, () => createHarp(kit));
         case 'piano': return once(plays, () => createFeltPiano(kit));
         case 'glass': return once(plays, () => createGlass(kit));
+        case 'woodBar': return once(plays, () => createWoodBar(kit));
+        case 'slitBlock': return once(plays, () => createSlitBlock(kit));
       }
     }
   };
