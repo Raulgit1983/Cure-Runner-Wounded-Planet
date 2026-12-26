@@ -146,6 +146,8 @@ export const createThreadGeometry = () => {
 
 /** aTrait: x how awake, y phase, z nod. They grow outwards with the light.
  * Quiet on purpose: nothing on the ground may be brighter than the path. */
+// Laid on the earth before anything that grows is drawn, so its light never lies
+// over a trunk: that is why it does not call itself transparent.
 // In the shader, from top to bottom:
 // - Judged a little nearer than it is, so a small hill never cuts it.
 // - Constant width on the ground, thinner towards the end.
@@ -153,7 +155,6 @@ export const createThreadGeometry = () => {
 export const createThreadMaterial = (uniforms: WorldUniforms) =>
   new ShaderMaterial({
     name: 'forest-threads',
-    transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,

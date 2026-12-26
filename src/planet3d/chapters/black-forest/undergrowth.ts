@@ -18,12 +18,13 @@ const WOUND: readonly (readonly [number, number])[] = [
 
 /**
  * The small bent tree on the left of his sheet, as low as grass: a leaning brown
- * trunk with a torn hole, and a wide flat crown that hangs down on one side.
+ * trunk with a torn hole, and a wide thick crown that hangs down on one side.
  * Its light is only what shines out from under the leaves.
  */
 const addLittleTree = (builder: ToyBuilder, x: number, z: number, height: number, wide: number, lean: number, sides: number) => {
-  const top = V(x + lean, height, z);
-  const trunk = (t: number) => wide * (0.3 - 0.13 * Math.min(1, t * 1.6));
+  // Leans a little away from us too: from above, its trunk is still seen under the crown.
+  const top = V(x + lean, height, z - wide * 0.55);
+  const trunk = (t: number) => wide * (0.38 - 0.17 * Math.min(1, t * 1.6));
   const path = bow(V(x - lean * 0.6, -0.12, z), V(x - lean * 0.5, height * 0.55, z), top, 4);
   builder.glow = 0;
   builder.light = [0, 0];
@@ -34,26 +35,26 @@ const addLittleTree = (builder: ToyBuilder, x: number, z: number, height: number
     paint: (t, theta) => mixInk('#33251f', '#806250', 0.5 + 0.32 * Math.sin(theta * 5 + t * 2.4))
   });
   if (sides > 10) {
-    const middle = path[1].clone().lerp(path[2], 0.35);
-    const reach = trunk(0.45);
+    const middle = path[1].clone().lerp(path[2], 0.3);
+    const reach = trunk(0.43);
     const put = (px: number, py: number) =>
-      builder.vertex(V(middle.x + px * reach * 0.72, middle.y + py * reach * 0.95, middle.z + reach * (1.04 - 0.35 * px * px)), V(0, 0, 1), new Color('#07090f'), [px, py], V(0, 0, 0.01));
+      builder.vertex(V(middle.x + px * reach * 0.72, middle.y + py * reach * 1.2, middle.z + reach * (1.04 - 0.35 * px * px)), V(0, 0, 1), new Color('#07090f'), [px, py], V(0, 0, 0.01));
     const centre = put(0, 0);
     const rim = WOUND.map(([px, py]) => put(px, py));
     rim.forEach((id, i) => builder.triangle(centre, rim[(i + 1) % rim.length], id));
   }
   // From the shade underneath, over the edge, to the flat top. Its edge goes in and out as leaves do.
   // Narrow from front to back: seen from above it is still the wide crown of the sheet, with its trunk below.
-  const rings = [[0.24, -0.02], [0.9, -0.2], [1.04, -0.05], [0.9, 0.16], [0.52, 0.3], [0, 0.34]] as const;
+  const rings = [[0.24, -0.02], [0.86, -0.28], [1.04, -0.08], [0.94, 0.18], [0.54, 0.35], [0, 0.39]] as const;
   const side = lean < 0 ? Math.PI : 0;
   const ids = rings.map(([out, up], ring) =>
     Array.from({ length: sides + 1 }, (_, k) => {
       const theta = (k / sides) * Math.PI * 2;
-      const lobes = 1 + 0.13 * Math.sin(theta * 3 + height * 9) + 0.08 * Math.cos(theta * 2 + x * 7);
+      const lobes = 1 + 0.16 * Math.sin(theta * 3 + height * 9) + 0.08 * Math.cos(theta * 2 + x * 7);
       const [cos, sin] = [Math.cos(theta), Math.sin(theta)];
       // Longer towards the side it leans to, and lower there.
       const reach = out * wide * lobes * (1 + 0.22 * Math.cos(theta - side));
-      const p = V(top.x + cos * reach, top.y + up * wide - 0.26 * wide * out * out * (0.5 + 0.5 * Math.cos(theta - side)), top.z + sin * reach * 0.5);
+      const p = V(top.x + cos * reach, top.y + up * wide - [0.6, 0.66, 0.6, 0.45, 0.3, 0][ring] * wide * out * out * (0.5 + 0.5 * Math.cos(theta - side)), top.z + sin * reach * 0.5);
       const normal = ring < 2 ? V(cos * 0.4, -1, sin * 0.4) : ring === 5 ? V(0, 1, 0) : V(cos * out, 0.35 + up * 2, sin * out * 1.6);
       builder.glow = [0.8, 0.8, 0.3, 0.05, 0, 0][ring];
       builder.light = [ring < 2 ? 0 : 1, 0];
@@ -76,7 +77,7 @@ const addLittleTree = (builder: ToyBuilder, x: number, z: number, height: number
 export const createGlade = () => {
   const builder = new ToyBuilder();
   for (const [x, z, height, wide, lean, sides] of [
-    [0.05, 0, 0.68, 0.4, -0.12, 15], [-0.5, 0.16, 0.42, 0.24, -0.1, 10], [0.5, 0.2, 0.36, 0.22, 0.09, 10]
+    [0.1, 0, 0.68, 0.37, -0.2, 15], [-0.52, 0.16, 0.46, 0.23, -0.13, 10], [0.52, 0.2, 0.42, 0.21, 0.13, 10]
   ] as const) {
     addLittleTree(builder, x, z, height, wide, lean, sides);
   }

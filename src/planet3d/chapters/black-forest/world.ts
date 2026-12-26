@@ -76,6 +76,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   const earth = new Mesh(earthGeometry, disposer.add(createGroundMaterial(uniforms, forest)));
   const earthArc = windowed(earthGeometry);
   earth.frustumCulled = false;
+  earth.renderOrder = -2;
   const halo = new Mesh(
     disposer.add(new IcosahedronGeometry(PLANET_RADIUS * 1.22, 4)),
     disposer.add(
@@ -140,7 +141,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   const leaves = plan.leaves.map((spot) => growOn(spot, 0, 0.3, 'free', 0));
 
   const threads = createFlock(ground, disposer, { body: createThreadGeometry() }, glades.length, disposer.add(createThreadMaterial(uniforms)), null);
-  for (const mesh of threads.meshes) mesh.renderOrder = 1;
+  for (const mesh of threads.meshes) mesh.renderOrder = -1;
   const groves = toyFlock(ground, createGlade(), 'plant', glades.length, 0.014, 0.9);
   const bulbs = toyFlock(ground, createSprout(), 'plant', sprouts.length, 0.014, 0.9);
   const lanterns = toyFlock(ground, createLantern(), 'plant', sprouts.length, 0.014, 0.9);
