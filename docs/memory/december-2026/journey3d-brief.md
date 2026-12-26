@@ -243,3 +243,32 @@ cuatro veces más; el ritmo de la banda crecía de unos 6 a unos 20 momentos por
 compás con partes 15–20 dB por debajo de la melodía. Era mono, más baja de volumen
 (−21,5 LUFS frente a −19,1) y floja en un teléfono. Conclusión de trabajo: no se
 responde a la pobreza con volumen; se compara siempre a igual sonoridad.
+
+## Quinto aviso de Raúl, noche del 2026-12-25 — terminar todo por nuestra parte
+
+Antes de irse a dormir, tras los dos informes de Astra, Raúl dejó a Claude a cargo:
+
+- «confío en ti que cuando me despierte tendremos un juego hermoso»
+- «la música la debe escuchar Mateo y jugar. tú encárgate de terminar todo por nuestra
+  parte y terminar todo lo que podamos, lo mejor posible siempre»
+- Ofreció la flota (Codex, Gemini, Qwen) para delegar si hiciera falta. Desde la sesión
+  en la nube no se les puede invocar: el único puente es la rama de GitHub.
+
+Cómo lo aplica Claude (decisiones suyas, revisables por Raúl):
+
+1. **No esperar su elección para terminar el juego.** Se entregan las tres alternativas
+   del primer planeta como pidió, y además el viaje completo queda terminado con una
+   dirección tímbrica por defecto, elegida por evidencia (pruebas de verdad de la música
+   escrita, metas de Astra, revisión del productor y del profesor). La dirección se cambia
+   con un solo valor; las tres siguen en el código.
+2. **Se puede juzgar jugando.** `?banda=a|b|c` en la dirección del juego elige la banda
+   del primer planeta, sin control ni palabras en pantalla.
+3. **Cada mundo con su personalidad instrumental** y el final reuniéndolas, como en su
+   dirección del cuarto aviso; ajustes 9–12 del primer informe de Astra y sus hipótesis
+   «por mundo» del segundo como punto de partida.
+4. **La subida a `main` espera su palabra.** Sigue autorizada una vez («Súbela directa»),
+   pero no se hace mientras duerme: la página pública es la que Mateo podría abrir, y una
+   sorpresa vista antes de tiempo no se puede deshacer. Todo queda listo para subir con
+   una sola confirmación.
+5. **Las versiones anteriores se conservan**: la página de diciembre no se sustituye; la
+   versión completa se le enseña en una página nueva y privada.
