@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChapterId } from '../contracts';
-import { FakeContext, loudness, type FakeNode } from './fakeContext';
+import { FakeContext, loudness, type FakeNode, type FakeParam } from './fakeContext';
 import { HANDS, HELD, isHeld, isStruck, shareAt, STRUCK, type Curve, type Layer, type Palette, type Role } from './palette';
 import { paletteOf, planets } from './palettes';
 import { createVoices, type VoicesOptions } from './voices';
@@ -18,7 +18,10 @@ const pitched = (layer: { plays: string }) => isHeld(layer) || isStruck(layer) |
 const near = (layer: { pan?: number }, most: number) => Math.abs(layer.pan ?? 0) <= most;
 
 describe.each(palettes)('the palette of %s', (_name, palette) => {
-  const layers = ROLES.flatMap((role) => palette[role].map((layer): [Role, Layer] => [role, layer]));
+  const layers = [
+    ...ROLES.flatMap((role) => palette[role].map((layer): [Role, Layer] => [role, layer])),
+    ...(palette.exit ? [['found', palette.exit.layer] as [Role, Layer]] : [])
+  ];
   const everything = [...layers.map(([, layer]) => layer), ...palette.pad, ...palette.beds];
 
   it('names only players that exist, and gives every role somebody', () => {
@@ -74,6 +77,13 @@ describe.each(palettes)('the palette of %s', (_name, palette) => {
     between(palette.loose.late, 0, 20);
     between(palette.dips?.by, 0, 4);
     between(palette.dips?.back, 50, 1000);
+    between(palette.trim, -9, 9);
+    between(palette.answer?.goes, 20, 140);
+    between(palette.answer?.returns, 20, 140);
+    for (const decibels of Object.values(palette.answer?.by ?? {})) between(decibels, -24, 12);
+    // Nothing moves in an answer that the palette has not said how to move.
+    if (everything.some((layer) => 'answers' in layer)) expect(palette.answer).toBeDefined();
+    between(palette.exit?.after, 200, 3000);
     for (const { beats, again, tone, wow } of [palette.space.echo, palette.space.far]) {
       // Beside the small steps of a beat an echo is a wrong rhythm.
       expect((beats * 4) % 1).toBe(0);
@@ -83,6 +93,7 @@ describe.each(palettes)('the palette of %s', (_name, palette) => {
       between(wow, 0, 0.002);
     }
     for (const layer of everything) {
+      if ('answers' in layer) between(layer.answers, -24, 12);
       between(layer.level, 0.001, 0.8);
       between(layer.pan, -1, 1);
       const { room, hall, echo, far } = layer.send ?? {};
@@ -108,6 +119,17 @@ describe.each(palettes)('the palette of %s', (_name, palette) => {
       if (isHeld(layer)) {
         between(layer.body?.rest, 0.1, 1);
         between(layer.body?.attack, 5, 400);
+        for (const times of layer.body?.bright ?? []) between(times, 1, 20);
+        for (const partial of layer.partials ?? []) between(partial, 0, 2);
+        const { through: [hertz, q] = [1000, 1], peak, shape: [rises, settles, stays, goes] = [10, 100, 0.2, 40], inner } = layer.breath ?? {};
+        between(hertz, 300, 12000);
+        between(q, 0.1, 12);
+        between(peak, 0, 0.6);
+        between(rises, 1, settles / 1.5);
+        between(settles, 5, 600);
+        between(stays, 0, 1);
+        between(goes, 5, 200);
+        between(inner, 0, 1);
       }
       if (layer.plays === 'tones') {
         for (const [ratio, gain, attack, end] of layer.tones) {
@@ -152,6 +174,115 @@ const sentAt = (source: FakeNode, time: number) => {
   };
   return walk(source, 1, []);
 };
+
+/** Every volume an answer moves, by how much of itself is left at that time. */
+const roomOf = (answer: Palette['answer'], palette: Partial<Palette> = {}) => {
+  const volumes: Array<{ param: FakeParam; stands: number }> = [];
+  const { context, voices } = play({ ...palette, answer }, {
+    watch: (param, stands) => volumes.push({ param: param as unknown as FakeParam, stands })
+  });
+  const shares = (time: number) => volumes.map(({ param, stands }) => 20 * Math.log10(param.read(time) / stands));
+  return { context, voices, shares, volumes };
+};
+
+describe('the room a palette makes for an answer', () => {
+  const answer = { by: { bass: -12, figure: 6 }, goes: 90, returns: 55 };
+  const band: Partial<Palette> = {
+    bass: [LAYER], figure: [LAYER], bell: [LAYER], shake: [LAYER], knock: [LAYER], pad: [{ plays: 'analogue', level: 0.1, answers: -3 }],
+    heart: [{ ...LAYER, answers: -9 }, LAYER]
+  };
+  const ready = (changes: Partial<Palette> = {}) => {
+    const room = roomOf(answer, { ...band, ...changes });
+    for (const make of room.voices.prepare('wounded-planet', { lead: [], shadow: [], alone: [], bass: [], figure: [], bell: [], pad: [] })) make();
+    return room;
+  };
+  const asIs = [0, 0, 0, 0];
+
+  it('is on its way before the answer and back before the next phrase, in straight lines', () => {
+    const { voices, shares, context } = ready();
+    voices.answer(2, 'sung');
+    const [bass, figure, heart, pad] = shares(2);
+    expect([bass, figure, heart, pad].map((db) => Math.round(db * 10) / 10)).toEqual([-12, 6, -9, -3]);
+    // The last note before it keeps its tail: nothing has moved 90 ms before.
+    shares(1.909).forEach((db) => expect(db).toBeCloseTo(0, 6));
+    // Half way in time is half way in amplitude.
+    expect(10 ** (shares(1.955)[0] / 20)).toBeCloseTo((1 + 10 ** (-12 / 20)) / 2, 3);
+    context.goTo(5.9);
+    voices.answer(6, 'over');
+    expect(shares(5.944)[0]).toBeCloseTo(-12, 3);
+    shares(6).forEach((db) => expect(db).toBeCloseTo(0, 6));
+    shares(9).forEach((db) => expect(db).toBeCloseTo(0, 6));
+  });
+
+  it('does it again in every answer, and moves nobody it was not told to', () => {
+    const { voices, shares, context, volumes } = ready();
+    expect(volumes).toHaveLength(4);
+    for (const at of [2, 10, 18]) {
+      context.goTo(at - 0.15);
+      voices.answer(at, 'sung');
+      expect(shares(at + 1)[0]).toBeCloseTo(-12, 3);
+      context.goTo(at + 3.85);
+      voices.answer(at + 4, 'over');
+      shares(at + 4).forEach((db) => expect(db).toBeCloseTo(0, 6));
+    }
+  });
+
+  it('makes no room where nobody sings, and still brings forward who was called', () => {
+    const { voices, shares } = ready();
+    voices.answer(2, 'open');
+    expect(shares(3).map((db) => Math.round(db))).toEqual([0, 6, 0, 0]);
+  });
+
+  it.each([
+    ['a pause', 'hush'], ['the end of the world', 'dispose'], ['another world', 'palette']
+  ] as const)('has every volume where it was after %s', (_what, how) => {
+    const { voices, shares, context } = ready();
+    voices.answer(2, 'sung');
+    context.goTo(3);
+    if (how === 'hush') voices.hush(3.1);
+    else if (how === 'dispose') voices.dispose();
+    else voices.palette('black-forest');
+    expect(shares(3.2)).toEqual(asIs);
+  });
+
+  it('takes a movement up where it is when the next one comes too soon', () => {
+    const { voices, shares, context } = ready();
+    context.goTo(1.98);
+    voices.answer(2, 'sung');
+    context.goTo(1.99);
+    const half = shares(1.99)[0];
+    voices.answer(1.99, 'over');
+    expect(shares(1.99)[0]).toBeCloseTo(half, 6);
+    expect(shares(2.01)).toEqual(asIs);
+  });
+
+  it('moves what goes to the echoes too', () => {
+    const sends = { echo: 0.2, when: 'end' } as const;
+    const { voices, volumes } = ready({ bass: [{ ...LAYER, send: sends }] });
+    voices.answer(2, 'sung');
+    expect(volumes.filter(({ param, stands }) => Math.abs(20 * Math.log10(param.read(2.5) / stands) + 12) < 0.01).length).toBeGreaterThan(1);
+  });
+});
+
+describe('the last sound of a world', () => {
+  const exit: Palette['exit'] = { layer: { ...LAYER, tones: [[1, 1, 4, 3000]] }, after: 1200, cuts: true };
+  it('goes on alone when the band has stopped', () => {
+    const { voices, sources } = play({ exit, pad: [{ plays: 'analogue', level: 0.1 }] });
+    voices.pad.chord(0, [52, 55, 62], 4);
+    voices.pad.open(0);
+    const [last] = sources(() => voices.exit(1, 2, 60));
+    voices.pad.close(2, true);
+    expect(last.endsAt).toBeGreaterThan(3.1);
+    expect(last.endsAt).toBeLessThan(3.3);
+    expect(loudness(last, 2.5)).toBeGreaterThan(0);
+  });
+  it('is one single sound, and none in a palette that has no such thing', () => {
+    const { voices, sources } = play({ exit });
+    expect(sources(() => voices.exit(1, 2, 60))).toHaveLength(1);
+    const plain = play({ exit: undefined });
+    expect(plain.sources(() => plain.voices.exit(1, 2, 60))).toHaveLength(0);
+  });
+});
 
 describe('how a palette is played', () => {
   it('follows the light: a voice joins, and is not there before', () => {

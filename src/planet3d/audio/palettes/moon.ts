@@ -3,6 +3,7 @@ import type { Palette } from '../palette';
 /** The moon: a flute and small bells of glass, high up, with a lot of cold air around. A first draft. */
 export const moon: Palette = {
   volume: 0.56,
+  warm: true,
   space: {
     room: 'cabin',
     echo: { beats: 0.5, again: 0.24, tone: 2200, wow: 0.0005 },

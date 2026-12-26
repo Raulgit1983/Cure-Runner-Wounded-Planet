@@ -134,6 +134,27 @@ describe.each(runs)('the sound of %s %s', (id, variant) => {
     }
   });
 
+  it('tells the band where every answer begins and ends, and the heart goes on in all of them', () => {
+    const score = songs[id];
+    const length = score.meter * 2;
+    const answers = score.form.flatMap((name, entry) => (name === 'R' ? [start + entry * length] : []));
+    const told = all(context, 'answer');
+    expect(told.map(({ kind }) => kind)).toEqual(answers.flatMap(() => ['sung', 'over']));
+    told.forEach(({ at }, index) =>
+      expect(at).toBeCloseTo(secondsOf(answers[index >> 1] + (index % 2 ? length : 0)), 3)
+    );
+    // It is told in time for the whole way there.
+    const hearts = all(context, 'heart');
+    for (const from of answers) {
+      for (let beat = from; beat < from + length; beat += 1) {
+        const [heart] = hearts.filter(({ at }) => Math.abs(at - secondsOf(beat)) < 0.001);
+        // What a small speaker can say of it is not the low sweep.
+        expect(heart.level).toBeGreaterThan(0);
+        expect(Math.max(...heart.sources.slice(-1).map((source) => loudness(source, heart.at + 0.02)))).toBeGreaterThan(0.01);
+      }
+    }
+  });
+
   it('leaves a rest to the heart', () => {
     const score = songs[id];
     const bar = score.meter * 2;

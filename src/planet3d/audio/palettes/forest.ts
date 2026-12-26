@@ -3,6 +3,7 @@ import type { Palette } from '../palette';
 /** The forest: wood that is struck and a low reed in the dark, dry, close. A first draft. */
 export const forest: Palette = {
   volume: 0.68,
+  warm: true,
   space: {
     room: 'workshop',
     echo: { beats: 0.75, again: 0.2, tone: 1500, wow: 0.0006 },

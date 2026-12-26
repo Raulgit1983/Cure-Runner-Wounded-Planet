@@ -25,7 +25,11 @@ export interface Space {
   rest(at: number, seconds: number): void;
   dispose(): void;
 }
-export type PlaceName = 'cabin' | 'workshop' | 'hall';
+/**
+ * `walls`: two walls of wood and nothing else, for a tune that must stay clear.
+ * `nook`: the same walls with a short soft tail behind. `cabin`: more tail than walls.
+ */
+export type PlaceName = 'walls' | 'nook' | 'cabin' | 'workshop' | 'hall';
 /** One tape. */
 export interface EchoSpec {
   /** From one repetition to the next. */
@@ -59,6 +63,12 @@ export interface Place {
   wood: number;
   /** Energy of the first reflections against the cloud. */
   close: number;
+  /**
+   * Said the other way round: the walls answer as loud as they were spoken to,
+   * and the cloud has this share of their energy. A send of 0.1 is then a wall
+   * 20 dB under the voice, whatever is behind it.
+   */
+  behind?: number;
   /** What is lower than this, in Hz, does not go in: a small speaker makes mud of it. */
   mud: number;
 }
@@ -100,6 +110,8 @@ export const CABIN: Place = {
   close: 0.5,
   mud: 130
 };
+export const WALLS: Place = { ...CABIN, seconds: 0.06, behind: 0 };
+export const NOOK: Place = { ...CABIN, behind: 0.5 };
 export const HALL: Place = {
   seconds: 1.95,
   seed: 0x71c3,
@@ -116,7 +128,7 @@ export const HALL: Place = {
   close: 0.16,
   mud: 230
 };
-const PLACES: Readonly<Record<PlaceName, Place>> = { cabin: CABIN, workshop: ROOM, hall: HALL };
+const PLACES: Readonly<Record<PlaceName, Place>> = { walls: WALLS, nook: NOOK, cabin: CABIN, workshop: ROOM, hall: HALL };
 /** Borders between the four colours of a cloud. */
 const BORDERS = [400, 1900, 5000] as const;
 const DULLEST = 1400;
@@ -178,9 +190,11 @@ export const answerOf = (place: Place, rate: number): [Float32Array, Float32Arra
     }
   };
   const own = (colour: number) => Math.sqrt(1 - SHARED[colour] ** 2);
-  cloud(seeded(place.seed), [left, right], (colour) => SHARED[colour]);
-  cloud(seeded(place.seed * 3 + 1), [left], own);
-  cloud(seeded(place.seed * 7 + 5), [right], own);
+  if (place.behind !== 0) {
+    cloud(seeded(place.seed), [left, right], (colour) => SHARED[colour]);
+    cloud(seeded(place.seed * 3 + 1), [left], own);
+    cloud(seeded(place.seed * 7 + 5), [right], own);
+  }
 
   const energy = (table: Float32Array) => {
     let sum = 0;
@@ -222,14 +236,18 @@ export const answerOf = (place: Place, rate: number): [Float32Array, Float32Arra
       }
     });
   }
+  const fixed = place.behind !== undefined;
   [left, right].forEach((table, ear) => {
-    scale(table, 1 / Math.sqrt(energy(table)));
-    scale(early[ear], Math.sqrt(place.close / energy(early[ear])));
+    if (place.behind) scale(table, Math.sqrt((place.behind * energy(early[ear])) / energy(table)));
+    else if (!fixed) {
+      scale(table, 1 / Math.sqrt(energy(table)));
+      scale(early[ear], Math.sqrt(place.close / energy(early[ear])));
+    }
     for (let i = 0; i < length; i += 1) {
       const end = Math.min(1, (length - 1 - i) / (0.12 * length));
       table[i] = (table[i] + early[ear][i]) * end;
     }
-    scale(table, 1 / strength(table));
+    if (!fixed) scale(table, 1 / strength(table));
   });
   return [left, right];
 };
@@ -241,6 +259,12 @@ export const warmth = (x: number) => {
   const rest = Math.tanh(LEAN);
   return (Math.tanh(x * 0.9 + LEAN) - rest) / (0.9 * (1 - rest * rest));
 };
+
+/** Threshold and knee in dB, ratio, attack and release in seconds: one that holds the song, and one that only watches the door. */
+const WARM = [-14, 14, 4, 0.006, 0.2] as const;
+const PLAIN = [-3, 2, 20, 0.002, 0.12] as const;
+/** Every browser makes up for what a limiter could take away: 1.37 dB with these numbers. The plain way out gives that back. */
+const GIVEN_BACK = 0.854;
 
 /** The echo as the first planet had it. */
 export const ECHO: EchoSpec = { beats: 0.75, again: 0.34, tone: 2100, wow: 0.0005 };
@@ -254,7 +278,8 @@ const BELIEVES = 1.1;
 export const createSpace = (
   context: BaseAudioContext,
   destination: AudioNode = context.destination,
-  later: (work: () => void) => void = (work) => work()
+  later: (work: () => void) => void = (work) => work(),
+  warm = false
 ): Space => {
   const nodes: AudioNode[] = [];
   const keep = <T extends AudioNode>(node: T) => {
@@ -297,23 +322,32 @@ export const createSpace = (
     from.connect(gain(level * Math.sin(turn) * Math.SQRT2)).connect(to, 0, 1);
   };
 
-  // The way out: warm, then the limiter.
-  const limiter = keep(context.createDynamicsCompressor());
-  limiter.threshold.value = -14;
-  limiter.knee.value = 14;
-  limiter.ratio.value = 4;
-  limiter.attack.value = 0.006;
-  limiter.release.value = 0.2;
-  // A hair under full scale, for the first moment of a knock the limiter is still waking up for.
-  limiter.connect(gain(0.9, destination));
-  // The curve leans to one side; what stands still of that is taken away again.
-  const level = filter('highpass', 24, 0.7, limiter);
-  const tube = keep(context.createWaveShaper());
-  tube.curve = Float32Array.from({ length: 8193 }, (_, i) => warmth((i / 4096 - 1) * DRIVE_ROOM));
-  tube.connect(level);
-  // Room above full scale, so that the end of the curve is never reached.
+  const limiterOf = ([threshold, knee, ratio, attack, release]: readonly number[]) => {
+    const limiter = keep(context.createDynamicsCompressor());
+    limiter.threshold.value = threshold;
+    limiter.knee.value = knee;
+    limiter.ratio.value = ratio;
+    limiter.attack.value = attack;
+    limiter.release.value = release;
+    return limiter;
+  };
   const mix = channels(gain(1), 2);
-  mix.connect(gain(1 / DRIVE_ROOM, tube));
+  if (warm) {
+    const limiter = limiterOf(WARM);
+    // A hair under full scale, for the first moment of a knock the limiter is still waking up for.
+    limiter.connect(gain(0.9, destination));
+    // The curve leans to one side; what stands still of that is taken away again.
+    const level = filter('highpass', 24, 0.7, limiter);
+    const tube = keep(context.createWaveShaper());
+    tube.curve = Float32Array.from({ length: 8193 }, (_, i) => warmth((i / 4096 - 1) * DRIVE_ROOM));
+    tube.connect(level);
+    // Room above full scale, so that the end of the curve is never reached.
+    mix.connect(gain(1 / DRIVE_ROOM, tube));
+  } else {
+    const guard = limiterOf(PLAIN);
+    mix.connect(guard);
+    guard.connect(gain(GIVEN_BACK, destination));
+  }
 
   /** Whatever comes back from somewhere, together: it can step aside for a silence. */
   const returns = channels(gain(1, mix), 2);

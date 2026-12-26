@@ -19,8 +19,8 @@ export const HELD = ['clarinet', 'bassClarinet', 'flute', 'brass', 'organ', 'cel
 export const STRUCK = [
   'kalimba', 'marimba', 'vibraphone', 'musicBox', 'celesta', 'glockenspiel', 'bell', 'pizzicato', 'harp', 'piano'
 ] as const;
-/** The hands of the band. They have no pitch to be told. */
-export const HANDS = ['frameDrum', 'shaker', 'brush', 'knock', 'swell', 'stumble', 'bubble'] as const;
+/** The hands of the band. They have no pitch to be told. The heart is the whole drum, or its low sweep and its skin apart. */
+export const HANDS = ['frameDrum', 'drumLow', 'drumSkin', 'shaker', 'brush', 'knock', 'swell', 'stumble', 'bubble'] as const;
 
 /** Pairs of light and share, from dark to lit; straight lines between them. */
 export type Curve = ReadonlyArray<readonly [light: number, share: number]>;
@@ -70,6 +70,8 @@ interface Common {
   only?: 'long' | 'bar' | 'shadow' | 'alone';
   /** It plays only these notes, 0 for C to 11 for B: a bell has a third of its own that not every chord wants. */
   keys?: readonly number[];
+  /** dB in an answer, for this layer alone, instead of what `answer.by` says of its role. */
+  answers?: number;
 }
 
 /** A held note as a gesture: it speaks, withdraws to a plateau, and stays there to its written end. */
@@ -84,10 +86,27 @@ export interface Gesture {
   swell?: number;
   /** A long note begins to tremble after this, ms. False: it never does. */
   trembles?: number | false;
+  /** For winds and organ, a lid over their colour: a lowpass this many times the note, at first and once it has settled. */
+  bright?: readonly [first: number, settled: number];
+}
+/** Air that goes with a held note from its beat to its end. It takes the place of the breath the instrument was born with. */
+export interface Breath {
+  /** The band it is heard in: Hz, and how narrow. */
+  through: readonly [hertz: number, q: number];
+  /** Its loudest moment, before that band, as a share of the note. */
+  peak: number;
+  /** ms to its peak; ms from the start until it has settled; what stays, as a share of the peak; ms to go, inside the note. */
+  shape: readonly [rises: number, settles: number, stays: number, goes: number];
+  /** On the notes between the first and the last of a phrase, this share of it. 1 if nothing is said. */
+  inner?: number;
 }
 export interface HeldLayer extends Common {
   plays: (typeof HELD)[number];
   body?: Gesture;
+  /** For winds and organ. */
+  breath?: Breath;
+  /** For winds and organ: how strong each partial is, the first being the note, instead of those they were born with. */
+  partials?: readonly number[];
 }
 export interface StruckLayer extends Common {
   plays: (typeof STRUCK)[number];
@@ -123,7 +142,7 @@ export interface HandLayer extends Common {
 export type Layer = HeldLayer | StruckLayer | TonesLayer | AirLayer | HandLayer;
 
 /** What holds the chords. */
-export interface PadLayer extends Pick<Common, 'level' | 'octave' | 'pan' | 'send' | 'light' | 'dark' | 'thin' | 'eq' | 'force'> {
+export interface PadLayer extends Pick<Common, 'level' | 'octave' | 'pan' | 'send' | 'light' | 'dark' | 'thin' | 'eq' | 'force' | 'answers'> {
   /** The analogue pad and the section of strings stay for a whole song; the others play the chord as notes. */
   plays: 'analogue' | 'strings' | HeldLayer['plays'];
   /** Which voices of the chord it plays, 0 the lowest. Not for the analogue and the strings, which play them all. */
@@ -146,9 +165,35 @@ export interface Bed extends Pick<Common, 'level' | 'pan' | 'send' | 'light' | '
   sings?: number;
 }
 
+/**
+ * What the band does while the world answers alone: who steps back and who comes
+ * forward. Whatever moves is on its way before the answer begins and back before
+ * the next phrase does, so that neither first beat is touched.
+ */
+export interface AnswerScene {
+  /** dB for a whole role: below 0 it makes room, above 0 it comes forward. */
+  by: Partial<Record<'bass' | 'figure' | 'bell' | 'heart' | 'shake' | 'knock' | 'pad', number>>;
+  /** ms: the way there, over when the answer begins; the way back, over when it ends. Straight lines of amplitude. */
+  goes: number;
+  returns: number;
+}
+/** How the last song of a world ends: the band stops, and one single thing is still sounding. */
+export interface Exit {
+  /** Struck with the last note of the tune, and never damped with it. */
+  layer: Layer;
+  /** For how long after the band has stopped, ms. */
+  after: number;
+  /** The pad stops with the band, at once. Without this it dies away. */
+  cuts?: boolean;
+}
+
 export interface Palette {
   /** Volume of the whole song. Makes songs of the same loudness out of different bands. */
   volume: number;
+  /** The last word on it, in dB, for whoever sets two bands equally loud in the game and changes nothing else. */
+  trim?: number;
+  /** The way out rounds loud moments like an old tube, and holds them back. Without it, it only guards against the very loudest. */
+  warm?: boolean;
   space: {
     room: PlaceName;
     /** For `send.echo` and `send.far`. */
@@ -169,6 +214,8 @@ export interface Palette {
   pad: readonly PadLayer[];
   /** While the tune sounds the pad steps back this much, in dB, and takes this long to return, ms. */
   dips?: { by: number; back: number };
+  answer?: AnswerScene;
+  exit?: Exit;
 
   heart: readonly Layer[];
   shake: readonly Layer[];
@@ -184,6 +231,8 @@ export interface Palette {
 }
 
 export type Role = 'lead' | 'memory' | 'bass' | 'figure' | 'bell' | 'heart' | 'shake' | 'knock' | 'swell' | 'stumble' | 'shield' | 'found';
+/** The volume of the band as a factor. */
+export const volumeOf = ({ volume, trim = 0 }: Pick<Palette, 'volume' | 'trim'>) => volume * 10 ** (trim / 20);
 
 export const isHeld = (layer: { plays: string }): layer is HeldLayer => (HELD as readonly string[]).includes(layer.plays);
 export const isStruck = (layer: { plays: string }): layer is StruckLayer => (STRUCK as readonly string[]).includes(layer.plays);

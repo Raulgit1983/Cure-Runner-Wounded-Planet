@@ -20,6 +20,8 @@ export interface Strip {
   enter(note: Passing): AudioNode;
   /** The world gets lighter: for a layer whose colour follows it. */
   light?(now: number, light: number): void;
+  /** Volumes everything of the layer goes through, echoes and all, and where each of them stands. */
+  readonly volumes: ReadonlyArray<readonly [volume: AudioParam, stands: number]>;
 }
 
 /** The first moment of a held note, for an echo that hears no more than that: seconds, and how it closes. */
@@ -100,12 +102,15 @@ export const createStrip = (
     }
   }
   if (send.far) gated.push({ share: send.far * volume, to: space.echo(palette.space.far), hears: ({ far }) => far });
-  if (!gated.length) return { inlet, enter: () => inlet, ...opens };
+  const volumes: Array<readonly [AudioParam, number]> = [[inlet.gain, volume]];
+  if (!gated.length) return { inlet, enter: () => inlet, volumes, ...opens };
 
   const doors = [0, 1].map(() => {
     const door = gainAt(kit, 1, inlet);
     const gates = gated.map(({ share, to, hears }) => {
-      const gate = gainAt(kit, 0, gainAt(kit, share, to));
+      const way = gainAt(kit, share, to);
+      const gate = gainAt(kit, 0, way);
+      volumes.push([way.gain, share]);
       door.connect(gate);
       return { gate: gate.gain, hears, open: false };
     });
@@ -114,6 +119,7 @@ export const createStrip = (
   let turn = 0;
   return {
     inlet,
+    volumes,
     ...opens,
     enter(note) {
       const { door, gates } = doors[(turn = 1 - turn)];

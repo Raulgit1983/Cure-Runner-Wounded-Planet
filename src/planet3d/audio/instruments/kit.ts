@@ -24,6 +24,8 @@ export interface Note {
   force?: number;
   /** For a held instrument: how its body withdraws after the first moment. */
   body?: Body;
+  /** For a wind or an organ. */
+  air?: Air;
 }
 
 /**
@@ -41,6 +43,19 @@ export interface Body {
   attack?: number;
   /** Seconds before a long note begins to tremble. Infinity: it never does. */
   trembles?: number;
+  /** A lowpass this many times the note, at its first moment and once it has settled. */
+  bright?: readonly [first: number, settled: number];
+}
+/** Air that a held note is given instead of its own, in seconds and shares. */
+export interface Air {
+  hertz: number;
+  q: number;
+  /** Loudest moment, as a share of the level of the note. */
+  peak: number;
+  rises: number;
+  settles: number;
+  stays: number;
+  goes: number;
 }
 
 /** How something that holds chords comes, goes and opens. What is missing is as its maker left it. */
@@ -86,6 +101,45 @@ export interface InstrumentKit {
 }
 
 export const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+const BRIGHTEST = [9000, 6000] as const;
+/** The lid of a note with a `bright` body: a filter in front of `to`, or `to` itself. Hand it to `run` with the last source. */
+export const underLid = (kit: InstrumentKit, to: AudioNode, { midi, body }: Note, start: number): AudioNode => {
+  if (!body?.bright) return to;
+  const [first, settled] = body.bright.map((times, moment) => Math.min(BRIGHTEST[moment], midiToHz(midi) * times));
+  const lid = kit.context.createBiquadFilter();
+  lid.type = 'lowpass';
+  lid.Q.value = 0.4;
+  lid.frequency.setValueAtTime(first, start);
+  lid.frequency.setTargetAtTime(settled, start + (body.attack ?? 0), body.settle);
+  lid.connect(to);
+  return lid;
+};
+/** Air that begins with the note and is gone with it, from the one noise everybody shares. `speed`: another one is another breath. */
+export const breathe = (kit: InstrumentKit, to: AudioNode, air: Air, level: number, start: number, end: number, speed = 1) => {
+  const { context } = kit;
+  const seconds = end - start;
+  const source = context.createBufferSource();
+  const band = context.createBiquadFilter();
+  const volume = context.createGain();
+  source.buffer = kit.noise;
+  source.loop = true;
+  source.playbackRate.value = speed;
+  band.type = 'bandpass';
+  band.frequency.value = air.hertz;
+  band.Q.value = air.q;
+  const top = level * air.peak;
+  const up = Math.min(air.rises, seconds * 0.25);
+  const goes = Math.min(air.goes, seconds * 0.2);
+  volume.gain.setValueAtTime(0, start);
+  volume.gain.linearRampToValueAtTime(top, start + up);
+  const stays = top * Math.max(1e-3, air.stays);
+  volume.gain.exponentialRampToValueAtTime(stays, start + Math.max(up * 1.5, Math.min(air.settles, seconds * 0.6)));
+  volume.gain.setValueAtTime(stays, end - goes);
+  volume.gain.linearRampToValueAtTime(0, end);
+  source.connect(band).connect(volume).connect(to);
+  kit.run(source, start, end + 0.005, [band, volume]);
+};
 
 export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit => {
   const playing = new Set<AudioScheduledSourceNode>();

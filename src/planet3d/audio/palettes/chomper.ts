@@ -3,6 +3,7 @@ import type { Palette } from '../palette';
 /** The encounter: a low reed against soft horns in the dark, and a bell far below. A first draft. */
 export const chomper: Palette = {
   volume: 0.66,
+  warm: true,
   space: {
     room: 'workshop',
     echo: { beats: 0.75, again: 0.22, tone: 1600, wow: 0.0006 },

@@ -8,10 +8,15 @@ import { alike, bandpass, bump, finish, onePole, ring, seeded, toBuffer } from '
  * gain. `level` is the peak of the sound, as in every other instrument.
  */
 export type Hit = (to: AudioNode, at: number, level: number) => void;
+/** The low sweep moves the floor; the skin is what a phone can say. */
+export type DrumPart = 'all' | 'low' | 'skin';
+export type Table = DrumPart | 'shake' | 'brush' | 'knock' | 'swell' | 'stumble' | 'shield';
 export interface Percussion {
-  /** A felt beater on a frame drum. Above half its level the felt says a little more. */
-  /** `force`: from 0.75 on it is struck firmly, below that softly. Its loudness is `level` alone. */
-  heart(to: AudioNode, at: number, level: number, force?: number): void;
+  /**
+   * A felt beater on a frame drum; `part` is all of it, its low sweep, or its skin.
+   * `force`: from 0.75 on it is struck firmly, below that softly. Its loudness is `level` alone.
+   */
+  heart(to: AudioNode, at: number, level: number, force?: number, part?: DrumPart): void;
   /** Seeds in a gourd, never twice the same. */
   shake: Hit;
   /** A wire brush across a snare head. */
@@ -28,8 +33,8 @@ export interface Percussion {
   stumble: Hit;
   /** The shield takes a knock: a bubble of two tones, `midi` and its fifth. */
   shield(to: AudioNode, at: number, level: number, midi?: number): void;
-  /** Computes the tables, a few milliseconds each: one after another, or one in each picture. */
-  readonly steps: ReadonlyArray<() => void>;
+  /** Computes the tables of one of its sounds, a few milliseconds each: one after another, or one in each picture. */
+  readonly steps: Readonly<Record<Table, () => void>>;
   /** All of them now, so that the first bar never waits. */
   prepare(): void;
 }
@@ -43,10 +48,11 @@ const SKIN: ReadonlyArray<readonly [ratio: number, level: number, decay: number]
 ];
 export const SKIN_HERTZ = 94;
 
-/** `firm` 0..1: how much of the skin, and of the felt itself, is heard over the thud. */
-export const heartTable = (rate: number, firm: number) => {
-  const table = new Float32Array(samplesOf(0.46, rate));
-  ring(table, rate, { hertz: 55, level: 0.8, decay: 0.095, bend: 1.15 });
+/** Not yet as tall as 1, so that its two parts can be weighed against the whole. */
+const drum = (rate: number, firm: number, part: DrumPart) => {
+  const table = new Float32Array(samplesOf(part === 'skin' ? 0.36 : 0.46, rate));
+  if (part !== 'skin') ring(table, rate, { hertz: 55, level: 0.8, decay: 0.095, bend: 1.15 });
+  if (part === 'low') return table;
   SKIN.forEach(([ratio, level, decay], index) => {
     // The skin gives way under the beater and tightens back: every tone falls a little.
     ring(table, rate, {
@@ -54,7 +60,15 @@ export const heartTable = (rate: number, firm: number) => {
     });
   });
   bump(table, rate, seeded(0x51a7 + Math.round(firm * 100)), 0, 420 + 380 * firm, 5 + 6 * firm, 0.007);
-  return finish(table, samplesOf(0.003, rate), samplesOf(0.09, rate));
+  return table;
+};
+/** `firm` 0..1: how much of the skin, and of the felt itself, is heard over the thud. */
+export const heartTable = (rate: number, firm: number, part: DrumPart = 'all') =>
+  finish(drum(rate, firm, part), samplesOf(0.003, rate), samplesOf(0.09, rate));
+/** How tall a part stands in the whole drum: multiply its level by this to have the drum as it was. */
+export const heartShare = (rate: number, firm: number, part: DrumPart) => {
+  const tall = (table: Float32Array) => table.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
+  return tall(drum(rate, firm, part)) / tall(drum(rate, firm, 'all'));
 };
 
 /** Seeds hitting the wall of a gourd: each one starts a short hiss, fewer and fewer of them. */
@@ -215,14 +229,16 @@ export const createPercussion = (kit: InstrumentKit): Percussion => {
   const sisters = (count: number, make: (rate: number, sister: number) => Float32Array) => () =>
     alike(Array.from({ length: count }, (_, sister) => make(rate, sister))).map((table) => [table]);
 
-  const hearts = kept('heart', () => [[heartTable(rate, 0.35)], [heartTable(rate, 1)]]);
+  const drumOf = (part: DrumPart) => kept(`heart ${part}`, () => [0.35, 1].map((firm) => [heartTable(rate, firm, part)]));
+  // The low sweep is the same however firm the hand: one table is enough.
+  const hearts = { all: drumOf('all'), low: kept('heart low', () => [[heartTable(rate, 1, 'low')]]), skin: drumOf('skin') };
   const shakers = kept('shake', sisters(SHAKERS, shakerTable));
   const brushes = kept('brush', sisters(BRUSHES, brushTable));
   const knocks = kept('knock', sisters(KNOCKS, knockTable));
   const breaths = kept('swell', () => BREATHS.map((seconds) => swellTable(rate, seconds)));
   const stumbles = kept('stumble', () => [[stumbleTable(rate)]]);
   const shields = kept('shield', () => [[shieldTable(rate)]]);
-  const steps = [hearts, shakers, brushes, knocks, breaths, stumbles, shields];
+  const steps = { ...hearts, shake: shakers, brush: brushes, knock: knocks, swell: breaths, stumble: stumbles, shield: shields };
 
   const play = (to: AudioNode, start: number, level: number, table: AudioBuffer, speed = 1) => {
     const source = context.createBufferSource();
@@ -247,8 +263,8 @@ export const createPercussion = (kit: InstrumentKit): Percussion => {
   };
 
   return {
-    heart(to, at, level, force = 1) {
-      const [soft, firm] = hearts();
+    heart(to, at, level, force = 1, part = 'all') {
+      const [soft, firm = soft] = hearts[part]();
       play(to, kit.soon(at), level, force > 0.75 ? firm : soft);
     },
     shake: byHand(0x2545, shakers, 0.09),
@@ -270,7 +286,7 @@ export const createPercussion = (kit: InstrumentKit): Percussion => {
     },
     steps,
     prepare() {
-      for (const step of steps) step();
+      for (const step of Object.values(steps)) step();
     }
   };
 };
