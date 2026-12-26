@@ -356,7 +356,8 @@ interface Motor {
   depth: number;
 }
 
-const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
+/** Any bar that can be written as a `Bar`: a world may bring its own. */
+export const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
   const { context } = kit;
   const { sampleRate } = context;
   // Some browsers refuse buffers under 22050.

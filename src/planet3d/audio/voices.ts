@@ -15,6 +15,7 @@ import {
 import { createPercussion, type DrumPart, type Percussion, type Table } from './instruments/percussion';
 import { seeded } from './instruments/seeded';
 import { createCello, createHarp, createPizzicato, createStringEnsemble } from './instruments/strings';
+import { createGlass } from './instruments/wm-extras';
 import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass, type Reed } from './instruments/winds';
 import {
   isHeld,
@@ -236,6 +237,7 @@ const createStand = (kit: InstrumentKit) => {
         case 'pizzicato': return once(plays, () => createPizzicato(kit));
         case 'harp': return once(plays, () => createHarp(kit));
         case 'piano': return once(plays, () => createFeltPiano(kit));
+        case 'glass': return once(plays, () => createGlass(kit));
       }
     }
   };
