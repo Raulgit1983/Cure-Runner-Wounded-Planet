@@ -35,19 +35,19 @@ sentence there still says otherwise, this list wins.
 | 5 | Beats per lap | 30, 30, 28. Radius 10 everywhere |
 | 6 | Ledge | Top at 1.04, four scale steps: one held jump lands on it. Never required |
 | 7 | Chomper's space | One linear scale, `S = 1.6/88`, for distance and height (`arenaSpace.ts`). What the eye judges is what the rule tests. The art design's larger numbers are not used |
-| 8 | High hazards | The rules count from 1.85. The lowest thing drawn is at 2.2 or higher |
+| 8 | High hazards | The rules count from 2.45, where the drawn head meets the drawn spikes (it was 1.85 until the critics' pass of 26 December). The lowest thing drawn is at 2.2 or higher |
 | 9 | Choosing the character | On the entry card of each world, standing on the track. No separate stage |
 | 10 | Last scene | Only existing words and objects. **The gathering at the shore (B7.4) is approved by Raúl (2026-12-25: "sí, construye la escena final con los amigos reunidos")** and is built after the first integration, when the 3D heroes, Tiburoncín, Chomper and the beads exist |
 | 11 | Reach of a note | 0.62 units before its beat, 0.22 beats after. Early touches sound on the written beat |
 | 12 | Camera and radius | The chase shot and radius 10 stay. The music design asked for a more lateral camera and radius 16; open tuning, not now |
 | 13 | Staff | Repainted on events only, one bar at a time, no playhead |
 | 14 | When the card appears | At 8.4 s, or sooner with one tap after 2 s. The song goes on under it |
-| 15 | A phrase without notes (`R`) | The world answers with the last phrase caught whole. No hazards in it |
+| 15 | A phrase without notes (`R`) | The world answers with the last phrase caught whole. In the first world it has one thorn to leap at its second bar, never a note; elsewhere no hazards in it |
 | 16 | Difficulty adapts? | Only downwards, silently: three hits in 18 s remove the hazards of the next phrase, never its notes |
 | 17 | 3D code does not download | A message with three buttons, not an automatic jump to 2D. A device that cannot do WebGL2 goes to 2D by itself |
 | 18 | Blocks, horns, cut-outs, ink, pivots | Built and shared: `render/toy/` (B1.1). Nobody writes a second kit. Only **a** changes it, and only by adding |
 | 19 | The symbols page (A6) | It is built, by **g**, on `drawSymbol` (b) and `createSymbolPlayer` (c). The first semicorcheas are in world 3; this page is where a child can hear one on the first day |
-| 20 | Staff in answers and in Chomper | Hidden in answers. In Chomper one bar of the motif, under the instruction line, only if it stays clear of the red head |
+| 20 | Staff in answers and in Chomper | In answers it shows the phrase the world sings back, in gold; hidden only if no phrase was caught whole. In Chomper one bar of the motif, under the instruction line, only if it stays clear of the red head |
 | 21 | The song that closes the journey | "The four songs" (A4). **c** returns it from `createSongMemory(songs.chomper).ending()`; the encounter already plays whatever that returns, waits until it ends and lets one tap hurry it. **f** draws the light for it. No other file changes |
 | 22 | Song tables in A4 against `scores/songs.ts` | The code. It has crowns the tables lack, and no hazard at the foot of a ledge |
 | 23 | Alfredito | Not in 3D (B2.7). Asked in section 9 |
@@ -625,7 +625,7 @@ home theme: `A1 A2 A3 A4`
 | a3 | `ee(4,4) ee(5,6) h7 \| q5 q4 h2` | i / IV i | 2 snag, 7 thorns |  |
 
 `R` has one thorns on its 5th beat (4/4) or 4th beat (3/4) in worlds 2 and 3; world 1
-answers are open air. Jumps marked `free` have no hazard and only feed the autopilot
+answers are open air (since 26 December the first world has one thorn in each answer, so that the thumb has something to do). Jumps marked `free` have no hazard and only feed the autopilot
 and the thread; the table does not list a jump for heads that a running hero meets.
 
 ### Difficulty curve
@@ -844,7 +844,7 @@ progress.
 - **Under a held note**, the hazard goes in its last beat: the child leaps while the
   note is still singing. The ground band passes behind the hazard's foot.
 - **In a rest**: the leap is the gesture of the silence. The rest sign floats above.
-- A **crown** (high; pass under it running) has its underside at 1.85 u, on a strong
+- A **crown** (high; pass under it running) has its underside at 2.45 u for the rules (1.85 before 26 December), on a strong
   beat, with the melody at step 3 or lower and no jump top within 2 beats. It is
   collidable only when the feet are above 0.25.
 - **Ledge** phrases need the leap at beat 0; without it the high notes are still
@@ -1126,7 +1126,7 @@ Total **5,376** triangles, 2 draws for heads + 2 instanced for the body.
 
 #### B2.6 Hazard creatures (names from `entityCatalog.ts`)
 
-Heights are in world units. A single jump lifts the feet 1.35, a double 2.53; hero 1.6 tall. **Low things: drawn ≤ 1.1, touch box as in `game/course.ts` (`LOW_SHAPES`: thorns .74, snag .85). High things: lowest drawn point ≥ 2.2 seen from the front; the rules count from 1.85** (`HIGH_SHAPE`), so nobody is touched by air he can see: the last .35 is the swing and the danger glow under the tip.
+Heights are in world units. A single jump lifts the feet 1.35, a double 2.53; hero 1.6 tall. **Low things: drawn ≤ 1.1, touch box as in `game/course.ts` (`LOW_SHAPES`: thorns .74, snag .85). High things: lowest drawn point ≥ 2.2 seen from the front; the rules count from 2.45** (1.85 before 26 December; `HIGH_SHAPE`), so nobody is touched by air he can see: the last .35 is the swing and the danger glow under the tip.
 Every high hazard **visibly hangs from something rooted on the far side of the path** (z −2.1). Nothing floats.
 
 | Name | World | Action | Build | Colours | Tris |
