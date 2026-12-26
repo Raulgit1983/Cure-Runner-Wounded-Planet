@@ -1,4 +1,4 @@
-import { fadeOf, midiToHz, openingOf, type Closing, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
+import { endOf, fadeOf, midiToHz, openingOf, type Closing, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
 import {
   addModes,
   addPuff,
@@ -172,7 +172,7 @@ export const createStrings = (kit: InstrumentKit): Prepared => {
   const { context } = kit;
   const play: Prepared = (to, note) => {
     const start = kit.soon(note.at);
-    const end = Math.max(start + 0.05, note.at + note.seconds);
+    const end = endOf(start, note);
     const release = releaseOf(note.seconds);
     const { source } = sectionSource(kit, note.midi);
     const tone = context.createBiquadFilter();
@@ -371,7 +371,7 @@ export const createCello = (kit: InstrumentKit): Instrument => {
   return (to, note: Note) => {
     const { at, seconds, midi } = note;
     const start = kit.soon(at);
-    const end = Math.max(start + 0.06, at + seconds);
+    const end = endOf(start, note);
     const release = releaseOf(seconds);
     const force = forceOf(note);
     const pitch = midiToHz(midi);

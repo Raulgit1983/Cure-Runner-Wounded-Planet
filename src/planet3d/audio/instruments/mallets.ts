@@ -1,4 +1,4 @@
-import { midiToHz, type Instrument, type InstrumentKit, type Prepared } from './kit';
+import { endOf, midiToHz, type Instrument, type InstrumentKit, type Prepared } from './kit';
 
 /**
  * The struck and plucked metal and wood of the band: kalimba, marimba,
@@ -356,7 +356,7 @@ interface Motor {
   depth: number;
 }
 
-/** Any bar that can be written as a `Bar`: a world may bring its own. */
+/** Any bar at all, played as this one is written. */
 export const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
   const { context } = kit;
   const { sampleRate } = context;
@@ -393,7 +393,7 @@ export const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared
     const strike = strikeFor(midi);
     const touch = Math.min(1, Math.max(0, force ?? accent ?? level / 0.6));
     const start = kit.soon(at);
-    const end = Math.max(start + 0.06, at + seconds);
+    const end = endOf(start, { at, seconds });
     const release = Math.min(LET_GO, seconds * 0.12);
     const gone = end + release * 1.6;
     const size = level / (strike.soft + (strike.hard - strike.soft) * touch);
