@@ -6,6 +6,10 @@ import type { Disposer } from '../render/disposer';
  * Shadows for drawings. A blob gives contact on every tier; the "cast" shadow
  * lays the pose's own silhouette on the curved ground, away from the moon light.
  * It replaces a shadow map: same read, one quad, and the shape is Mateo's.
+ *
+ * The blob is dark well out towards its edge, because its middle is hidden by
+ * the body that throws it: with a soft middle only, Raúl could not see the
+ * hero's shadow at all on the pale ground of the healed planet (December 2026).
  */
 const groundVertex = (follow: boolean) => /* glsl */ `
   varying vec2 vUv;
@@ -73,7 +77,7 @@ export const createGroundShadow = (
           uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
           void main() {
             float r = length(vUv - 0.5) * 2.0;
-            gl_FragColor = vec4(uInk, clamp(pow(max(1.0 - smoothstep(0.0, 1.0, r), 0.0), 1.25) * uStrength, 0.0, 1.0));
+            gl_FragColor = vec4(uInk, clamp(pow(max(1.0 - smoothstep(0.0, 1.0, r), 0.0), 0.45) * uStrength, 0.0, 1.0));
           }`
       })
     )
@@ -147,21 +151,23 @@ export const createGroundShadow = (
     },
     update(x, z, height, strength = 1, scale = 1) {
       // Never more than touching: over 1 the shadow would take light the picture does not have.
-      const near = Math.exp(-Math.max(0, height) * 0.7);
+      // It thins slowly as he rises: in a jump it is what shows where he will land.
+      const near = Math.exp(-Math.max(0, height) * 0.5);
       // Asked this way round, a number that is not one gets the floor too.
       const tall = squash > FLATTEST ? squash : FLATTEST;
       const wide = 1 / Math.sqrt(tall);
-      const size = options.width * scale * wide * (0.65 + 0.35 * near);
+      // A little wider than the body, so that it shows all round it.
+      const size = options.width * scale * wide * (0.8 + 0.42 * near);
       blobUniforms.uCentre.value.set(x, 0, z);
       blobUniforms.uAcross.value.set(size, 0, 0);
-      blobUniforms.uAway.value.set(0, 0, -size * 0.62);
-      blobUniforms.uStrength.value = 0.85 * near * strength;
+      blobUniforms.uAway.value.set(0, 0, -size * 0.7);
+      blobUniforms.uStrength.value = 0.95 * near * strength;
       castUniforms.uCentre.value
         .set(x, 0, z)
         .addScaledVector(options.away, (height / options.canvas) * scale);
       castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas * scale * wide);
       castUniforms.uAway.value.copy(options.away).multiplyScalar(scale * tall);
-      castUniforms.uStrength.value = 0.5 * (0.35 + 0.65 * near) * strength;
+      castUniforms.uStrength.value = 0.75 * (0.35 + 0.65 * near) * strength;
     }
   };
 };

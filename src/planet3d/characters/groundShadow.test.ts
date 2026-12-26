@@ -33,4 +33,14 @@ describe('a shadow on the ground', () => {
   it('fades as he rises', () => {
     expect(strengthAt(2)[0]).toBeLessThan(strengthAt(0)[0]);
   });
+
+  it('is still there at the top of a jump, to show where he lands', () => {
+    expect(strengthAt(2)[0]).toBeGreaterThan(0.3);
+  });
+
+  it('lies wider than the body that hides its middle', () => {
+    shadow.update(0, 0, 0);
+    const { uAcross } = (shadow.blob.material as ShaderMaterial).uniforms;
+    expect((uAcross.value as Vector3).x).toBeGreaterThan(1.1);
+  });
 });
