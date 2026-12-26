@@ -1,4 +1,4 @@
-import { midiToHz, openingOf, type Instrument, type InstrumentKit, type Manner } from './kit';
+import { fadeOf, midiToHz, openingOf, type Closing, type Instrument, type InstrumentKit, type Manner } from './kit';
 import { finish, onePole, seeded, toBuffer } from './seeded';
 
 /**
@@ -21,8 +21,7 @@ export interface Pad extends Bed {
   /** Three or four pitches; each voice glides to its next one. */
   chord(at: number, midis: readonly number[]): void;
   open(at: number): void;
-  /** At once for a written silence; `ringing` for the end of a song. */
-  close(at: number, ringing: boolean): void;
+  close(at: number, how: Closing): void;
   /** 0 a warm dark hum, 1 wide open. Cheap to call with every picture. */
   brightness(at: number, light: number): void;
 }
@@ -63,12 +62,13 @@ const workshop = (context: BaseAudioContext) => {
 /** Where the lowpass of the pad stands in the dark and in full light, in Hz. */
 export const PAD_TONE = [340, 2340, 1.3] as const;
 const PAD_VOICES = 4;
-/** Time constant of its last chord, when nobody plays after it. */
-const RINGS = 0.55;
 /** The end of a source that has not been told when: no song is this long. */
 const FOR_SONGS = 3600;
 /** Makes a chord of three voices, half open, peak near the level it is asked for. */
 const PAD_SCALE = 1.05;
+
+/** Hz of everything here that leans and breathes. Nobody can tell one slow wave from another. */
+const TIDES = [0.13, 0.071] as const;
 
 export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, manner: Manner = {}): Pad => {
   const { opens = 0.12, closes = 0.02, tone = PAD_TONE, seats } = manner;
@@ -95,8 +95,7 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
     return node;
   };
   // Old machines drift: the pairs lean apart and back, and the light in them breathes.
-  const drift = oscillator('sine', 0.13);
-  const tide = oscillator('sine', 0.071);
+  const [drift, tide] = TIDES.map(kit.tide);
   const lean = [-1.7, 2.2].map((cents) => {
     const node = shop.gain(cents);
     drift.connect(node);
@@ -106,6 +105,10 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
   tide.connect(breath);
   breath.connect(near.detune);
   breath.connect(far.detune);
+  const letGo = () => {
+    for (const node of lean) drift.disconnect(node);
+    tide.disconnect(breath);
+  };
 
   const sides = seats && shop.keep(context.createChannelMerger(2));
   sides?.connect(gate);
@@ -163,13 +166,14 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
       sound(start);
       gate.gain.setTargetAtTime(1, start, opens);
     },
-    close(at, ringing) {
+    close(at, how) {
       const start = kit.soon(at);
-      gate.gain.setTargetAtTime(0, start, ringing ? RINGS : closes);
-      if (!ringing) return;
-      // The song is over, or another world holds the chord: the machine is switched off.
+      const fade = fadeOf(how, closes);
+      gate.gain.setTargetAtTime(0, start, fade);
+      if (how === 'cut') return;
+      // Nobody will need it: the machine is switched off when it cannot be heard.
       for (const voice of voices) {
-        voice.until = start + RINGS * 9;
+        voice.until = start + fade * (how === 'rings' ? 8 : 6);
         for (const one of voice.pair) one.stop(voice.until);
       }
     },
@@ -189,6 +193,7 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
         source.disconnect();
       }
       sources.clear();
+      letGo();
       shop.dispose();
     }
   };
@@ -284,7 +289,7 @@ const rounds = (kit: InstrumentKit, table: () => AudioBuffer, speeds: readonly n
     level(at: number, level: number, seconds = 1.5) {
       const start = kit.soon(at);
       volume.gain.setTargetAtTime(level * scale, start, seconds / 3);
-      if (level <= 0) return stop(start + seconds * 3);
+      if (level <= 0) return stop(start + seconds * 2);
       if (playing.length) return;
       playing = speeds.map((speed, index) => {
         const source = kit.context.createBufferSource();
@@ -333,18 +338,17 @@ export const createDust = (kit: InstrumentKit, to: AudioNode): Bed => {
 interface Weather {
   /** How narrow the wind is: high sings, low is only air. */
   sings: readonly [number, number];
-  /** How far each of its voices comes and goes, 0..1, and how slowly, in Hz. */
+  /** How far each of its voices comes and goes, 0..1. */
   waves: number;
-  slow: readonly [number, number];
   /** A wide band of plain air over it: where, and how much. */
   sky: readonly [hertz: number, share: number];
   scale: number;
 }
 export const WEATHERS: Readonly<Record<'forest' | 'shore', Weather>> = {
   /** Wind in trunks: a narrow voice that leans up and down. */
-  forest: { sings: [16, 21], waves: 0.45, slow: [0.083, 0.127], sky: [900, 0.12], scale: 5.5 },
+  forest: { sings: [16, 21], waves: 0.45, sky: [900, 0.12], scale: 5.5 },
   /** Water that comes and goes in the dark, hardly a pitch in it. */
-  shore: { sings: [5, 7], waves: 0.75, slow: [0.097, 0.061], sky: [640, 0.3], scale: 2.8 }
+  shore: { sings: [5, 7], waves: 0.75, sky: [640, 0.3], scale: 2.8 }
 };
 
 /** Air that sings a note very quietly. Meant for a level of about 0.02 to 0.05. */
@@ -354,20 +358,22 @@ export const createAir = (kit: InstrumentKit, to: AudioNode, kind: keyof typeof 
   const shop = workshop(context);
   const volume = shop.gain(0, to);
   const inputs = [shop.gain(1), shop.gain(1)];
-  const slow: OscillatorNode[] = [];
+  const untied: Array<() => void> = [];
   const voices = inputs.map((input, index) => {
     // The fifth stays behind the note.
     const wave = shop.gain(1 - weather.waves * 0.5, index ? shop.gain(0.6, volume) : volume);
     const pipe = shop.filter('bandpass', 220, weather.sings[index], wave);
     input.connect(pipe);
     input.connect(shop.filter('bandpass', weather.sky[0] * (1 + 0.5 * index), 0.8, shop.gain(weather.sky[1], wave)));
-    const tide = shop.keep(context.createOscillator());
-    tide.frequency.value = weather.slow[index];
-    tide.connect(shop.gain(weather.waves * 0.5)).connect(wave.gain);
+    const tide = kit.tide(TIDES[index]);
+    const [grows, leans] = [shop.gain(weather.waves * 0.5), shop.gain(22)];
+    tide.connect(grows).connect(wave.gain);
     // It leans up as it grows, as wind does.
-    tide.connect(shop.gain(22)).connect(pipe.detune);
-    tide.start();
-    slow.push(tide);
+    tide.connect(leans).connect(pipe.detune);
+    untied.push(() => {
+      tide.disconnect(grows);
+      tide.disconnect(leans);
+    });
     return pipe;
   });
   const table = once(kit, 'air', () => airTable(BED_RATE, BED_SECONDS));
@@ -380,7 +386,7 @@ export const createAir = (kit: InstrumentKit, to: AudioNode, kind: keyof typeof 
     },
     dispose() {
       bed.stop(context.currentTime);
-      for (const tide of slow) tide.stop();
+      for (const untie of untied) untie();
       shop.dispose();
     }
   };

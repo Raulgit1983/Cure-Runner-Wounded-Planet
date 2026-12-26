@@ -3,10 +3,11 @@ import type { Palette } from '../palette';
 /** The moon: a flute and small bells of glass, high up, with a lot of cold air around. A first draft. */
 export const moon: Palette = {
   volume: 0.56,
+  warm: true,
   space: {
     room: 'cabin',
-    echo: { beats: 0.5, again: 0.24, tone: 2200, wow: 0.0005 },
-    far: { beats: 1.5, again: 0.4, tone: 2800, wow: 0.0005 }
+    echo: { beats: 0.5, again: 0.24, tone: 2200 },
+    far: { beats: 1.5, again: 0.4, tone: 2800 }
   },
   loose: { level: 0.08, late: 7 },
   lead: [
@@ -17,7 +18,7 @@ export const moon: Palette = {
     { plays: 'glockenspiel', level: 0.02, octave: 1, pan: 0.12, rings: 500, force: 0.3, light: [[0.5, 0], [0.8, 1]], send: { hall: 0.1 } }
   ],
   memory: [
-    { plays: 'flute', only: 'shadow', level: 0.055, pan: -0.28, force: 0.3, body: { rest: 0.6, settle: 120, attack: 42, trembles: 410 }, send: { room: 0.3 } },
+    { plays: 'flute', only: 'shadow', level: 0.055, pan: -0.28, force: 0.3, body: { rest: 0.6, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.3 } },
     { plays: 'piano', only: 'alone', level: 0.075, pan: -0.24, force: 0.45, send: { room: 0.3, echo: 0.15 } }
   ],
   bass: [

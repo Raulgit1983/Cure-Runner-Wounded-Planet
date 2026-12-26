@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bandpass } from './instruments/seeded';
 import { FakeContext, FakeNode } from './fakeContext';
-import { answerOf, CABIN, createSpace, DRIVE_ROOM, ECHO, HALL, ROOM, warmth, type Place } from './space';
+import { answerOf, CABIN, createSpace, DRIVE_ROOM, ECHO, HALL, NOOK, ROOM, WALLS, warmth, type Place } from './space';
 
 const RATE = 44100;
 const energy = (table: Float32Array, from = 0, to = table.length) => {
@@ -116,6 +116,35 @@ describe('the cabin', () => {
   });
 });
 
+describe('two walls and nothing behind', () => {
+  const sum = (table: Float32Array) => Math.sqrt(energy(table));
+  const bare = answerOf(WALLS, RATE);
+  it('is over before the ear can call it a room', () => {
+    for (const side of bare) {
+      expect(energy(side, 0, 0.029 * RATE)).toBeLessThan(energy(side) * 1e-4);
+      expect(energy(side, 0.055 * RATE)).toBeLessThan(energy(side) * 0.001);
+    }
+  });
+  it('makes a send of 0.1 a wall 20 dB under the voice', () => {
+    // Where tunes are. A wall is dull above: that is what wood does.
+    const click = new Float32Array(bare[0].length);
+    click[Math.round(0.031 * RATE)] = 1;
+    const [spoken, left, right] = [click, ...bare].map((table) => energy(through(table, 700), 0.029 * RATE, 0.045 * RATE));
+    expect(10 * Math.log10((left + right) / 2 / spoken)).toBeGreaterThan(-3);
+    expect(10 * Math.log10((left + right) / 2 / spoken)).toBeLessThan(1);
+  });
+  it('has a little air behind it in a nook, and the walls stay as loud', () => {
+    const nook = answerOf(NOOK, RATE);
+    nook.forEach((side, ear) => {
+      const walls = sum(side.slice(Math.round(0.03 * RATE), Math.round(0.055 * RATE))) / sum(bare[ear]);
+      expect(Math.abs(20 * Math.log10(walls))).toBeLessThan(2);
+      const tail = energy(side, 0.06 * RATE) / energy(bare[ear]);
+      expect(tail).toBeGreaterThan(0.15);
+      expect(tail).toBeLessThan(0.7);
+    });
+  });
+});
+
 describe('what comes back', () => {
   const build = () => {
     const context = new FakeContext();
@@ -158,6 +187,26 @@ describe('what comes back', () => {
     expect(20 * Math.log10(returns.gain.read(2.2))).toBeCloseTo(-12, 0);
     expect(returns.gain.read(1.99)).toBe(1);
     expect(returns.gain.read(3.2)).toBeGreaterThan(0.99);
+  });
+});
+
+describe('the plain way out', () => {
+  const nodes = (warm?: boolean) => {
+    const context = new FakeContext();
+    createSpace(context.asContext, context.out, () => undefined, warm);
+    return context.nodes;
+  };
+  it('is a limiter that only wakes up near the top, and nothing that bends the wave', () => {
+    const plain = nodes();
+    const [limiter, ...others] = plain.filter(({ ratio }) => ratio.value > 1);
+    expect(others).toHaveLength(0);
+    expect(limiter.threshold.value).toBeGreaterThanOrEqual(-3);
+    expect(plain.some((node) => 'curve' in node && node.curve)).toBe(false);
+  });
+  it('is warm only where a palette says so', () => {
+    const warm = nodes(true);
+    expect(warm.find(({ ratio }) => ratio.value > 1)?.threshold.value).toBeLessThan(-10);
+    expect(warm.some((node) => 'curve' in node && node.curve)).toBe(true);
   });
 });
 

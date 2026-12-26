@@ -18,6 +18,7 @@ import {
   untilRest,
   type Place
 } from './arrangement';
+import type { Answer } from './answerRoom';
 import { createVoices, type VoicesOptions } from './voices';
 
 /**
@@ -48,7 +49,7 @@ const SLICE_MS = 6;
 /** Being ready for a shield is a smaller piece of news than having found something. */
 const SMALL_NEWS = 0.6;
 
-export interface MusicOptions extends Pick<VoicesOptions, 'mix' | 'variant'> {
+export interface MusicOptions extends Pick<VoicesOptions, 'mix' | 'variant' | 'watch' | 'flat'> {
   /** The band is ready when this returns, however long it takes. For the proofs. */
   atOnce?: boolean;
 }
@@ -59,7 +60,7 @@ export const createChapterMusic = (
   score: WrittenScore,
   context: BaseAudioContext,
   destination: AudioNode,
-  { mix, variant, atOnce = false }: MusicOptions = {}
+  { atOnce = false, ...asked }: MusicOptions = {}
 ): ChapterMusic => {
   // The band brings its own limiter; this only opens and closes the door.
   const master = context.createGain();
@@ -68,7 +69,7 @@ export const createChapterMusic = (
   /** Everything that has to be computed before it can sound. */
   const chores: Array<() => void> = [];
   const voices = createVoices(context, master, {
-    mix, variant, world: score.chapter, ...(atOnce ? {} : { later: (work) => chores.push(work) })
+    ...asked, world: score.chapter, ...(atOnce ? {} : { later: (work) => chores.push(work) })
   });
 
   interface Waiting extends Sounding {
@@ -93,12 +94,16 @@ export const createChapterMusic = (
   let songStart = Number.POSITIVE_INFINITY;
   /** A song that has been announced and waits for the clock to come to it. */
   let nextSong = Number.POSITIVE_INFINITY;
+  /** Pictures seen since it was announced. */
+  let pictures = 0;
   let endingStart = Number.POSITIVE_INFINITY;
   let memory: Remembering | null = null;
   let answer: WrittenPhrase | null = null;
   /** What the pad is holding: a chord that began in a rest waits for its end. */
   let padChord = -1;
   let padOpen = false;
+  /** Whether the world is answering, as far as the band has been told. */
+  let answering: Answer = 'over';
   /** Players of the band that have come in, and at which entry the last one did. */
   let players = 0;
   let joinedAt = -1;
@@ -110,10 +115,15 @@ export const createChapterMusic = (
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
 
   // The world's own notes first; then the first phrase of each world that visits the ending.
-  chores.push(...voices.prepare(score.chapter, pitchesOf(score)));
+  const home = parts[parts.length - 1];
+  const last = home.phrase.notes[home.phrase.notes.length - 1];
+  const exit = [midiOf(home.score, last.step)];
+  chores.push(...voices.prepare(score.chapter, { ...pitchesOf(score), ...(goesRound ? {} : { exit }) }));
   if (goesRound) {
-    for (const { score: visitor, phrase } of parts) {
-      chores.push(...voices.prepare(visitor.chapter, pitchesOf({ ...visitor, phrases: { only: phrase } })));
+    for (const part of parts) {
+      chores.push(...voices.prepare(part.score.chapter, {
+        ...pitchesOf({ ...part.score, phrases: { only: part.phrase } }), ...(part === home ? { exit } : {})
+      }));
     }
   }
   let slice = 0;
@@ -132,8 +142,10 @@ export const createChapterMusic = (
     const ending = beat >= endingStart ? placeInEnding(parts, beat - endingStart) : null;
     const accent = ending ? accentAt(ending.at % ending.score.meter, beats) : accentAt(beat % score.meter, beats);
     const place = placeOf(beat);
-    const ends = place !== null && place.at > Math.max(...place.phrase.notes.map((other) => other.at)) - 0.01;
-    const sung = { at: at(beat), seconds: beats * beatSeconds, midi, accent, ends };
+    const heads = place?.phrase.notes ?? [];
+    const begins = place !== null && place.at < heads[0].at + 0.01;
+    const ends = place !== null && place.at > heads[heads.length - 1].at - 0.01;
+    const sung = { at: at(beat), seconds: beats * beatSeconds, midi, accent, begins, ends };
     if (voice === 'lead') {
       singing = note;
       voices.lead(sung);
@@ -144,8 +156,15 @@ export const createChapterMusic = (
     wearing = id;
     voices.palette(id);
   };
+  /** By the event in the score, never by the clock: every answer, in every lap. */
+  const hearAnswer = (start: number, next: Answer) => {
+    if (next === answering) return;
+    answering = next;
+    voices.answer(start, next);
+  };
   /** Back to the heart alone, until the next `begin`. */
   const forget = () => {
+    hearAnswer(context.currentTime, 'over');
     songStart = Number.POSITIVE_INFINITY;
     endingStart = Number.POSITIVE_INFINITY;
     waiting.length = 0;
@@ -197,8 +216,10 @@ export const createChapterMusic = (
   /** One at a time, when a phrase begins; nobody leaves before the song is over. */
   const letIn = (entry: number) => {
     if (entry === joinedAt) return;
+    // Where sound begins in the middle of a song, those before it are already there.
+    const more = joinedAt < 0 ? entry + 1 : 1;
     joinedAt = entry;
-    players = Math.min(players + 1, Math.max(players, playersDue(score, gathered(), light, entry)));
+    players = Math.min(players + more, Math.max(players, playersDue(score, gathered(), light, entry)));
   };
 
   /** Everything that is not a tune, a quarter of a beat at a time. */
@@ -208,6 +229,7 @@ export const createChapterMusic = (
     const whole = step % STEPS_PER_BEAT === 0;
     const ending = beat >= endingStart;
     const place = placeOf(beat);
+    hearAnswer(start, place?.answering ? (place.open ? 'open' : 'sung') : 'over');
 
     // The swell needs time to grow, so it is asked for well before its beat.
     const breath = whole ? breathInto(beat + BREATH) : 0;
@@ -267,6 +289,7 @@ export const createChapterMusic = (
         voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 1.1, index === 3)
       );
     }
+    if (ending && entry === parts.length - 1 && inside === last.at) voices.exit(start, at(beat + last.beats), exit[0]);
   };
 
   const sing = (phrase: WrittenPhrase, start: number, midiShift: number, share: number, only?: (index: number) => boolean) => {
@@ -310,8 +333,9 @@ export const createChapterMusic = (
       // song is the one before: it is not heard while the world turns back.
       const startsOver = steady && beats < beatsNow - 0.5;
       if (startsOver && beats > songStart) forget();
-      // The clock may be set to the new run one picture after `begin`.
-      if (Number.isFinite(nextSong) && beats < nextSong + 1) {
+      // The clock may be set to the new run one picture after `begin`. From the
+      // second one on it is right, however far the run has gone without a sound.
+      if (Number.isFinite(nextSong) && (beats < nextSong + 1 || pictures++ > 0)) {
         songStart = nextSong;
         nextSong = Number.POSITIVE_INFINITY;
       }
@@ -346,6 +370,7 @@ export const createChapterMusic = (
       forget();
       memory = songMemory;
       nextSong = start;
+      pictures = 0;
     },
     note(note) {
       // In the encounter he may answer in the middle of a round: it lets him sing.
@@ -395,6 +420,8 @@ export const createChapterMusic = (
         return;
       }
       sounding = false;
+      // If it was only a pause, the answer it cut is told again when it goes on.
+      answering = 'over';
       const now = context.currentTime;
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(0, now, 0.03);

@@ -3,6 +3,7 @@ import type { InstrumentKit } from './kit';
 import {
   brushTable,
   createPercussion,
+  heartShare,
   heartTable,
   KNOCK_HERTZ,
   knockTable,
@@ -89,6 +90,17 @@ describe('the heart', () => {
       const here = at(table, SKIN_HERTZ * ratio, ...late);
       expect(here).toBeGreaterThan(at(table, SKIN_HERTZ * ratio * 1.14, ...late));
       expect(here).toBeGreaterThan(at(table, SKIN_HERTZ * ratio * 0.87, ...late));
+    }
+  });
+  it('can be played as its low sweep and its skin, which are the whole drum again', () => {
+    for (const firm of [0.35, 1]) {
+      const [whole, low, skin] = (['all', 'low', 'skin'] as const).map((part) => heartTable(RATE, firm, part));
+      const [ofLow, ofSkin] = (['low', 'skin'] as const).map((part) => heartShare(RATE, firm, part));
+      const left = whole.map((value, i) => value - ofLow * (low[i] ?? 0) - ofSkin * (skin[i] ?? 0));
+      expect(energy(left) / energy(whole)).toBeLessThan(0.05);
+      // What steps back in an answer is what a phone cannot say; what stays is what it can.
+      expect(share(low, 20, 150)).toBeGreaterThan(0.9);
+      expect(share(skin, 150, 2000)).toBeGreaterThan(share(low, 150, 2000) * 4);
     }
   });
   it('is darker when it is soft', () => {

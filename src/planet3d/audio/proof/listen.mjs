@@ -97,11 +97,16 @@ const fft = (real, imag) => {
 
 export const BANDS = [[20, 60], [60, 250], [250, 500], [500, 2000], [2000, 5000], [5000, 16000]];
 const WINDOW = 8192;
+/** The same sound between two moments, in seconds. */
+export const cut = ({ left, right, rate }, from, to) => {
+  const [a, b] = [Math.max(0, Math.round(from * rate)), Math.min(left.length, Math.round(to * rate))];
+  return { rate, left: left.subarray(a, b), right: right.subarray(a, b) };
+};
 /**
  * Energy of each band against everything between 20 Hz and 16 kHz, and in each
  * band the side against the middle. Windows of 8192 samples, half over half.
  */
-export const spectrumOf = ({ left, right, rate }, from = 0, to = Number.POSITIVE_INFINITY) => {
+export const spectrumOf = ({ left, right, rate }, from = 0, to = Number.POSITIVE_INFINITY, digits = 1) => {
   const hann = Float64Array.from({ length: WINDOW }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / WINDOW));
   const middle = new Float64Array(WINDOW / 2);
   const side = new Float64Array(WINDOW / 2);
@@ -128,9 +133,9 @@ export const spectrumOf = ({ left, right, rate }, from = 0, to = Number.POSITIVE
   };
   const all = sum(middle, 20, 16000) + sum(side, 20, 16000);
   return {
-    bands: BANDS.map(([low, high]) => round(db((sum(middle, low, high) + sum(side, low, high)) / all))),
-    sides: BANDS.map(([low, high]) => round(db(sum(side, low, high) / Math.max(1e-20, sum(middle, low, high))))),
-    side: round(db(sum(side, 20, 16000) / sum(middle, 20, 16000)))
+    bands: BANDS.map(([low, high]) => round(db((sum(middle, low, high) + sum(side, low, high)) / all), digits)),
+    sides: BANDS.map(([low, high]) => round(db(sum(side, low, high) / Math.max(1e-20, sum(middle, low, high))), digits)),
+    side: round(db(sum(side, 20, 16000) / sum(middle, 20, 16000)), digits)
   };
 };
 
@@ -161,13 +166,140 @@ export const foldOf = ({ left, right }) => {
 };
 
 /** Loudness and true peak, by the standard, from the file itself. A file of one channel counts as two equal ones. */
-export const loudnessOf = (path) => {
+export const loudnessOf = (path, { from = 0, to, highpass } = {}) => {
+  const filters = [
+    ...(to === undefined ? [] : [`atrim=${from}:${to}`]),
+    ...(highpass ? [`highpass=f=${highpass}:p=2:w=0.7071:t=q`] : []),
+    'ebur128=peak=true:dualmono=true'
+  ];
   const { stderr } = spawnSync(
     'ffmpeg',
-    ['-hide_banner', '-nostats', '-i', path, '-filter_complex', 'ebur128=peak=true:dualmono=true', '-f', 'null', '-'],
+    ['-hide_banner', '-nostats', '-i', path, '-filter_complex', filters.join(','), '-f', 'null', '-'],
     { encoding: 'utf8', maxBuffer: 1 << 26 }
   );
   const summary = stderr.slice(stderr.lastIndexOf('Summary:'));
   const read = (pattern) => Number(pattern.exec(summary)?.[1] ?? Number.NaN);
   return { lufs: read(/I:\s+(-?[\d.]+) LUFS/), range: read(/LRA:\s+(-?[\d.]+) LU/), peak: read(/Peak:\s+(-?[\d.]+) dBFS/) };
+};
+
+const level = (sound) => {
+  let [power, peak] = [0, 0];
+  for (const side of [sound.left, sound.right]) {
+    for (const value of side) {
+      power += value * value;
+      if (Math.abs(value) > peak) peak = Math.abs(value);
+    }
+  }
+  const rms = db(power / (2 * sound.left.length));
+  return { rms, crest: db(peak * peak) - rms };
+};
+/**
+ * A stretch of a file with the names and units of the engineer's own tables,
+ * so that both can be laid side by side. HP300 is what a small speaker keeps.
+ */
+export const programOf = (path, whole, from = 0, to = whole.left.length / whole.rate) => {
+  const sound = cut(whole, from, to);
+  const { lufs, range, peak } = loudnessOf(path, { from, to });
+  const { bands, sides, side } = spectrumOf(sound, 0, Number.POSITIVE_INFINITY, 2);
+  const { rms, crest } = level(sound);
+  const { mono, alike } = foldOf(sound);
+  return {
+    sec: round(to - from, 3), LUFS: lufs, LRA: range, TP: peak, crest: round(crest, 2), rms: round(rms, 2),
+    bands, absolute: bands.map((value) => round(value + rms, 2)), width: sides, SM: side, rho: alike, mono,
+    HP300: loudnessOf(path, { from, to, highpass: 300 }).lufs
+  };
+};
+
+/** Size of the waves around every moment, in steps of `STEP` seconds: the loudest of `seconds`. */
+const STEP = 0.001;
+const outline = ({ left, right, rate }, from, to, seconds) => {
+  const half = Math.round((seconds * rate) / 2);
+  const values = [];
+  for (let time = from; time < to; time += STEP) {
+    const middle = Math.round(time * rate);
+    let most = 0;
+    for (let i = Math.max(0, middle - half); i < Math.min(left.length, middle + half); i += 1) {
+      most = Math.max(most, Math.abs(left[i] + right[i]) / 2);
+    }
+    values.push(most);
+  }
+  return values;
+};
+/**
+ * How each note begins and withdraws, in ms from its written moment: when it
+ * crosses a fifth and four fifths of its loudest moment, how long that takes,
+ * and how long it takes from there back to a fifth. Medians.
+ */
+export const gestureOf = (sound, notes) => {
+  const all = notes.map(({ from, seconds, midi }) => {
+    const wave = 1 / (440 * 2 ** ((midi - 69) / 12));
+    // The outline is as wide as one wave: it sees a rise half a wave early, and that is given back.
+    const shape = outline(sound, from - 0.02, from + Math.min(seconds, 0.6), wave);
+    const top = shape.reduce((best, value, index) => (value > shape[best] && index < 270 ? index : best), 0);
+    // Backwards from the top: what comes before may be the end of another note.
+    const crosses = (share) => shape.findLastIndex((value, index) => index < top && value < shape[top] * share) * STEP * 1000 - 19 + (wave * 1000) / 2;
+    const falls = shape.findIndex((value, index) => index > top && value <= shape[top] * 0.2);
+    return { fifth: crosses(0.2), four: crosses(0.8), d14: falls < 0 ? Number.POSITIVE_INFINITY : falls - top };
+  });
+  const middle = (key) => median(all.map((one) => one[key]));
+  return { notes: all.length, fifth: round(middle('fifth')), four: round(middle('four')), rise: round(middle('four') - middle('fifth')), d14: round(middle('d14'), 0) };
+};
+
+/**
+ * Can somebody count in there? Every sudden rise of the sound, wherever it is,
+ * is laid over one beat; the place where most of them fall should be the beat.
+ * `clear`: how many times stronger it is there than half a beat away.
+ */
+export const beatIn = (whole, from, to, beatSeconds, highpass = 0) => {
+  const { left, right, rate } = cut(whole, from, to);
+  const hop = Math.round(rate * 0.005);
+  const mono = Float32Array.from(left, (value, i) => (value + right[i]) / 2);
+  if (highpass) {
+    // Second order, as the simulation of a small speaker.
+    const w = Math.tan((Math.PI * highpass) / rate);
+    const norm = 1 / (1 + Math.SQRT2 * w + w * w);
+    const [a1, a2] = [2 * (w * w - 1) * norm, (1 - Math.SQRT2 * w + w * w) * norm];
+    let [x1, x2, y1, y2] = [0, 0, 0, 0];
+    for (let i = 0; i < mono.length; i += 1) {
+      const x = mono[i];
+      const y = (x - 2 * x1 + x2) * norm - a1 * y1 - a2 * y2;
+      [x2, x1, y2, y1] = [x1, x, y1, y];
+      mono[i] = y;
+    }
+  }
+  const powers = [];
+  for (let at = 0; at + hop <= mono.length; at += hop) {
+    let sum = 0;
+    for (let i = at; i < at + hop; i += 1) sum += mono[i] ** 2;
+    powers.push(Math.sqrt(sum / hop));
+  }
+  // Only how much louder it gets, against the 40 ms before.
+  const rises = powers.map((value, i) => Math.max(0, value - Math.max(...powers.slice(Math.max(0, i - 8), Math.max(1, i)))));
+  const step = hop / rate;
+  const places = Math.round(beatSeconds / step);
+  const strength = new Float64Array(places);
+  const beats = Math.round((to - from) / beatSeconds);
+  const marks = [];
+  for (let beat = 0; beat < beats; beat += 1) {
+    let here = 0;
+    for (let i = 0; i < places; i += 1) {
+      const value = rises[Math.round((beat * beatSeconds) / step) + i] ?? 0;
+      strength[i] += value;
+      if (i < 9 || i > places - 2) here = Math.max(here, value);
+    }
+    marks.push(here);
+  }
+  const near = (place) => {
+    let most = 0;
+    for (let i = -3; i <= 8; i += 1) most = Math.max(most, strength[(place + i + places) % places]);
+    return most;
+  };
+  const best = strength.indexOf(Math.max(...strength));
+  const loudest = Math.max(...marks);
+  return {
+    at: round((best > places / 2 ? best - places : best) * step * 1000, 0),
+    clear: round(near(0) / Math.max(1e-9, near(places >> 1)), 1),
+    beats: marks.filter((mark) => mark > loudest * 0.15).length,
+    of: beats
+  };
 };

@@ -1,4 +1,4 @@
-import { midiToHz, openingOf, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
+import { fadeOf, midiToHz, openingOf, type Closing, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
 import {
   addModes,
   addPuff,
@@ -200,7 +200,7 @@ export interface StringEnsemble {
   chord(at: number, midis: readonly number[], how?: 'bow' | 'glide'): void;
   open(at: number): void;
   /** At once for a written silence; `ringing` for the end of a song. */
-  close(at: number, ringing: boolean): void;
+  close(at: number, how: Closing): void;
   /** Far and dark at 0, near and open at 1: the light of the world. Cheap to call with every picture. */
   light(now: number, light: number): void;
   prepare(midis: readonly number[]): void;
@@ -254,7 +254,7 @@ export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 
   };
   const lift = (voice: Voice, at: number, fall: number) => {
     voice.volume.gain.setTargetAtTime(0, at, fall);
-    voice.source.stop(at + fall * 9);
+    voice.source.stop(at + fall * 6);
   };
   const move = (start: number, slide: boolean) => {
     const wanted = [...new Set(notes)];
@@ -293,10 +293,10 @@ export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 
       opened = true;
       move(kit.soon(at), false);
     },
-    close(at, ringing) {
+    close(at, how) {
       opened = false;
       const start = kit.soon(at);
-      for (const voice of voices) lift(voice, start, ringing ? 0.55 : closes);
+      for (const voice of voices) lift(voice, start, fadeOf(how, closes));
       voices = [];
     },
     light(now, light) {

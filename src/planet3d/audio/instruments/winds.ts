@@ -1,4 +1,4 @@
-import { midiToHz, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
+import { breathe, midiToHz, underLid, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
 
 /**
  * The winds of the band: clarinet, bass clarinet, flute, soft brass and a small
@@ -23,6 +23,8 @@ const TURN = 1024;
 /** Seconds between two points of a curve. */
 const STEP = 0.004;
 const PARTIALS = 40;
+/** No partial is written above this, in Hz. */
+const HIGHEST = 11000;
 
 export const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const fromDb = (db: number) => 10 ** (db / 20);
@@ -71,11 +73,14 @@ interface Tone {
   dark: number;
   /** Decibels by which one fingering differs from the next. */
   uneven: number;
+  /** Strength of each partial wherever the note is, instead of all of the above. Blown harder it has no other colour. */
+  fixed?: readonly number[];
 }
 
 /** The strength of every partial at a height, soft or loud, the note itself being 1. */
 export const partialsOf = (tone: Tone, midi: number, force: 'soft' | 'loud'): Float32Array => {
-  const { registers, tail, body = [], dark, uneven, seed } = tone;
+  const { registers, tail, body = [], dark, uneven, seed, fixed } = tone;
+  if (fixed) return Float32Array.from({ length: PARTIALS }, (_, index) => (midiToHz(midi) * (index + 1) < HIGHEST ? (fixed[index] ?? 0) : 0));
   let above = registers.findIndex((register) => register.midi >= midi);
   if (above < 0) above = registers.length - 1;
   const high = registers[above];
@@ -88,7 +93,7 @@ export const partialsOf = (tone: Tone, midi: number, force: 'soft' | 'loud'): Fl
     body.reduce((sum, [centre, db, width]) => sum + db * Math.exp(-((Math.log2(hz / centre) / width) ** 2)), 0) -
     (hz > dark ? 14 * Math.log2(hz / dark) : 0);
   const partials = new Float32Array(PARTIALS);
-  for (let index = 0; index < PARTIALS && pitch * (index + 1) < 11000; index += 1) {
+  for (let index = 0; index < PARTIALS && pitch * (index + 1) < HIGHEST; index += 1) {
     const db =
       read(low[force], index) * (1 - share) + read(high[force], index) * share +
       colour(pitch * (index + 1)) - colour(pitch) +
@@ -230,9 +235,8 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     if (!tables) {
       const soft = partialsOf(wind, key, 'soft');
       const more = partialsOf(wind, key, 'loud').map((strength, index) => strength - soft[index]);
-      const layers = wind.glint
-        ? [soft, more.map((strength, index) => ((index + 1) & 2 ? strength : 0)), more.map((strength, index) => ((index + 1) & 2 ? 0 : strength))]
-        : [soft, more];
+      const every = (pairs: 0 | 2) => more.map((strength, index) => (((index + 1) & 2) === pairs ? strength : 0));
+      const layers = wind.fixed ? [soft] : wind.glint ? [soft, every(2), every(0)] : [soft, more];
       tables = layers.map((partials) => {
         const buffer = context.createBuffer(1, TURN, context.sampleRate);
         turnOf(partials, buffer.getChannelData(0));
@@ -269,6 +273,8 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const rate = (pitch * TURN) / context.sampleRate;
     const rates = shape.bend.map((bend) => bend * rate);
     const curves = [shape.tone, shape.edge, shape.glint];
+    const out = underLid(kit, to, note, start);
+    const lid = out === to ? [] : [out];
     const reed = tables.map((buffer, index) => {
       const source = context.createBufferSource();
       const envelope = context.createGain();
@@ -277,9 +283,14 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
       source.playbackRate.value = rates[0];
       source.playbackRate.setValueCurveAtTime(rates, start, seconds);
       envelope.gain.setValueCurveAtTime(curves[index].map((value) => value * level), start, seconds);
-      source.connect(envelope).connect(to);
+      source.connect(envelope).connect(out);
       return { source, envelope };
     });
+    for (const [index, { source, envelope }] of reed.entries()) kit.run(source, start, end, index ? [envelope] : [envelope, ...lid]);
+    /** The noise is shared and always starts at its beginning: another speed is another breath. */
+    const speed = 0.82 + 0.36 * chance(Math.round(start * 1000), note.midi);
+    if (note.air) breathe(kit, to, note.air, note.level, start, end, speed);
+    if (note.air !== undefined) return;
 
     // The breath is there before the reed answers, when there is still time for it.
     const early = Math.max(0, Math.floor((start - kit.soon(start - INHALE)) / shape.step));
@@ -293,8 +304,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const breath = context.createGain();
     air.buffer = kit.noise;
     air.loop = true;
-    // The noise is shared and always starts at its beginning: another speed is another breath.
-    air.playbackRate.value = 0.82 + 0.36 * chance(Math.round(start * 1000), note.midi);
+    air.playbackRate.value = speed;
     const bands = wind.air(pitch).map(([hz, narrow]) => {
       const band = context.createBiquadFilter();
       band.type = 'bandpass';
@@ -308,8 +318,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     breath.gain.setValueCurveAtTime(breathing, inhale, (breathing.length - 1) * shape.step);
     beating.connect(breath).connect(to);
 
-    kit.run(air, inhale, end + 0.005, [...bands, beating, breath]);
-    for (const { source, envelope } of reed) kit.run(source, start, end + 0.005, [envelope]);
+    kit.run(air, inhale, end, [...bands, beating, breath]);
   };
   return Object.assign(play, {
     prepare(midis: readonly number[]) {
@@ -435,9 +444,17 @@ export const softBrass = (mute: number): Wind => ({
   vibrato: { after: 0.55, hz: 4.8, cents: 6, loud: 0.03 }
 });
 
-export const createClarinet = (kit: InstrumentKit): Prepared => createWind(kit, CLARINET);
-export const createBassClarinet = (kit: InstrumentKit): Prepared => createWind(kit, BASS_CLARINET);
-export const createFlute = (kit: InstrumentKit): Prepared => createWind(kit, FLUTE);
+export interface Reed {
+  /** Strength of each partial, the first being the note, instead of the colour it was born with. */
+  partials?: readonly number[];
+  /** Played softly and far behind: its edge moves as one, not in two halves. One source less in each note. */
+  plain?: boolean;
+}
+const windOf = (wind: Wind) => (kit: InstrumentKit, { partials, plain }: Reed = {}) =>
+  createWind(kit, partials ? { ...wind, fixed: partials } : plain ? { ...wind, glint: 0 } : wind);
+export const createClarinet = windOf(CLARINET);
+export const createBassClarinet = windOf(BASS_CLARINET);
+export const createFlute = windOf(FLUTE);
 export const createSoftBrass = (kit: InstrumentKit, mute = 0.4): Prepared => createWind(kit, softBrass(mute));
 
 /** Free reeds in a wooden box: every partial is there, none of them sharp. */
@@ -463,7 +480,7 @@ const SECOND_REED = 0.32;
  * voice. The second reed is a little sharp and a little brighter, and it is the
  * one the bellows push: the two beat slowly against each other.
  */
-export const createReedOrgan = (kit: InstrumentKit): Prepared => {
+export const createReedOrgan = (kit: InstrumentKit, { partials }: Reed = {}): Prepared => {
   const { context } = kit;
   const made = new Map<number, { buffers: AudioBuffer[]; peak: number }>();
   const tablesOf = (midi: number) => {
@@ -472,7 +489,7 @@ export const createReedOrgan = (kit: InstrumentKit): Prepared => {
     if (!tables) {
       const buffers = REEDS.map((tone) => {
         const buffer = context.createBuffer(1, TURN, context.sampleRate);
-        turnOf(partialsOf(tone, key, 'loud'), buffer.getChannelData(0));
+        turnOf(partialsOf(partials ? { ...tone, fixed: partials } : tone, key, 'loud'), buffer.getChannelData(0));
         return buffer;
       });
       const [first, second] = buffers.map((buffer) => buffer.getChannelData(0));
@@ -483,10 +500,16 @@ export const createReedOrgan = (kit: InstrumentKit): Prepared => {
     }
     return tables;
   };
-  const play = (to: AudioNode, { at, seconds: written, midi, level }: Note) => {
+  let breaths = 0;
+  const play = (to: AudioNode, note: Note) => {
+    const { at, seconds: written, midi, level, body, air } = note;
     const start = kit.soon(at);
     const seconds = Math.max(0.06, at + written - start);
     const { buffers, peak } = tablesOf(midi);
+    const out = underLid(kit, to, note, start);
+    // As with a wind: all there when it has made 95 % of its way, and then it withdraws.
+    const speak = body?.attack ? body.attack / 2.1 : 0.016;
+    const stays = (t: number) => (body ? 1 - (1 - body.rest) * (1 - Math.exp(-Math.max(0, t - speak) / body.settle)) : 1);
     const letGo = seconds - releaseOf(seconds);
     const points = Math.max(8, Math.ceil(seconds / STEP)) + 1;
     buffers.forEach((buffer, index) => {
@@ -495,10 +518,10 @@ export const createReedOrgan = (kit: InstrumentKit): Prepared => {
       for (let i = 0; i < points; i += 1) {
         const t = (i * seconds) / (points - 1);
         const fall = t <= letGo ? 1 : Math.cos((Math.PI / 2) * clamp((t - letGo) / (seconds - letGo))) ** 1.3;
-        const speaks = 1 - Math.exp(-((t / (index ? 0.024 : 0.016)) ** 1.5));
+        const speaks = 1 - Math.exp(-((t / (index ? speak * 1.5 : speak)) ** 1.5));
         // The bellows belong to the box, so every voice of a chord swells together.
         const bellows = 0.86 + 0.14 * (1 - Math.exp(-t / 0.35)) + (index ? 0.12 : 0.045) * box(start + t);
-        curve[i] = (level / peak) * (index ? SECOND_REED : 1) * speaks * bellows * fall;
+        curve[i] = (level / peak) * (index ? SECOND_REED : 1) * speaks * stays(t) * bellows * fall;
       }
       const source = context.createBufferSource();
       const envelope = context.createGain();
@@ -506,9 +529,10 @@ export const createReedOrgan = (kit: InstrumentKit): Prepared => {
       source.loop = true;
       source.playbackRate.value = (midiToHz(midi) * 2 ** ((index ? REED_APART : 0) / 1200) * TURN) / context.sampleRate;
       envelope.gain.setValueCurveAtTime(curve, start, seconds);
-      source.connect(envelope).connect(to);
-      kit.run(source, start, start + seconds + 0.005, [envelope]);
+      source.connect(envelope).connect(out);
+      kit.run(source, start, start + seconds, index || out === to ? [envelope] : [envelope, out]);
     });
+    if (air) breathe(kit, to, air, level, start, start + seconds, 0.84 + 0.32 * chance((breaths += 1), midi));
   };
   return Object.assign(play, {
     prepare(midis: readonly number[]) {

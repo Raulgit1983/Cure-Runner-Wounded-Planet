@@ -36,13 +36,13 @@ describe('the pad', () => {
     context.goTo(2);
     expect(machines()).toHaveLength(6);
     const first = machines();
-    pad.close(2, true);
+    pad.close(2, 'rings');
     context.goTo(4);
     pad.chord(4, [50, 57, 65]);
     pad.open(4);
     context.goTo(60);
     expect(machines()).toEqual(first);
-    pad.close(60, true);
+    pad.close(60, 'rings');
     context.goTo(70);
     expect(machines()).toHaveLength(0);
     pad.chord(70, [48, 55, 64]);

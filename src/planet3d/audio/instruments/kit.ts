@@ -24,6 +24,8 @@ export interface Note {
   force?: number;
   /** For a held instrument: how its body withdraws after the first moment. */
   body?: Body;
+  /** For a wind or an organ: another breath than its own, or none. */
+  air?: Air | false;
 }
 
 /**
@@ -41,6 +43,19 @@ export interface Body {
   attack?: number;
   /** Seconds before a long note begins to tremble. Infinity: it never does. */
   trembles?: number;
+  /** A lowpass this many times the note, at its first moment and once it has settled. */
+  bright?: readonly [first: number, settled: number];
+}
+/** Air that a held note is given instead of its own, in seconds and shares. */
+export interface Air {
+  hertz: number;
+  q: number;
+  /** Loudest moment, as a share of the level of the note. */
+  peak: number;
+  rises: number;
+  settles: number;
+  stays: number;
+  goes: number;
 }
 
 /** How something that holds chords comes, goes and opens. What is missing is as its maker left it. */
@@ -80,6 +95,8 @@ export interface InstrumentKit {
   keep<T extends AudioNode>(node: T): T;
   /** A wave from the strength of each partial, the first being the note itself. */
   wave(partials: readonly number[]): PeriodicWave;
+  /** A wave too slow to be heard, for whatever leans, breathes or drifts. Everybody hangs on the same one. */
+  tide(hertz: number): AudioNode;
   /** Ends whatever is still sounding. */
   hush(at: number): void;
   dispose(): void;
@@ -87,10 +104,58 @@ export interface InstrumentKit {
 
 export const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
+/**
+ * How a chord ends. `cut`: a written silence, and it will be back. `rings`: the
+ * song is over. `leaves`: another band takes it over. `stops`: with the last note, at once.
+ */
+export type Closing = 'cut' | 'rings' | 'leaves' | 'stops';
+/** Time constant of the way out, in seconds; `closes` is what the palette says of a silence. */
+export const fadeOf = (how: Closing, closes: number) => (how === 'rings' ? 0.55 : how === 'leaves' ? 0.13 : closes);
+
+const BRIGHTEST = [9000, 6000] as const;
+/** The lid of a note with a `bright` body: a filter in front of `to`, or `to` itself. Hand it to `run` with the last source. */
+export const underLid = (kit: InstrumentKit, to: AudioNode, { midi, body }: Note, start: number): AudioNode => {
+  if (!body?.bright) return to;
+  const [first, settled] = body.bright.map((times, moment) => Math.min(BRIGHTEST[moment], midiToHz(midi) * times));
+  const lid = kit.context.createBiquadFilter();
+  lid.type = 'lowpass';
+  lid.Q.value = 0.4;
+  lid.frequency.setValueAtTime(first, start);
+  lid.frequency.setTargetAtTime(settled, start + (body.attack ?? 0), body.settle);
+  lid.connect(to);
+  return lid;
+};
+/** Air that begins with the note and is gone with it, from the one noise everybody shares. `speed`: another one is another breath. */
+export const breathe = (kit: InstrumentKit, to: AudioNode, air: Air, level: number, start: number, end: number, speed = 1) => {
+  const { context } = kit;
+  const seconds = end - start;
+  const source = context.createBufferSource();
+  const band = context.createBiquadFilter();
+  const volume = context.createGain();
+  source.buffer = kit.noise;
+  source.loop = true;
+  source.playbackRate.value = speed;
+  band.type = 'bandpass';
+  band.frequency.value = air.hertz;
+  band.Q.value = air.q;
+  const top = level * air.peak;
+  const up = Math.min(air.rises, seconds * 0.25);
+  const goes = Math.min(air.goes, seconds * 0.2);
+  volume.gain.setValueAtTime(0, start);
+  volume.gain.linearRampToValueAtTime(top, start + up);
+  const stays = top * Math.max(1e-3, air.stays);
+  volume.gain.exponentialRampToValueAtTime(stays, start + Math.max(up * 1.5, Math.min(air.settles, seconds * 0.6)));
+  volume.gain.setValueAtTime(stays, end - goes);
+  volume.gain.linearRampToValueAtTime(0, end);
+  source.connect(band).connect(volume).connect(to);
+  kit.run(source, start, end, [band, volume]);
+};
+
 export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit => {
   const playing = new Set<AudioScheduledSourceNode>();
   const waves = new Map<string, PeriodicWave>();
   const standing: AudioNode[] = [];
+  const tides = new Map<number, OscillatorNode>();
   const noise = context.createBuffer(1, Math.round(context.sampleRate * 2), context.sampleRate);
   const samples = noise.getChannelData(0);
   // The same noise every time, so that two renders of a song are the same song.
@@ -129,6 +194,15 @@ export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit =>
       }
       return wave;
     },
+    tide(hertz) {
+      let tide = tides.get(hertz);
+      if (!tide) {
+        tides.set(hertz, (tide = context.createOscillator()));
+        tide.frequency.value = hertz;
+        tide.start();
+      }
+      return tide;
+    },
     hush(at) {
       for (const source of playing) source.stop(at);
     },
@@ -137,6 +211,11 @@ export const createInstrumentKit = (context: BaseAudioContext): InstrumentKit =>
       for (const source of playing) source.stop(now);
       playing.clear();
       waves.clear();
+      for (const tide of tides.values()) {
+        tide.stop();
+        tide.disconnect();
+      }
+      tides.clear();
       for (const node of standing.splice(0)) node.disconnect();
     }
   };

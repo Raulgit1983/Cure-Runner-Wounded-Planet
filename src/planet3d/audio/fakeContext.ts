@@ -109,12 +109,12 @@ export class FakeNode {
 
 /** Something the music asked its band for. */
 export interface Asked {
-  role: 'lead' | 'memory' | 'heart' | 'bass' | 'figure' | 'bell' | 'cue' | 'brush' | 'pad' | 'palette' | 'rest';
+  role: 'lead' | 'memory' | 'heart' | 'bass' | 'figure' | 'bell' | 'cue' | 'brush' | 'pad' | 'palette' | 'rest' | 'answer' | 'exit';
   at: number;
   seconds?: number;
   midi?: number;
   midis?: readonly number[];
-  /** Brush, cue, movement of the pad, or world. */
+  /** Brush, cue, movement of the pad, world, or what the answer does. */
   kind?: string;
   level?: number;
   far?: boolean;
@@ -227,6 +227,8 @@ export const recordVoices = (voices: Voices, context: FakeContext): Voices => {
     cue: listen(voices.cue, (at, kind, midi, level) => ({ role: 'cue', at, kind, midi, level })),
     rest: listen(voices.rest, (at, seconds) => ({ role: 'rest', at, seconds })),
     brush: listen(voices.brush, (at, kind, level) => ({ role: 'brush', at, kind, level })),
+    answer: listen(voices.answer, (at, kind) => ({ role: 'answer', at, kind })),
+    exit: listen(voices.exit, (at, until, midi) => ({ role: 'exit', at, seconds: until - at, midi })),
     palette: listen(voices.palette, (kind) => ({ role: 'palette', at: context.currentTime, kind })),
     pad: {
       ...pad,

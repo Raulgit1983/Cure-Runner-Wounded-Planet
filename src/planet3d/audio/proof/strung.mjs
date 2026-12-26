@@ -220,7 +220,7 @@ if (!wanted.length || wanted.includes('ensemble')) {
     at: 0.1 + i * bar, midis: chords[i % 4], how: i % 8 < 4 ? 'bow' : 'glide', light: i / 15, open: i === 0
   }));
   const end = 0.1 + 16 * bar;
-  steps.push({ at: end, close: true });
+  steps.push({ at: end, close: 'rings' });
   const { data, nodes, sources } = await ask('renderPad', steps, end + 4);
   const mono = Float32Array.from({ length: data.length / 2 }, (_, i) => (data[i * 2] + data[i * 2 + 1]) / 2);
   const level = (x, from, to) => Math.sqrt(x.slice(from * RATE, to * RATE).reduce((sum, v) => sum + v * v, 0) / ((to - from) * RATE));
