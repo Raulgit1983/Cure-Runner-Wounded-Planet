@@ -141,26 +141,29 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
    * has one dash per step of the scale: the higher, the more dashes. The lines
    * of the staff over the path are the same ribbon, lying down and whole: those
    * come with a negative strength at the far end and theirs at the near one.
+   * Once the sky is bright they get an ink line on both sides, as the notes do.
    */
   const thread = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-note-thread',
       side: DoubleSide,
       defines: { RADIUS: PLANET_RADIUS.toFixed(1) },
+      uniforms: { uProgress: uniforms.uProgress },
       transparent: true,
       depthWrite: false,
       vertexShader: /* glsl */ `
-        attribute vec4 aFoot; attribute vec4 aHead;
-        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine;
+        uniform float uProgress; attribute vec4 aFoot; attribute vec4 aHead;
+        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine; varying float vInked;
         void main() {
           float line = step(aHead.w, 0.0);
+          vInked = line * smoothstep(0.62, 0.84, uProgress);
           vec3 foot = (modelMatrix * vec4(aFoot.xyz, 1.0)).xyz;
           vec3 head = (modelMatrix * vec4(aHead.xyz, 1.0)).xyz;
           vec3 at = mix(foot, head, position.y);
           vec3 look = cameraPosition - at;
           float away = length(look);
           vec3 side = normalize(cross(head - foot, look));
-          at += side * position.x * mix(max(0.03, away * 0.0032), max(0.016, away * 0.0016), line);
+          at += side * position.x * mix(max(0.03, away * 0.0032), max(0.016, away * 0.0016) * (1.0 + 1.6 * vInked), line);
           // Counted from the ground, also where the thread starts on a ledge.
           vHigh = mix(length(aFoot.xyz) - RADIUS, aFoot.w, position.y);
           vStrength = mix(aHead.w, mix(aFoot.w, -aHead.w, position.y), line);
@@ -169,14 +172,15 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine;
+        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine; varying float vInked;
         void main() {
           float step_ = (vHigh - 0.62) / 0.26;
           float along = abs(fract(step_) - 0.5) * 2.0;
           float dash = smoothstep(0.86, 0.62, along);
           dash = mix(1.0, dash, step(0.0, step_) * vFine);
-          float edge = 1.0 - smoothstep(0.55, 1.0, abs(vAcross));
-          gl_FragColor = vec4(1.0, 0.95, 0.86, 0.5 * dash * edge * vStrength);
+          float edge = 1.0 - smoothstep(mix(0.55, 0.8, vInked), 1.0, abs(vAcross));
+          float ink = vInked * smoothstep(0.28, 0.5, abs(vAcross));
+          gl_FragColor = vec4(mix(vec3(1.0, 0.95, 0.86), vec3(0.10, 0.06, 0.09), ink), (0.5 + 0.35 * vInked) * dash * edge * vStrength);
         }`
     })
   );
