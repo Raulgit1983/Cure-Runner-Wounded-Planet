@@ -6,6 +6,7 @@ import { FIXED_STEP } from '../../content/worldConfig';
 import { createAutopilot } from '../../game/autopilot';
 import { midiOf, phraseBeats, soundingOf, valueOf } from '../../game/notation';
 import { createRunModel } from '../../game/runModel';
+import { stretchOf } from '../../run/ending';
 import { endingOf } from '../../scores/fourSongs';
 import { createSongMemory } from '../../scores/songMemory';
 import { songs } from '../../scores/songs';
@@ -91,9 +92,14 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
   const secondsOf = (beat: number) => time + ((beat - beats) * 60) / score.bpm;
   let begun = false;
   let waits = 0;
+  /** He meets what he was looking for on the last note: from there on the clock no longer follows his feet. */
+  let meet = Number.POSITIVE_INFINITY;
+  let met = false;
+  const tempo = () => (met ? score.bpm : model.tempo);
   const begin = () => {
     begun = true;
     model.begin();
+    meet = stretchOf(model.course).meet;
     careless = model.course.start + between(ATTENTIVE);
     music.begin(model.course.start, memory);
   };
@@ -148,7 +154,7 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
     step() {
       if (!begun) begin();
       time += FIXED_STEP;
-      beats += (FIXED_STEP * (model.phase === 'finale' ? score.bpm : model.tempo)) / 60;
+      beats += (FIXED_STEP * tempo()) / 60;
       if (waits > 0 && (waits -= FIXED_STEP) <= 0) begin();
       if (player === 'child' && story.laps === 1 && beats > model.course.start + STARTS_OVER.entry * phraseBeats(score) + STARTS_OVER.beat) {
         startOver();
@@ -187,11 +193,10 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
           }
         }
         if (event.type === 'passed' && event.phrase.written) memory.passed(event.phrase.written);
-        if (event.type === 'finale') {
-          const start = (Math.ceil(beats / score.meter) + 1) * score.meter;
+        if (event.type === 'complete') {
+          const start = stretchOf(model.course).theme;
           const ending = memory.ending();
           music.finale(start, ending);
-          music.cue('found');
           self.finaleAt = secondsOf(start);
           const last = ending[ending.length - 1];
           self.seconds = secondsOf(start + last.beat + last.beats + TAIL_BEATS);
@@ -204,9 +209,13 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
           }
         }
       }
+      if (!met && beats >= meet) {
+        met = true;
+        music.cue('found');
+      }
     },
     frame(at) {
-      music.frame({ time: at, beats, tempo: model.phase === 'finale' ? score.bpm : model.tempo, light: Number.isFinite(self.seconds) ? 1 : model.light });
+      music.frame({ time: at, beats, tempo: tempo(), light: Number.isFinite(self.seconds) ? 1 : model.light });
     }
   };
   return self;
