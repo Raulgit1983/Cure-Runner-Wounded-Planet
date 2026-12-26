@@ -103,6 +103,15 @@ por él solo en la medida en que esa frase los cubre.
   rompa el teléfono. Sus mejoras están aplicadas (la pasada final sin `isnan`, la prueba
   más estricta, el alfa de la columna de luz, la sombra).
 
+## La subida
+
+Raúl, 26 de diciembre: «Si va a tardar mucho publica lo que hay». El arreglo y la sombra
+fueron a `main` ese día, sin el sonido del salto y del choque, que seguía en
+construcción. Antes de subir, el juego ya construido (el mismo que construye el
+despliegue) se sirvió bajo su ruta de la web y se jugó solo con toques desde la primera
+página hasta «El planeta aún respira.»: sin errores de página, sin peticiones fallidas y
+sin pedir nada a otro servidor.
+
 ## Para quien siga
 
 - `window.__planet3d.light()` (solo en build de desarrollo) mide lo que la escena escribió

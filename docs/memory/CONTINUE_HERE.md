@@ -8,10 +8,13 @@ causa (operaciones de sombreador sin definir que en Metal dan «no es un número
 arreglo en dos capas, lo comprobado y lo que nadie ha podido comprobar (no hay iPhone
 aquí) están en [december-2026/iphone-whiteout.md](december-2026/iphone-whiteout.md).
 
-- El arreglo está en la rama `claude/keen-keller-vv7m60`. **No está en `main`**: la subida
-  autorizada fue una sola y ya se usó. Raúl lo probó en su iPhone desde la página privada
-  («Se ve muy bien») y, a la pregunta de si subirlo ya, respondió «Espera a que esté el
-  sonido»: sube junto con el salto y el choque, cuando estén y él lo diga.
+- Raúl lo probó en su iPhone desde la página privada («Se ve muy bien»). A la pregunta de
+  si subirlo ya respondió primero «Espera a que esté el sonido» y poco después «Si va a
+  tardar mucho publica lo que hay». El sonido del salto y del choque iba a tardar más de
+  una hora, así que **el arreglo del iPhone y la sombra se subieron a `main` el 26 de
+  diciembre** con esa palabra. **Si lees esto en `main`, esa subida se hizo.** Fue otra
+  subida única, de esto y nada más: el salto y el choque no van en ella y esperan su
+  propia palabra.
 - Regla nueva para todo sombreador de `src/planet3d`: nada sin definir (la vigila
   `render/shaderRules.test.ts`).
 - El mismo día Raúl pidió que **el salto tenga su instrumento** (el gesto de la cuíca, un
