@@ -18,7 +18,7 @@ const listening: Mood = {
 };
 const awake: Mood = {
   ...listening,
-  skyTop: '#132a5c', skyMid: '#1f4d78', skyLow: '#3f8a8a', skyGlow: '#a8605a', cloud: '#5f9c96',
+  skyTop: '#132a5c', skyMid: '#1f4d78', skyLow: '#3f8a8a', skyGlow: '#4d9a94', cloud: '#5f9c96',
   key: '#dff0dc', keyIntensity: 0.95, rim: '#ffbe86', rimIntensity: 0.95, fillSky: '#4f8a86', fillGround: '#33304a', atmosphere: '#8ff0cf'
 };
 

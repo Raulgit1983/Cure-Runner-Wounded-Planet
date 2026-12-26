@@ -19,7 +19,7 @@ export interface QualitySettings {
   /** Fraction of the drawing buffer given to the bloom pass (it halves again). */
   bloomScale: number;
   particles: number;
-  /** Passed to the world: 0 = everything, 1 = no ink on small plants, 2 = no extras. */
+  /** Passed to the world: 0 = everything; 1 = no ink on small plants, one layer of strokes, no hero in the slate; 2 = also no extras and no hero in the mirrors. */
   detail: 0 | 1 | 2;
 }
 

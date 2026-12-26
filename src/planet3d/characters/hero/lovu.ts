@@ -25,7 +25,7 @@ export const createLovu = (): HeroModel => {
   // Red from the lower left, sun from the upper right: his signature.
   toy.facesLens = true;
   hangFrom(toy, parts, 'body');
-  toy.block(body, 8, washed('#ea4f20', '#ffa51a', '#ffc645', (p) => 0.6 + p.x * 0.72 + p.y * 0.62));
+  toy.block(body, 8, washed('#e0482c', '#ffa51a', '#ffc645', (p) => 0.42 + p.x * 0.66 + p.y * 0.82));
 
   const hornPaint = (t: number, theta: number) => mixInk('#93a00c', '#e6ec14', t * 0.9 + 0.35 + Math.cos(theta) * 0.35);
   toy.glow = 1;

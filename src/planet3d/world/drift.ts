@@ -24,7 +24,8 @@ import { MOON_DIRECTION } from './sky';
 /**
  * Teal shards from Moonlight Mountain, in three depths of air. They slide past
  * at a small share of the ground's speed: the sky moves, and it is far away.
- * They live in front of the running camera, never in the path or the moon.
+ * Only the opening shows them. Beside the path they looked like something to
+ * catch, and they passed over Tiburoncin and the staff.
  */
 interface ShardBand {
   depth: number;
@@ -133,7 +134,10 @@ const createShards = (uniforms: WorldUniforms, disposer: Disposer) => {
   const euler = new Euler();
   return {
     node,
-    update(time: number, distance: number, calm: boolean) {
+    update(time: number, distance: number, calm: boolean, opening: number) {
+      const shown = smoothstep(0.05, 0.45, opening);
+      node.visible = shown > 0;
+      if (!node.visible) return;
       for (const { mesh, members } of kinds) {
         for (let slot = 0; slot < members.length; slot += 1) {
           const shard = members[slot];
@@ -151,7 +155,7 @@ const createShards = (uniforms: WorldUniforms, disposer: Disposer) => {
             .addScaledVector(RIGHT, across * band.depth);
           place.y += up * band.depth;
           euler.set(0, calm ? shard.phase : shard.phase + time * shard.spin, shard.lean, 'ZYX');
-          matrix.compose(place, turn.setFromEuler(euler), scale.setScalar(shard.size * smoothstep(REACH, REACH * 0.9, Math.abs(across))));
+          matrix.compose(place, turn.setFromEuler(euler), scale.setScalar(shard.size * shown * smoothstep(REACH, REACH * 0.9, Math.abs(across))));
           mesh.setMatrixAt(slot, matrix);
         }
         mesh.instanceMatrix.needsUpdate = true;
@@ -164,7 +168,7 @@ export interface Drift {
   readonly node: Group;
   /** Share of the fireflies that is drawn, from the quality ladder. */
   setDensity(share: number): void;
-  update(time: number, travel: number, reducedMotion: boolean): void;
+  update(time: number, travel: number, reducedMotion: boolean, opening: number): void;
 }
 
 const FIREFLIES = 90;
@@ -229,7 +233,8 @@ export const createDrift = (
             float halo = exp(-r * r * 6.0) * smoothstep(1.0, 0.6, r);
             vec3 gold = vec3(1.0, 0.74, 0.32);
             vec3 green = vec3(0.62, 1.0, 0.55);
-            vec3 tone = mix(gold, green, step(0.72 - uProgress * 0.2, vTone));
+            // Green, as the sparks that leave the planet in his drawing; some are gold.
+            vec3 tone = mix(gold, green, step(0.50 - uProgress * 0.2, vTone));
             gl_FragColor = vec4((tone * halo * 0.42 + mix(tone, vec3(1.0), 0.5) * heart * 1.25) * vPower, 1.0);
           }
         `
@@ -251,10 +256,10 @@ export const createDrift = (
     setDensity(share) {
       geometry.setDrawRange(0, Math.round(FIREFLIES * share));
     },
-    update(time, travel, reducedMotion) {
+    update(time, travel, reducedMotion, opening) {
       local.uDrift.value = travel * PLANET_RADIUS;
       local.uCalm.value = reducedMotion ? 1 : 0;
-      shards.update(time, travel * PLANET_RADIUS, reducedMotion);
+      shards.update(time, travel * PLANET_RADIUS, reducedMotion, opening);
     }
   };
 };

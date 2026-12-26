@@ -20,7 +20,7 @@ import { createForestPlan, directionOf, shiftForGoal, type Spot, type TreeKind }
 import { moods } from './skin';
 import { poseTree, wrapAngle } from './treePose';
 import { createEyeTree, createGreatTree, createMushroomTree, type TreeShape } from './trees';
-import { BULB, createFungi, createLantern, createLeaf, createRoot, createSpears, createSprout } from './undergrowth';
+import { BULB, createGlade, createLantern, createLeaf, createRoot, createSpears, createSprout } from './undergrowth';
 import { breathing, createYawn, longYawn, springy } from './yawns';
 import type { ToyBuilder } from '../../render/toy';
 
@@ -33,14 +33,16 @@ export interface ForestWorld extends World {
 /**
  * Where the great tree that yawns at the end stands, from the last bar line. In
  * the shot of the whole world that is up on the left, facing us; the next great
- * tree is then the one waiting on the horizon while he arrives.
+ * tree is then the one waiting on the horizon while he arrives. Between the two
+ * there is only sky behind what he finds: no eye tree looks through the ring.
  */
-const GOAL_AHEAD = -0.8;
+const GOAL_AHEAD = -1.13;
 /** Radians ahead at which a great tree notices him: early, so its yawn is whole while its mouth is in the picture. */
 const MEETING = 0.83;
 const WAVE_SPEED = 1.5;
-/** How far the small plants stretch towards the top of the picture, 0..1. */
+/** How far the small plants stretch towards the top of the picture, 0..1, and the small trees, which show their trunk. */
 const LIFT = 0.62;
+const LIFT_TREE = 0.84;
 const TREE_KINDS: readonly TreeKind[] = ['great', 'eye', 'mushroom'];
 const DEGREE = Math.PI / 180;
 /** The valleys of the forest, a little more than their depth. */
@@ -74,6 +76,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   const earth = new Mesh(earthGeometry, disposer.add(createGroundMaterial(uniforms, forest)));
   const earthArc = windowed(earthGeometry);
   earth.frustumCulled = false;
+  earth.renderOrder = -2;
   const halo = new Mesh(
     disposer.add(new IcosahedronGeometry(PLANET_RADIUS * 1.22, 4)),
     disposer.add(
@@ -131,21 +134,21 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     return { place, direction, ball, phase: spot.phase };
   };
 
-  const glades = plan.glades.map((spot) => growOn(spot, 0.2, 1.55, 'free'));
+  const glades = plan.glades.map((spot) => growOn(spot, 0.2, 1.55, 'camera'));
   const sprouts = plan.sprouts.map((spot) => ({ ...growOn(spot, 0.45, 0.75, 'camera'), kind: spot.kind }));
   const spears = plan.spears.map((spot) => growOn(spot, 0.7, 1, 'free'));
   const roots = plan.roots.map((spot) => growOn(spot, 0, 2.6, 'free', 0.05));
   const leaves = plan.leaves.map((spot) => growOn(spot, 0, 0.3, 'free', 0));
 
   const threads = createFlock(ground, disposer, { body: createThreadGeometry() }, glades.length, disposer.add(createThreadMaterial(uniforms)), null);
-  for (const mesh of threads.meshes) mesh.renderOrder = 1;
-  const fungi = toyFlock(ground, createFungi(), 'plant', glades.length, 0.014, 0.9);
+  for (const mesh of threads.meshes) mesh.renderOrder = -1;
+  const groves = toyFlock(ground, createGlade(), 'plant', glades.length, 0.014, 0.9);
   const bulbs = toyFlock(ground, createSprout(), 'plant', sprouts.length, 0.014, 0.9);
   const lanterns = toyFlock(ground, createLantern(), 'plant', sprouts.length, 0.014, 0.9);
   const grass = toyFlock(ground, createSpears(), 'spear', spears.length, 0.014, 0.7);
   const rootFlock = toyFlock(ground, createRoot(), 'still', roots.length, 0.018, 0.7);
   const leafFlock = toyFlock(ground, createLeaf(), 'still', leaves.length, 0, 0.9);
-  const small = [fungi, bulbs, lanterns, grass, rootFlock];
+  const small = [groves, bulbs, lanterns, grass, rootFlock];
 
   // ------------------------------------------------------------------ trees
   const shapes: Record<TreeKind, TreeShape> = { great: createGreatTree(), eye: createEyeTree(), mushroom: createMushroomTree() };
@@ -256,7 +259,6 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   const hero = new Vector3(0, PLANET_RADIUS + 1, 0);
   const tall = new Vector3();
   const lifted = new Vector3();
-  let lift = 0;
   let cos = 1;
   let sin = 0;
 
@@ -308,10 +310,10 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   };
 
   /**
-   * Seen from above a mushroom is only a ball, so the small ones stretch a
+   * Seen from above a small tree is only its crown, so the small ones stretch a
    * little towards the top of the picture, as plants do towards the light.
    */
-  const stretch = (from: Matrix4) => {
+  const stretch = (from: Matrix4, lift: number) => {
     const e = matrix.copy(from).elements;
     const long = tall.set(e[4], e[5], e[6]).length();
     tall.multiplyScalar((1 - lift) / long).addScaledVector(lifted, lift).setLength(long).toArray(e, 4);
@@ -322,7 +324,8 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     // The top of the picture, as the turning ground sees it.
     lifted.setFromMatrixColumn(matrixWorld, 1);
     lifted.set(lifted.x * cos + lifted.y * sin, lifted.y * cos - lifted.x * sin, lifted.z);
-    lift = LIFT * (1 - away);
+    const lift = LIFT * (1 - away);
+    const liftTree = LIFT_TREE * (1 - away);
     // From far away their outlines would only be noise.
     const near = position.length() < INKED_WITHIN;
     for (const flock of small) flock.setInk(detail < 1 && near);
@@ -333,7 +336,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       const glade = glades[i];
       if (!sightOnGround.sees(glade.ball)) continue;
       const light = lights[i];
-      fungi.push(stretch(glade.place), springy(light), 0, glade.phase, 0);
+      groves.push(stretch(glade.place, liftTree), springy(light), 0, glade.phase, 0);
       if (light > 0.01) threads.push(glade.place, light, glade.phase, 0, 0);
     }
     for (let i = 0; i < sprouts.length; i += 1) {
@@ -341,7 +344,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       if (!sightOnGround.sees(sprout.ball)) continue;
       const wide = Math.max(0, open[i]);
       // Asleep it hangs its head; it lifts it when it wakes.
-      stretch(sprout.place).multiply(droop.makeRotationX((1 - Math.min(1.2, wide)) * 0.24));
+      stretch(sprout.place, lift).multiply(droop.makeRotationX((1 - Math.min(1.2, wide)) * 0.24));
       (sprout.kind === 0 ? bulbs : lanterns).push(matrix, wide, nod[i], sprout.phase, 0);
       if (sprout.kind === 0) {
         const tall = (0.55 + 0.45 * wide) * (1 + 0.1 * nod[i]);

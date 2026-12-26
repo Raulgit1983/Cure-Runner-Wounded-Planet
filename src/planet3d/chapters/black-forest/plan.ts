@@ -28,8 +28,8 @@ export const PATH_CLEARANCE = 1.6;
 /** Beside the path, on the player's side, nothing may be taller than this. */
 export const LOW_GROWTH = 0.95;
 
-/** A group of fungi of size 1 is this tall. */
-export const FUNGI_HEIGHT = 0.81;
+/** A group of small trees of size 1 is this tall. */
+export const GLADE_HEIGHT = 0.82;
 
 export const directionOf = ({ angle, latitude }: Pick<Spot, 'angle' | 'latitude'>): Direction => [
   Math.sin(angle) * Math.cos(latitude),
@@ -88,7 +88,7 @@ const GROUP: ReadonlyArray<[TreeKind, number, number, number]> = [
 export const TREE_GROUPS = 4;
 
 export interface ForestPlan {
-  /** One per light of the world: fungi and the threads under them. */
+  /** One per light of the world: small bent trees and the light under them. */
   glades: readonly Spot[];
   /** Index of the glade that breathes in the opening shot. */
   heart: number;
@@ -106,8 +106,8 @@ export const createForestPlan = (): ForestPlan => {
   const heart: Spot = { angle: 278 * DEGREE, latitude: 24 * DEGREE, size: 1.9, turn: 0, phase: 0 };
   const glades: Spot[] = [heart];
   for (const [count, latitudes, sizes, room] of [
-    [32, [13, 23], [0.8, 1.15], 1.7],
-    [22, [29, 43], [1.05, 1.5], 2],
+    [16, [13, 23], [0.85, 1.15], 1.7],
+    [12, [29, 43], [1.05, 1.5], 2],
     [16, [-13, -19], [0.8, 1.05], 1.7],
     [10, [52, 72], [1.5, 2], 2.4],
     [7, [-52, -72], [1.5, 2], 2.4]
@@ -141,7 +141,8 @@ export const createForestPlan = (): ForestPlan => {
     ...ring(random, 46, [-10.5, -13.5], [0.72, 1.05], small, 0.5),
     ...ring(random, 30, [-17, -24], [1.1, 1.6], small, 0.6),
     ...ring(random, 34, [10.5, 13], [0.42, 0.56], small, 0.45),
-    ...ring(random, 26, [24, 46], [0.6, 0.95], small, 0.8),
+    ...ring(random, 30, [15, 24], [0.42, 0.6], small, 0.75),
+    ...ring(random, 34, [25, 46], [0.6, 0.95], small, 0.8),
     ...ring(random, 16, [50, 76], [1, 1.5], small, 0.8)
   ];
   const roots = [

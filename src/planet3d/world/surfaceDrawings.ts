@@ -1,6 +1,7 @@
 import { CanvasTexture, Color, SRGBColorSpace } from 'three';
 import type { PlanetPalette } from '../content/worldConfig';
 import { between, createRandom, type Random } from '../core/random';
+import { roundedBox } from '../core/roundedBox';
 import { GeometryBuilder } from '../render/GeometryBuilder';
 import { directionFrom, PLASTER, PLASTER_SPOTS, type PlanetLayout } from './planetLayout';
 import { tangentFrame, toVector, wrap, type TangentFrame } from './surface';
@@ -319,7 +320,7 @@ export const createBandageTexture = (palette: PlanetPalette) => {
   const random = createRandom(19);
   const shape = (inset: number) => {
     context.beginPath();
-    context.roundRect(inset, inset, 768 - inset * 2, 256 - inset * 2, 112 - inset);
+    roundedBox(context, inset, inset, 768 - inset * 2, 256 - inset * 2, 112 - inset);
   };
   shape(10);
   context.fillStyle = palette.bandage;

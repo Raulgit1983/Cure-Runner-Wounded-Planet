@@ -239,7 +239,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           }
           // Asleep: the same crystal behind smoke. Awake: Mateo's lilac, blue and mint.
           vec3 grey = vec3(dot(vColour, vec3(0.3, 0.59, 0.11)));
-          vec3 asleep = mix(grey, vColour, 0.7) * vec3(0.36, 0.45, 0.48);
+          vec3 asleep = mix(grey, vColour, 0.7) * vec3(0.40, 0.44, 0.56);
           vec3 awake = vColour * mix(vec3(0.74, 0.97, 0.88), vec3(1.02, 0.98, 1.10), smoothstep(0.1, 0.8, vAlong));
           awake *= mix(vec3(1.0), vec3(1.16, 0.95, 1.14), smoothstep(0.42, 0.95, uProgress));
           vec3 albedo = mix(asleep, awake, lit) * (1.06 - marks.x * 0.30);

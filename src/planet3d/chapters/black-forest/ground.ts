@@ -121,7 +121,7 @@ export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUnif
       }`
   });
 
-/** A patch lying on the curve of the ground: living threads around the fungi. */
+/** A patch lying on the curve of the ground: thin roots under the small trees, and the light they stand in. */
 export const createThreadGeometry = () => {
   const around = 20;
   const positions = [0, 0.03, 0];
@@ -144,7 +144,10 @@ export const createThreadGeometry = () => {
   return geometry;
 };
 
-/** aTrait: x how awake, y phase, z nod. Threads grow outwards with the light. */
+/** aTrait: x how awake, y phase, z nod. They grow outwards with the light.
+ * Quiet on purpose: nothing on the ground may be brighter than the path. */
+// Laid on the earth before anything that grows is drawn, so its light never lies
+// over a trunk: that is why it does not call itself transparent.
 // In the shader, from top to bottom:
 // - Judged a little nearer than it is, so a small hill never cuts it.
 // - Constant width on the ground, thinner towards the end.
@@ -152,13 +155,12 @@ export const createThreadGeometry = () => {
 export const createThreadMaterial = (uniforms: WorldUniforms) =>
   new ShaderMaterial({
     name: 'forest-threads',
-    transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -8,
     blending: AdditiveBlending,
-    uniforms: { uDetail: uniforms.uDetail, uPatina: uniforms.uPatina, uPulse: uniforms.uPulse, uTime: uniforms.uTime, uGlowTone: { value: new Color(GLOW) } },
+    uniforms: { uDetail: uniforms.uDetail, uPatina: uniforms.uPatina, uPulse: uniforms.uPulse, uTime: uniforms.uTime, uGlowTone: { value: new Color('#6fcdb4') } },
     vertexShader: /* glsl */ `
       attribute vec4 aTrait; varying vec2 vAt; varying vec4 vTrait;
       void main() {
@@ -182,11 +184,11 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
         float turn = atan(vAt.y, vAt.x) / 6.2831853 + 0.5;
         float reach = clamp(vTrait.x, 0.0, 1.0) * 1.05;
         float grown = smoothstep(reach, reach - 0.28, r) * smoothstep(0.02, 0.2, vTrait.x);
-        float lines = threads(turn, r, 7.0, vTrait.y) + threads(turn, r, 13.0, vTrait.y + 0.4) * smoothstep(0.34, 0.5, r) * 0.7;
+        float lines = threads(turn, r, 7.0, vTrait.y) * smoothstep(0.78, 0.25, r);
         float grain = 0.55 + 0.6 * texture2D(uDetail, vAt * 0.6 + vTrait.y).r;
         float walk = exp(-pow((r - (1.0 - uPulse) * 1.1) * 5.0, 2.0)) * 0.55;
         float wash = exp(-r * r * 5.5) * 0.24 + exp(-r * r * 26.0) * 0.18;
-        float power = grown * (lines * grain * (0.40 + walk) + wash * grain) + vTrait.z * exp(-r * r * 7.0) * 0.25;
+        float power = grown * (lines * grain * (0.10 + 0.4 * walk) + wash * grain * 0.8) + vTrait.z * exp(-r * r * 7.0) * 0.25;
         gl_FragColor = vec4(uGlowTone * power * smoothstep(1.0, 0.8, r), 1.0);
       }`
   });

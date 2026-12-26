@@ -73,8 +73,9 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
       void main() {
         vec3 colour = texture2D(tDiffuse, vUv).rgb;
         if (uTilt > 0.0) {
-          // Miniature look: only the very top and bottom fall out of focus.
-          float away = smoothstep(0.30, 0.52, abs(vUv.y - 0.50));
+          // Miniature look: the ground nearest to us falls out of focus. Never the
+          // top: Tiburoncin flies there, and a high jump ends there.
+          float away = smoothstep(0.30, 0.52, 0.50 - vUv.y);
           float radius = away * away * uTilt;
           if (radius > 0.001) {
             vec3 sum = colour;

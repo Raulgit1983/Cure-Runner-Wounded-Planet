@@ -142,7 +142,8 @@ export const createGroundShadow = (
       castUniforms.uMap.value = texture;
     },
     update(x, z, height, strength = 1, scale = 1) {
-      const near = Math.exp(-height * 0.7);
+      // Never more than touching: over 1 the shadow would take light the picture does not have.
+      const near = Math.exp(-Math.max(0, height) * 0.7);
       const wide = 1 / Math.sqrt(squash);
       const size = options.width * scale * wide * (0.65 + 0.35 * near);
       blobUniforms.uCentre.value.set(x, 0, z);

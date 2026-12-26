@@ -181,7 +181,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           if (vKind < 0.5) {
             vec3 albedo = vColour * (1.18 + texture2D(uPatina, paper * 0.4).r * 0.34) * (1.0 - marks.x * 0.26 - fine.x * 0.12);
             // His plate is blue on the left tip and violet below.
-            albedo = mix(albedo, albedo * mix(vec3(1.16, 0.84, 1.62), vec3(0.56, 0.98, 1.74), smoothstep(-0.05, -0.32, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.95);
+            albedo = mix(albedo, albedo * mix(vec3(1.16, 0.92, 1.26), vec3(0.72, 0.98, 1.34), smoothstep(-0.05, -0.32, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.95);
             colour = pencilLight(albedo, n, view, marks) * (1.0 + 0.04 * uProgress);
             // One more face catches the moon with every quarter of light.
             float quarter = floor(vFace.x * 4.0) * 0.25 + 0.16;
@@ -190,7 +190,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             vec3 width = fwidth(vEdge) + 0.0001;
             vec3 lines = smoothstep(width * 1.9, width * 0.7, vEdge);
             float line = max(lines.x, max(lines.y, lines.z)) * (0.45 + 0.55 * smoothstep(0.1, 0.5, fine.x + 0.25));
-            vec3 ridge = mix(vec3(0.030, 0.052, 0.064), uMoonlight * 0.80, clamp(smoothstep(0.55, 1.0, uProgress) * 0.55 + reached * 0.65, 0.0, 1.0));
+            vec3 ridge = mix(vec3(0.030, 0.040, 0.076), uMoonlight * 0.80, clamp(smoothstep(0.55, 1.0, uProgress) * 0.55 + reached * 0.65, 0.0, 1.0));
             colour = mix(colour, ridge, line * 0.8);
             // The ending: light climbs both sides and gathers below the notch.
             float crest = exp(-pow((vAt.y - uClimb) * 9.0, 2.0)) * step(0.001, uClimb) * step(uClimb, 1.19);
@@ -200,7 +200,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             colour += uMoonlight * uNotch * (exp(-gap * 12.0) * 0.62 + exp(-gap * 5.0) * 0.20) * (0.85 + 0.35 * uMoonBeat);
           } else {
             float woken = clamp(smoothstep(vFace.x * 0.7, vFace.x * 0.7 + 0.25, uProgress) + reached, 0.0, 1.0);
-            vec3 albedo = vColour * mix(vec3(0.40, 0.50, 0.53), vec3(0.98), woken) * (1.0 - marks.x * 0.28);
+            vec3 albedo = vColour * mix(vec3(0.42, 0.47, 0.60), vec3(0.98), woken) * (1.0 - marks.x * 0.28);
             colour = pencilLight(albedo, n, view, marks);
             float bar = abs(fract((vAt.x + vAt.y * 0.7) * 3.1 + vFace.x) - 0.5);
             if (vKind > 1.5) colour += (uSkyGlow * 0.4 + 0.3) * smoothstep(0.07, 0.05, bar) * (0.05 + 0.18 * woken);

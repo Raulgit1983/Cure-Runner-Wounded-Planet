@@ -3,24 +3,25 @@ import type { MoodTrack } from '../../contracts';
 import type { Mood } from '../../content/worldConfig';
 
 /**
- * The colours of Moonlight Mountain. Asleep it is the teal night of the painted
- * plate; awake it becomes the violet of the one Mateo coloured himself.
+ * The colours of Moonlight Mountain: the sheet Mateo coloured himself. Blue and
+ * violet pencil over the whole sky and the mountain, pale lilac crystals, and
+ * green only on their edges. Asleep it is the same night, with less light.
  */
 const sleeping: Mood = {
-  skyTop: '#1b2e31', skyMid: '#395054', skyLow: '#577475', skyGlow: '#728f8c', cloud: '#7ea29f',
-  key: '#d6e6e2', keyIntensity: 0.9, rim: '#e8ddc9', rimIntensity: 0.7,
-  fillSky: '#64817f', fillGround: '#1b2e31', atmosphere: '#8fc4c0', moon: '#fbfff6', stars: 0.8,
-  shadowTint: '#ecfffa', lightTint: '#fffdf2'
+  skyTop: '#232c5c', skyMid: '#3c4f86', skyLow: '#6680ac', skyGlow: '#8a9cc8', cloud: '#8a86c4',
+  key: '#d6e0f2', keyIntensity: 0.9, rim: '#e8ddc9', rimIntensity: 0.7,
+  fillSky: '#6275a4', fillGround: '#1c2446', atmosphere: '#93a6de', moon: '#fbfff6', stars: 0.8,
+  shadowTint: '#f0f1ff', lightTint: '#fffdf4'
 };
 const waking: Mood = {
   ...sleeping,
-  skyTop: '#21405a', skyMid: '#3f6f7c', skyLow: '#7ea29f', skyGlow: '#c1dedb', cloud: '#b5d3cd',
-  key: '#e4f4ee', keyIntensity: 0.95, rimIntensity: 0.9, fillSky: '#7ea29f', fillGround: '#2d3d43', stars: 0.6
+  skyTop: '#2b3470', skyMid: '#4a5ea2', skyLow: '#8093c8', skyGlow: '#c0c9ec', cloud: '#a29cda',
+  key: '#e6edfa', keyIntensity: 0.95, rimIntensity: 0.9, fillSky: '#8093c4', fillGround: '#2e355e', stars: 0.6
 };
 const awake: Mood = {
   ...waking,
-  skyTop: '#3a3f7a', skyMid: '#5f6fae', skyLow: '#adb8dd', skyGlow: '#e8ddc9', cloud: '#d5d6ec',
-  key: '#fff6e2', keyIntensity: 1, rimIntensity: 1.1, fillSky: '#92a6d0', fillGround: '#45466a', atmosphere: '#c3cff2', stars: 0.45
+  skyTop: '#38357c', skyMid: '#5558a8', skyLow: '#8c8ed0', skyGlow: '#dcc8dc', cloud: '#bcb4e6',
+  key: '#fff6e2', keyIntensity: 1, rimIntensity: 1.1, fillSky: '#8c98d0', fillGround: '#40406e', atmosphere: '#b9bff0', stars: 0.45
 };
 
 export const moods: MoodTrack = {
@@ -30,13 +31,13 @@ export const moods: MoodTrack = {
 
 export const palette = {
   /** Pencil line around everything in this world. */
-  ink: '#16232a',
+  ink: '#151a30',
   /** The plates he runs on, and the dark between them. */
-  slate: ['#35454b', '#3b4d53', '#304046', '#3f5358', '#33464f'],
-  slateEdge: '#5d7a7e',
-  slateDark: '#1b2e31',
-  /** Faces of the mountain, from the painted plate. */
-  rock: ['#3f585c', '#2d3d43', '#243a3f', '#496769', '#35454b'],
+  slate: ['#374262', '#3d4a6c', '#333c5c', '#424d74', '#383f66'],
+  slateEdge: '#6a78a4',
+  slateDark: '#1a2140',
+  /** Faces of the mountain: blue on one side, violet on the other. */
+  rock: ['#475582', '#3b3a66', '#323b60', '#515c8c', '#474574'],
   ridge: '#e8ddc9',
   /** Crystals: lilac and blue mirrors, mint and ice on their cut edges. */
   mirror: ['#9fb8d6', '#aebbe0', '#93b9cc', '#b3c9e4'],
@@ -55,3 +56,5 @@ export const heroTint: Record<PlayableCharacterId, string> = {
 };
 /** And how long his horns are: Devi's are the great ones, Divu's two small points. */
 export const heroHorn: Record<PlayableCharacterId, number> = { hero: 0.62, devi: 1, lovu: 0.72, divu: 0.42 };
+/** And their colour: only Devi's are red, like himself. */
+export const heroHornTint: Record<PlayableCharacterId, string> = { hero: '#c3d10f', devi: '#e8604a', lovu: '#c3d10f', divu: '#c3d10f' };

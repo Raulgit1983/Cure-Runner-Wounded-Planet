@@ -28,7 +28,7 @@ const ROOT = -2.15;
 const foot = new Color('#0b1b2b');
 const middle = new Color('#4f86a6');
 const point = new Color('#f4fbff');
-const stemTone = new Color('#22343d');
+const stemTone = new Color('#242b48');
 
 /** One needle of ice, cut in a few long facets. */
 const addNeedle = (builder: GeometryBuilder, random: Random, base: Vector3, tip: Vector3, radius: number, hang = 0) => {

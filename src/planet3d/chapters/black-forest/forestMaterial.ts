@@ -18,7 +18,7 @@ export const createForestUniforms = () => ({
 export type ForestUniforms = ReturnType<typeof createForestUniforms>;
 
 export const FOREST_INK = '#070b14';
-/** Light of the fungi, the threads and the lanterns. */
+/** Light under the small trees, of the threads and of the lanterns. */
 export const GLOW = '#8ff0cf';
 export const EMBER = '#ff7a22';
 
@@ -96,7 +96,7 @@ export const placeGlsl = (kind: ForestKind) => /* glsl */ `
 // In the shader, from top to bottom:
 // - Two pencils, as in his coloured sheet: dark strokes, and light ones over them.
 // - His trees are scribbled over and over, until no paper is left; blue lines run up the bark.
-// - The caps of the fungi have pale spots, so that they are mushrooms from above too.
+// - The crowns of the small ones are scribbled in the same way.
 // - The ember at the bottom of the mouth breathes; it is never a flash.
 export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUniforms, kind: ForestKind, markScale = 0.5) =>
   new ShaderMaterial({
@@ -142,7 +142,9 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
           vein = abs(fract(vMark.x * 1.1 + vein * 1.7) - 0.5);
           albedo = mix(albedo, vec3(0.016, 0.050, 0.150), vSkin.y * smoothstep(0.10, 0.03, vein) * (0.45 + 0.5 * dense.x));
           albedo *= 0.86 + 0.26 * (uPlain < 0.5 ? texture2D(uPatina, vMark * 0.11 + vTrait.w).r : 0.5);`
-            : ''
+            : kind === 'plant'
+              ? /* glsl */ `albedo *= 1.0 - vSkin.x * (0.55 * texture2D(uDetail, vMark * vec2(0.62, 0.50) + 0.17).x - 0.12);`
+              : ''
         }
         vec3 lit = pencilLight(albedo, n, view, marks);
         lit = mix(lit, albedo, 0.16);
@@ -157,14 +159,6 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
             : kind === 'plant'
               ? /* glsl */ `
           float open = clamp(vTrait.x, 0.0, 1.0);
-          if (vSkin.x > 0.5) {
-            float spot = smoothstep(0.27, 0.22, distance(vMark, vec2(0.10, 0.06)));
-            for (int i = 0; i < 5; i++) {
-              float turn = float(i) * 1.2566 + 0.5;
-              spot = max(spot, smoothstep(0.20, 0.15, distance(vMark, vec2(cos(turn), sin(turn)) * 0.66) + 0.05 * sin(float(i) * 4.0)));
-            }
-            lit = mix(lit, mix(vec3(0.20, 0.38, 0.40), vec3(0.66, 0.80, 0.64), open) * (0.34 + 0.40 * uKey), spot * 0.85);
-          }
           lit *= mix(0.72, 1.12, open);
           float front = clamp(dot(n, view), 0.0, 1.0);
           emission += mix(uGlowTone, vec3(1.0, 1.0, 0.86), 0.30 * front) * vGlow * open * (0.62 + 0.20 * uPulse + 0.6 * vTrait.y + 0.7 * vTrait.w);

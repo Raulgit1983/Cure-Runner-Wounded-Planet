@@ -8,20 +8,23 @@ import type { FoundObject, Kit } from '../../../contracts';
  */
 const PALE = '#dfe8e0';
 /** Whole height of the ring, in units. */
-const SIZE = 0.6;
+const SIZE = 0.9;
+const HALO = 3.2;
+/** On a phone held sideways he meets it in front of the eye tree: half a ring to the right it has sky behind it. */
+const SIDEWAYS = { right: SIZE * 0.62, up: SIZE * 0.12 };
 
 export const createFound = ({ disposer }: Kit): FoundObject => {
   const node = new Group();
-  const wide = 0.045;
+  const wide = 0.075;
   const ring = new TorusGeometry(SIZE / 2 - wide, wide, 10, 44);
   const body = new Mesh(disposer.add(ring), disposer.add(new MeshBasicMaterial({ color: PALE })));
   const line = new Mesh(
-    disposer.add(new TorusGeometry(SIZE / 2 - wide, wide + 0.02, 8, 44)),
+    disposer.add(new TorusGeometry(SIZE / 2 - wide, wide + 0.034, 8, 44)),
     disposer.add(new MeshBasicMaterial({ color: '#0b1420', side: BackSide }))
   );
   const power = { value: 0 };
   const halo = new Mesh(
-    disposer.add(new PlaneGeometry(2.6, 2.6)),
+    disposer.add(new PlaneGeometry(HALO, HALO)),
     disposer.add(
       new ShaderMaterial({
         name: 'forest-found-light',
@@ -34,7 +37,7 @@ export const createFound = ({ disposer }: Kit): FoundObject => {
           uniform float uPower; uniform vec3 uTone; varying vec2 vAt;
           void main() {
             float r = length(vAt);
-            float around = exp(-pow((r - ${(SIZE / 2.6).toFixed(3)}) * 5.5, 2.0)) * 0.55 + exp(-r * r * 6.0) * 0.30;
+            float around = exp(-pow((r - ${(SIZE / HALO).toFixed(3)}) * 5.5, 2.0)) * 0.34 + exp(-r * r * 6.0) * 0.16;
             gl_FragColor = vec4(uTone * around * uPower * smoothstep(1.0, 0.7, r), 1.0);
           }`
       })
@@ -52,6 +55,9 @@ export const createFound = ({ disposer }: Kit): FoundObject => {
     update(time, _seconds, camera, calm) {
       node.visible = this.shown > 0.01;
       node.quaternion.copy(camera.quaternion);
+      const aside = camera.aspect > 1.2 ? 1 : 0;
+      turning.position.set(SIDEWAYS.right * aside, SIDEWAYS.up * aside, 0);
+      halo.position.copy(turning.position);
       turning.rotation.y = calm ? 0 : Math.sin(time * 1.1) * 0.4;
       turning.rotation.x = calm ? 0 : Math.sin(time * 0.8) * 0.18;
       power.value = 0.4 + 0.6 * this.glow;
