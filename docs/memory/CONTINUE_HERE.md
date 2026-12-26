@@ -6,21 +6,36 @@ Raúl se fue a dormir y dejó a Claude a cargo: «tú encárgate de terminar tod
 nuestra parte y terminar todo lo que podamos, lo mejor posible siempre»; «no quiero
 escuchar la música sola antes, sino con el juego integrada». Sus frases y las
 decisiones tomadas están en [december-2026/journey3d-brief.md](december-2026/journey3d-brief.md)
-(«Quinto aviso»). Esta nota es el estado a las 04:40 UTC del 26; si la sesión se
+(«Quinto aviso»). Esta nota es el estado a las 08:00 UTC del 26; si la sesión se
 cortó, aquí está lo que falta.
 
-**En la rama `claude/keen-keller-vv7m60` (subido, `1c98237` o posterior; desde ahí 877 pruebas y el segundo paso del motor de sonido: la respuesta del mundo con su hueco, las tres bandas igual de fuertes, −19,9 LUFS):** el viaje
+**En la rama `claude/keen-keller-vv7m60` (subido, `59e2002` o posterior):** el viaje
 3D entero con la reunión de los amigos en la orilla, el encaje en pantallas, el pase
 de rendimiento, el motor nuevo de la banda (primer paso: paletas de timbre como
 datos; borradores A, B y C del primer planeta; un borrador para luna, bosque y
 Chomper) y **los arreglos de los cinco críticos**: cuatro áreas (`j3d/f1` a `f4`)
 comprobaron y corrigieron unos noventa hallazgos, cada una con su revisor, y están
-unidas con los seis parches que se pidieron entre sí. Puertas sobre el árbol unido:
-`npm run check` limpio, 835 pruebas, `npm run build` pasa; un recorrido por los
-botones reales, de la primera página al cartel final, sin errores de página. Trozos
-(gzip): planeta 21,97 kB, montaña 24,40, bosque 24,91, Chomper 23,25 y la reunión
-3,48 en su propio archivo (límite 25 por mundo); primer trozo de la página 16,02.
+unidas con los seis parches que se pidieron entre sí. Después entraron **el segundo
+paso del motor de sonido** (`j3d/md` hasta `780d8a3`: la respuesta del mundo con su
+hueco, las tres bandas igual de fuertes a −19,9 LUFS, `?banda=` también en la versión
+construida) y **la revisión de costuras** (`j3d/v1` a `v3`: tres revisores miraron el
+juego ya unido, encontraron 15 cosas —una grave— y tres arregladores las corrigieron,
+cada uno con su comprobador). Puertas sobre el árbol unido: `npm run check` limpio,
+884 pruebas, `npm run build` pasa; un recorrido por los botones reales, de la primera
+página al cartel final, sin errores de página. Trozos (gzip): planeta 21,97 kB,
+montaña 24,39, bosque 24,91, Chomper 22,86 y la reunión 3,47 en su propio archivo
+(límite 25 por mundo); primer trozo de la página 16,02 (no debe crecer); sonido
+compartido 31,86 (límite 36).
 Nadie ha escuchado el sonido nuevo ni lo ha probado en un teléfono de verdad.
+
+Lo que arregló la revisión de costuras: un navegador sin sonido ya no dice «no puede
+abrir el 3D» (juega en silencio, también el 2D); un iPhone anterior a iOS 15.4 abre
+el juego 2D en vez de una página oscura sin salida; tocar al ritmo sobre «Inicio» ya
+no cierra el viaje (pregunta, y la pregunta no queda bajo el mismo dedo); tras
+«Seguir» en la pausa, Chomper no puede golpear durante 1,5 s y la burbuja lo enseña;
+con el teléfono tumbado o muy corto la primera página enseña «Jugar»; Tiburoncín se
+aparta a la izquierda cuando llega un silencio; el mundo pequeño de Chomper en el
+vuelo es la orilla donde se aterriza.
 
 **Página privada de revisión (solo de Raúl):**
 <https://claude.ai/artifact/HBmKaRiG8bxjV3SjYkSwwq> — el juego completo de esta rama.
@@ -35,26 +50,25 @@ que Raúl pidió conservar.
 
 **Lo que está en marcha (ramas locales `j3d/*`, no subidas hasta que se unen):**
 
-1. *Sonido.* En `j3d/md`: segundo paso del motor (la escena de la respuesta de
-   Astra: quién golpea, quién respira, hueco para la respuesta; las tres bandas
-   también en la versión de producción con `?banda=a|b|c`), después tres
-   orquestadores (A banda de cámara, B caja de música y mecanismo, C orgánico y
-   mecánico = el camino elegido por Astra), igualar el volumen de las tres dentro
-   del juego, revisión y entrega. Mapa para el equipo:
+1. *Sonido del primer planeta.* El segundo paso del motor ya está unido. Tres
+   orquestadores afinan ahora cada banda en `j3d/pa`, `j3d/pb` y `j3d/pc` (A banda de
+   cámara, B caja de música y mecanismo, C orgánico y mecánico = el camino elegido
+   por Astra); después se igualan dentro del juego, se revisan y se entregan en
+   `j3d/md`. Mapa para el equipo:
    [december-2026/escucha/contraste-claude.md](december-2026/escucha/contraste-claude.md).
-   Dos peticiones pequeñas de los equipos de arreglos esperan a que el sonido se
-   una: en `audio/proof/render.ts` usar `noteBeat` y `songStart` de
-   `chapters/chomper/arenaSpace` (las notas de Chomper ya caen en el pulso entero),
-   y en `audio/voices.ts` un suelo de duración para la nota rápida que se toca tarde.
-2. *Costuras.* Tres revisores nuevos miran el juego ya unido (lo que se rompe donde
-   se tocan dos áreas, la imagen entera, la versión construida) y tres arregladores
-   corrigen lo confirmado en `j3d/v1` a `v3`.
-3. *Los otros mundos.* En `j3d/wm` (luna: vidrio y aliento), `j3d/wf` (bosque:
+   Dos peticiones pequeñas de los equipos de arreglos van en el encargo del
+   integrador de los otros mundos: en `audio/proof/render.ts` usar `noteBeat` y
+   `songStart` de `chapters/chomper/arenaSpace`, y un suelo de duración para la nota
+   rápida que se toca tarde. Una más, de la revisión de costuras: dar 30 s de límite
+   a la prueba «makes nothing in the middle of a run» de
+   `audio/chapterMusic.test.ts`, que con la máquina cargada pasa de 5 s (no es un
+   resultado malo, es lentitud).
+2. *Los otros mundos.* En `j3d/wm` (luna: vidrio y aliento), `j3d/wf` (bosque:
    madera, lengüeta y piel) y `j3d/wc` (Chomper: una lengüeta grave con dos voces, y
    la canción final que reúne los colores); un integrador los une en `j3d/w`, iguala
    el volumen de todo el viaje y dos revisores miden. Guion:
    `scratchpad/sound/wf/worlds-run.js` (no está en el repositorio).
-4. *Después:* unir `j3d/md` (las tres bandas terminadas) y `j3d/w` a la rama,
+3. *Después:* unir `j3d/md` (las tres bandas terminadas) y `j3d/w` a la rama,
    verificación final y actualizar la página de revisión.
 
 **Decisiones que esperan a Raúl:**
@@ -80,6 +94,14 @@ que Raúl pidió conservar.
   nuevo antes de responder; la última canción no se salta tocando (un dedo quieto
   la adelanta). Los números están en `cue.ts`, `touchGuard.ts`, `hud/arming.ts` y
   `POSTER_WAITS` de `src/ui/JourneyPoster.ts`.
+- **De la revisión de costuras:** «Salir» en la pausa e «Inicio» en la tarjeta del
+  final preguntan ahora «¿Volver al inicio?» antes de cerrar el viaje (un toque más
+  para quien de verdad quiere salir). En teléfonos cortos en vertical (menos de
+  640 px visibles) la primera página no enseña la línea pequeña «De un dibujo a un
+  mundo», para que quepan el nombre, las palabras y «Jugar». Pausar en cada ataque de
+  Chomper deja pasar cada uno sin daño (la misma piedad que en los mundos).
+  Tiburoncín se ve un cuarto más pequeño mientras llega un silencio (`HUSH.off` en
+  `run/runMode.ts`).
 - **El aspecto de Chomper** (S larga y fina, cabeza roja arriba y dorada abajo) y
   **la montaña azul y violeta** siguen los dibujos de Mateo; conviene ponerlos al
   lado de sus hojas.
