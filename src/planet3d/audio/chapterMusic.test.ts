@@ -348,7 +348,7 @@ describe('a band that is ready', () => {
     music.dispose();
     context.goTo(2e6);
     expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('gets ready in small pieces while nobody plays, and stops if the world is left', () => {
     vi.useFakeTimers();

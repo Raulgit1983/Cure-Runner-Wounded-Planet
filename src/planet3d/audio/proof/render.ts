@@ -1,6 +1,6 @@
 import { ChomperEncounter, CHOMPER_RULES } from '@/game/systems/boss/ChomperEncounter';
 import { createCueBot } from '../../chapters/chomper/bot';
-import { songBeat } from '../../chapters/chomper/arenaSpace';
+import { noteBeat, songBeat, songStart } from '../../chapters/chomper/arenaSpace';
 import type { ChapterId, NoteValue, SongMemory, Sounding, WrittenPhrase } from '../../contracts';
 import { FIXED_STEP } from '../../content/worldConfig';
 import { createAutopilot } from '../../game/autopilot';
@@ -321,7 +321,7 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
         const note = M.notes[now.notes - 1];
         memory.caught(M, now.notes - 1);
         story.caught += 1;
-        const beat = Math.ceil(beats * 4) / 4;
+        const beat = noteBeat(beats);
         music.note({ beat, beats: note.beats, midi: midiOf(score, note.step) }, now.notes);
         lead.push(written(beat, note));
         // The song lets him speak.
@@ -332,7 +332,7 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
         waits = PRESSES;
       }
       if (now.phase === 'won') {
-        const start = Math.ceil(beats / 4 + 0.5) * 4;
+        const start = songStart(beats);
         const ending = memory.ending();
         music.finale(start, ending);
         self.finaleAt = secondsOf(start);
