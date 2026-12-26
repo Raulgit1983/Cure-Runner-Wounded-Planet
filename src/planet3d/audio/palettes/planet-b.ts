@@ -7,7 +7,7 @@ import type { Palette } from '../palette';
  */
 export const planetB: Palette = {
   volume: 0.8,
-  trim: 0.62,
+  trim: 0.82,
   space: {
     room: 'walls',
     // December's echo: for the end of a phrase, the pins and good news. After every note it would be a strike nobody wrote.
@@ -20,13 +20,13 @@ export const planetB: Palette = {
     // A tine of the comb, plucked on the beat and touched at once: it is the note.
     {
       plays: 'comb', level: 0.53, force: [0.35, 0.7], touched: { rest: 0.05, settle: 70 },
-      dark: [1100, 14000], eq: [[340, -5, 0.7], [1300, 3, 0.6]], send: { room: 0.1, echo: 0.16, what: 'strike', when: 'end' }
+      dark: [1100, 14000], eq: [[340, -6, 0.7], [1300, 3, 0.6]], send: { room: 0.1, echo: 0.16, what: 'strike', when: 'end' }
     },
     // The reed is its shadow: it lets the tine speak first, and keeps the value to the end.
-    { plays: 'clarinet', level: 0.128, force: 0.35, dark: [1300, 2400], eq: [[340, -5, 0.7]], body: { rest: 0.38, settle: 45, swell: 0.06, bright: [12, 5] }, send: { room: 0.13 } },
+    { plays: 'clarinet', level: 0.128, force: 0.35, dark: [1300, 2400], eq: [[340, -7.5, 0.7], [1300, 4, 0.7]], body: { rest: 0.38, settle: 45, swell: 0.06, bright: [12, 5] }, send: { room: 0.13 } },
     // With the light the tune climbs: first the small box an octave above, then the hammers of a celesta. Always under the written note.
-    { plays: 'musicBox', level: 0.09, octave: 1, rings: 270, force: 0.5, light: [[0.08, 0], [0.3, 0.35], [0.8, 1]], send: { room: 0.06, echo: 0.15, when: 'end' } },
-    { plays: 'celesta', level: 0.056, octave: 1, pan: 0.12, rings: 380, force: 0.4, light: [[0.45, 0], [0.7, 1]], send: { room: 0.08, echo: 0.19, when: 'end' } }
+    { plays: 'musicBox', level: 0.08, octave: 1, rings: 270, force: 0.5, light: [[0.08, 0], [0.3, 0.35], [0.8, 1]], send: { room: 0.06, echo: 0.15, when: 'end' } },
+    { plays: 'celesta', level: 0.05, octave: 1, pan: 0.12, rings: 380, force: 0.4, light: [[0.45, 0], [0.7, 1]], send: { room: 0.08, echo: 0.19, when: 'end' } }
   ],
   memory: [
     { plays: 'vibraphone', only: 'shadow', level: 0.045, pan: -0.65, rings: 900, force: 0.3, send: { room: 0.15 } },
