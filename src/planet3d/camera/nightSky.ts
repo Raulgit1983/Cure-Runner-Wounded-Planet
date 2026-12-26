@@ -14,6 +14,7 @@ const ROOM = { x: 60, y: 60, near: 8, far: 60 };
 const STARS = 260;
 
 export const createNightSky = ({ uniforms, disposer }: Kit): NightSky => {
+  // Straight up and straight down have no "around": the tiny step on x gives them one.
   const dome = new Mesh(
     disposer.add(new SphereGeometry(200, 24, 16)),
     disposer.add(
@@ -28,13 +29,14 @@ export const createNightSky = ({ uniforms, disposer }: Kit): NightSky => {
           uniform sampler2D uPatina; uniform sampler2D uDetail; varying vec3 vDir;
           void main() {
             vec3 dir = normalize(vDir);
-            float around = atan(dir.z, dir.x);
+            float around = atan(dir.z, dir.x + 0.000001);
             float wash = texture2D(uPatina, vec2(around * 0.32, dir.y * 1.9)).r;
             float h = dir.y + (wash - 0.5) * 0.35;
             vec3 colour = mix(vec3(0.125, 0.085, 0.215), vec3(0.028, 0.032, 0.095), smoothstep(-0.42, 0.16, h));
             colour = mix(colour, vec3(0.010, 0.013, 0.045), smoothstep(0.1, 0.55, h));
             // A long pale brush stroke across it, like the clouds of the cover.
-            float band = exp(-pow((h * 1.1 + around * 0.10 - 0.42) * 5.0, 2.0));
+            float off = (h * 1.1 + around * 0.10 - 0.42) * 5.0;
+            float band = exp(-off * off);
             colour += vec3(0.055, 0.050, 0.105) * band * smoothstep(0.3, 0.8, wash);
             float strokes = texture2D(uDetail, vec2(around * 1.7, dir.y * 3.4)).r;
             float cross_ = texture2D(uDetail, vec2(around * 2.3, dir.y * 4.1)).g;
@@ -76,15 +78,15 @@ export const createNightSky = ({ uniforms, disposer }: Kit): NightSky => {
             vec2 at = mod(position.xy - uFlown, room) - room * 0.5;
             gl_Position = projectionMatrix * vec4(at, -position.z, 1.0);
             vDrawn = aTraits.y;
-            vPower = smoothstep(${ROOM.far.toFixed(1)}, 25.0, position.z) * 0.6 + 0.4;
+            vPower = (1.0 - smoothstep(25.0, ${ROOM.far.toFixed(1)}, position.z)) * 0.6 + 0.4;
             gl_PointSize = aTraits.x * uScale;
           }`,
         fragmentShader: /* glsl */ `
           varying float vPower; varying float vDrawn;
           void main() {
             vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
-            float dot_ = smoothstep(1.0, 0.25, length(p));
-            float cross_ = smoothstep(0.20, 0.0, p.x * p.y * 3.2 + (p.x + p.y) * 0.14 - 0.02) * smoothstep(1.0, 0.4, max(p.x, p.y));
+            float dot_ = 1.0 - smoothstep(0.25, 1.0, length(p));
+            float cross_ = (1.0 - smoothstep(0.0, 0.20, p.x * p.y * 3.2 + (p.x + p.y) * 0.14 - 0.02)) * (1.0 - smoothstep(0.4, 1.0, max(p.x, p.y)));
             gl_FragColor = vec4(vec3(1.0, 0.94, 0.82) * mix(dot_ * 0.7, cross_ * 1.1, vDrawn) * vPower, 1.0);
           }`
       })

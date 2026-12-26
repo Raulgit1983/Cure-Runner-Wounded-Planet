@@ -60,6 +60,8 @@ const besideDanger = (dangers: readonly { beat: number }[], beat: number) => {
 
 export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): LastStretch => {
   const power = { value: 0 };
+  // Multisampling reads vAt outside the triangle, far outside on a thin one: here and
+  // in the posts what is left of the height is held between 0 and 1.
   const column = new Mesh(
     disposer.add(new PlaneGeometry(1, 1, 1, 12).translate(0, 0.5, 0)),
     disposer.add(
@@ -79,11 +81,11 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
           void main() {
             float strokes = texture2D(uDetail, vec2(vAt.x * 0.22, vAt.y * 0.9 - uTime * 0.05)).r;
             float x = abs(vAt.x - 0.5) * 2.0 + (strokes - 0.35) * 0.10;
-            float fade = pow(1.0 - vAt.y, 1.3);
-            float core = smoothstep(0.30, 0.10, x);
+            float fade = pow(clamp(1.0 - vAt.y, 0.0, 1.0), 1.3);
+            float core = 1.0 - smoothstep(0.10, 0.30, x);
             // Amber around it, or it would vanish in front of a pale moon.
-            float veil = smoothstep(1.0, 0.15, x) * 0.42;
-            float line = smoothstep(0.07, 0.0, abs(x - 0.36)) * 0.35;
+            float veil = (1.0 - smoothstep(0.15, 1.0, x)) * 0.42;
+            float line = (1.0 - smoothstep(0.0, 0.07, abs(x - 0.36))) * 0.35;
             float force = uPower * fade * (0.9 + 0.12 * uPulse);
             vec3 colour = vec3(1.0, 0.72, 0.34) * veil + vec3(1.12, 1.02, 0.80) * core * 0.9;
             float cover = clamp(veil + core * 0.9 + line, 0.0, 1.0);
@@ -133,11 +135,11 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
             float r = length(vAt) + (marks - 0.35) * 0.06;
             // It opens like a drop on water, and stays as a drawn ring.
             float edge = 0.30 + 0.52 * vLit;
-            float ring = smoothstep(0.11, 0.03, abs(r - edge));
-            float floor_ = smoothstep(edge, 0.0, r) * 0.55;
+            float ring = 1.0 - smoothstep(0.03, 0.11, abs(r - edge));
+            float floor_ = (1.0 - smoothstep(0.0, max(edge, 0.0001), r)) * 0.55;
             float cover = clamp((ring * 0.95 + floor_) * vLit, 0.0, 1.0) * (1.0 - marks * 0.35);
             vec3 colour = mix(vec3(1.10, 1.04, 0.86), vec3(1.0, 0.70, 0.26), smoothstep(edge - 0.02, edge + 0.07, r));
-            gl_FragColor = vec4(colour * cover * (0.9 + 0.15 * uPulse), cover * 0.85);
+            gl_FragColor = vec4(colour * cover * (0.9 + 0.15 * uPulse), clamp(cover * 0.85, 0.0, 1.0));
           }`
       })
     ),
@@ -149,6 +151,7 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
   ground.visible = false;
   world.ground.add(ground);
   // The same light, standing. It turns its flat side to the lens by itself.
+  // The last one has next to no height, so its direction keeps a floor.
   const post = disposer.add(new PlaneGeometry(1, 1).translate(0, 0.5, 0));
   const lit = new InstancedBufferAttribute(new Float32Array(steps * POSTS.length), 1).setUsage(DynamicDrawUsage);
   post.setAttribute('aLit', lit);
@@ -170,7 +173,8 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
             vLit = aLit; vAt = vec2(position.x * 2.0, position.y);
             vec4 foot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
             vec3 tall = (modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-            vec3 across = normalize(cross(tall, cameraPosition - foot.xyz)) * ${POST_WIDTH.toFixed(2)};
+            vec3 turn = cross(tall, cameraPosition - foot.xyz);
+            vec3 across = turn / max(length(turn), 0.000001) * ${POST_WIDTH.toFixed(2)};
             // It shoots up out of the ground and settles.
             float rise = aLit * (1.0 + 0.35 * sin(3.1416 * aLit));
             gl_Position = projectionMatrix * viewMatrix * vec4(foot.xyz + across * position.x * (0.5 + 0.5 * aLit) + tall * position.y * rise, 1.0);
@@ -181,14 +185,14 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
             float marks = texture2D(uDetail, vec2(vAt.x * 0.3, vAt.y * 0.6)).r;
             // Straight sides, as the column has: with a point it would be a fire.
             float x = abs(vAt.x) + (marks - 0.35) * 0.18;
-            float veil = smoothstep(1.0, 0.35, x);
-            float core = smoothstep(0.46, 0.22, x);
+            float veil = 1.0 - smoothstep(0.35, 1.0, x);
+            float core = 1.0 - smoothstep(0.22, 0.46, x);
             // Its pencil line, or it would vanish against an orange sky.
-            float line = smoothstep(0.12, 0.03, abs(x - 0.56));
-            float fade = pow(1.0 - vAt.y, 0.8) * smoothstep(0.0, 0.06, vAt.y);
+            float line = 1.0 - smoothstep(0.03, 0.12, abs(x - 0.56));
+            float fade = pow(clamp(1.0 - vAt.y, 0.0, 1.0), 0.8) * smoothstep(0.0, 0.06, vAt.y);
             float cover = clamp(veil * 0.42 + core * 0.8 + line * 0.35, 0.0, 1.0) * fade * vLit;
             vec3 colour = mix(mix(vec3(1.0, 0.80, 0.42), vec3(0.55, 0.30, 0.16), line * 0.75), vec3(1.24, 1.18, 0.94), core);
-            gl_FragColor = vec4(colour * cover * (0.92 + 0.12 * uPulse), cover * 0.9);
+            gl_FragColor = vec4(colour * cover * (0.92 + 0.12 * uPulse), clamp(cover * 0.9, 0.0, 1.0));
           }`
       })
     ),

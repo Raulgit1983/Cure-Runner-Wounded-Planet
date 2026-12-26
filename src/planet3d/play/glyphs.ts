@@ -114,6 +114,7 @@ const create: Record<PartId, () => BufferGeometry> = {
 };
 
 export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs => {
+  // A sign that is only just appearing can be flat along one axis: its length keeps a floor.
   const vertexShader = (ink: boolean) => /* glsl */ `
     attribute vec2 aEdge; attribute float aGlow;
     varying float vGlow; varying vec2 vAt;
@@ -125,10 +126,11 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
         ink
           ? `
       float away = distance(cameraPosition, world.xyz);
-      vec3 across = normalize(place[0].xyz); vec3 along = normalize(place[1].xyz);
+      vec3 across = place[0].xyz / max(length(place[0].xyz), 0.000001); vec3 along = place[1].xyz / max(length(place[1].xyz), 0.000001);
       // Never thicker than a fifth of a small head, or the note turns to ink.
-      float line = min(0.028 + away * 0.0022, 0.20 * length(place[2].xyz));
-      world.xyz += (across * aEdge.x + along * aEdge.y) * line - normalize(place[2].xyz) * 0.05;`
+      float deep = length(place[2].xyz);
+      float line = min(0.028 + away * 0.0022, 0.20 * deep);
+      world.xyz += (across * aEdge.x + along * aEdge.y) * line - place[2].xyz / max(deep, 0.000001) * 0.05;`
           : ''
       }
       gl_Position = projectionMatrix * viewMatrix * world;
@@ -176,8 +178,8 @@ export const createGlyphs = ({ uniforms, disposer }: Kit, heads: number): Glyphs
         varying float vGlow; varying vec2 vAt;
         void main() {
           float r = length(vAt);
-          float cover = (smoothstep(1.0, 0.1, r) * 0.75 + smoothstep(0.10, 0.02, abs(r - 0.72)) * 0.55) * clamp(vGlow, 0.0, 1.0);
-          gl_FragColor = vec4(vec3(1.0, 0.80, 0.36) * cover, cover * 0.7);
+          float cover = ((1.0 - smoothstep(0.1, 1.0, r)) * 0.75 + (1.0 - smoothstep(0.02, 0.10, abs(r - 0.72))) * 0.55) * clamp(vGlow, 0.0, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.80, 0.36) * cover, clamp(cover * 0.7, 0.0, 1.0));
         }`
     })
   );

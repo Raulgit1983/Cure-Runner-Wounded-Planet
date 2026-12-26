@@ -65,7 +65,12 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
     pointScale.value = height * (camera as PerspectiveCamera).projectionMatrix.elements[5] * 0.5;
   };
 
-  /** Particles that fly by themselves in the shader; the CPU only writes births. */
+  /**
+   * Particles that fly by themselves in the shader; the CPU only writes births.
+   * Those not born yet and those that are over stand outside the picture: a point
+   * of size 0 is still drawn one pixel wide on some GPUs. The tiny step on x gives
+   * the middle of a point a direction, which `atan` does not have there.
+   */
   const createPool = (capacity: number, kind: 'spark' | 'puff') => {
     const geometry = disposer.add(new BufferGeometry());
     const attribute = (name: string, size: number) => {
@@ -103,10 +108,11 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
               gl_Position = projectionMatrix * view;
               float size = ${
                 spark
-                  ? 'abs(aLife.z) * mix(1.0 - vAge * vAge, 0.35 + 0.65 * sqrt(vAge), vRing)'
-                  : 'aLife.z * (0.45 + 0.85 * sqrt(vAge))'
+                  ? 'abs(aLife.z) * mix(1.0 - vAge * vAge, 0.35 + 0.65 * sqrt(max(vAge, 0.0)), vRing)'
+                  : 'aLife.z * (0.45 + 0.85 * sqrt(max(vAge, 0.0)))'
               };
-              gl_PointSize = age < 0.0 || vAge >= 1.0 ? 0.0 : min(size * uPointScale / -view.z, 160.0);
+              gl_PointSize = min(size * uPointScale / max(-view.z, 0.000001), 160.0);
+              if (age < 0.0 || vAge >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; }
             }`,
           fragmentShader: spark
             ? /* glsl */ `
@@ -116,14 +122,14 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
               float r = length(p);
               if (vRing > 0.5) {
                 // One loop of the pencil, opening and thinning out.
-                float wobble = 0.03 * sin(atan(p.y, p.x) * 3.0 + 1.0);
-                float line = smoothstep(0.10 - 0.06 * vAge, 0.0, abs(r - 0.84 + wobble));
+                float wobble = 0.03 * sin(atan(p.y, p.x + 0.000001) * 3.0 + 1.0);
+                float line = 1.0 - smoothstep(0.0, max(0.10 - 0.06 * vAge, 0.0001), abs(r - 0.84 + wobble));
                 gl_FragColor = vec4(vColour * line * (1.0 - vAge) * 0.8, 1.0);
                 return;
               }
               // A drawn four-point star inside a soft dot.
-              float star = smoothstep(0.16, 0.0, abs(p.x * p.y) * 6.0 + r * 0.16);
-              float light = exp(-r * r * 9.0) + star * smoothstep(1.0, 0.2, r) * 0.8;
+              float star = 1.0 - smoothstep(0.0, 0.16, abs(p.x * p.y) * 6.0 + r * 0.16);
+              float light = exp(-r * r * 9.0) + star * (1.0 - smoothstep(0.2, 1.0, r)) * 0.8;
               gl_FragColor = vec4(vColour * light * (1.0 - vAge), 1.0);
             }`
             : /* glsl */ `
@@ -131,16 +137,16 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
             varying vec3 vColour; varying float vAge; varying float vRing;
             void main() {
               vec2 p = (gl_PointCoord - 0.5) * 2.0;
-              float theta = atan(p.y, p.x);
+              float theta = atan(p.y, p.x + 0.000001);
               // A little cloud of pencil dust: soft lobes, hatched, thin grey line.
               float r = length(p) + 0.075 * abs(sin(theta * 4.0 + vColour.r * 9.0)) + 0.03 * sin(theta * 2.0);
-              float body = smoothstep(0.90, 0.70, r);
-              float line = smoothstep(0.70, 0.76, r) * smoothstep(0.88, 0.80, r);
+              float body = 1.0 - smoothstep(0.70, 0.90, r);
+              float line = smoothstep(0.70, 0.76, r) * (1.0 - smoothstep(0.80, 0.88, r));
               float strokes = texture2D(uDetail, gl_PointCoord * 0.22 + vColour.gb).r;
-              float fade = pow(1.0 - vAge, 1.5);
+              float fade = pow(max(1.0 - vAge, 0.0), 1.5);
               vec3 colour = vColour * (1.0 - strokes * 0.30);
               colour = mix(colour, vec3(0.20, 0.17, 0.19), line * 0.55);
-              float alpha = body * fade * 0.72;
+              float alpha = clamp(body * fade * 0.72, 0.0, 1.0);
               if (alpha < 0.01) discard;
               gl_FragColor = vec4(colour, alpha);
             }`
@@ -202,14 +208,14 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
             vTone = aTone;
             vec4 view = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * view;
-            gl_PointSize = min((0.08 + 0.26 * aTone) * uPointScale / -view.z, 120.0);
+            gl_PointSize = min((0.08 + 0.26 * aTone) * uPointScale / max(-view.z, 0.000001), 120.0);
           }`,
         fragmentShader: /* glsl */ `
           varying float vTone;
           void main() {
             float r = length(gl_PointCoord - 0.5) * 2.0;
             vec3 tone = mix(vec3(0.42, 1.0, 0.52), vec3(1.15, 1.1, 0.72), vTone * vTone);
-            gl_FragColor = vec4(tone * (exp(-r * r * 7.0) + smoothstep(0.32, 0.18, r) * vTone) * vTone * 0.8, 1.0);
+            gl_FragColor = vec4(tone * (exp(-r * r * 7.0) + (1.0 - smoothstep(0.18, 0.32, r)) * vTone) * vTone * 0.8, 1.0);
           }`
       })
     )
@@ -220,6 +226,7 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
   world.ground.add(cometPoints);
 
   const shieldLevel = { value: 0 };
+  // Two directions of length one can still give a little more than 1: `facing` is held.
   const bubble = new Mesh(
     disposer.add(new SphereGeometry(1.18, 40, 28)),
     disposer.add(
@@ -246,9 +253,9 @@ export const createEffects = (world: World, uniforms: WorldUniforms, disposer: D
           uniform float uLevel; uniform float uPulse; uniform float uTime; uniform sampler2D uDetail;
           varying vec3 vN; varying vec3 vWorld; varying vec3 vLocal;
           void main() {
-            float facing = abs(dot(normalize(vN), normalize(cameraPosition - vWorld)));
-            float rim = pow(1.0 - facing, 2.6);
-            float line = smoothstep(0.30, 0.20, facing) * smoothstep(0.02, 0.12, facing);
+            float facing = clamp(abs(dot(normalize(vN), normalize(cameraPosition - vWorld))), 0.0, 1.0);
+            float rim = pow(max(1.0 - facing, 0.0), 2.6);
+            float line = (1.0 - smoothstep(0.20, 0.30, facing)) * smoothstep(0.02, 0.12, facing);
             float marks = texture2D(uDetail, vLocal.xy * 0.45 + uTime * 0.02).r;
             float shine = smoothstep(0.965, 0.995, dot(normalize(vLocal), normalize(vec3(-0.75, 0.62, 0.30))));
             vec3 tone = vec3(0.34, 0.88, 1.0);

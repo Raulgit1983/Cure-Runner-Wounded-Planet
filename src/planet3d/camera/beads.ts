@@ -154,6 +154,8 @@ const build: Readonly<Record<ChapterId, (toy: ToyBuilder) => void>> = {
   chomper: shore
 };
 
+// The pointed tips of the toys have triangles without a surface, and so without a
+// normal: no length divides without a floor.
 export const createBeads = ({ uniforms, disposer }: Kit): Bead[] =>
   chapterOrder.map((id) => {
     const toy = new ToyBuilder();
@@ -175,7 +177,8 @@ export const createBeads = ({ uniforms, disposer }: Kit): Bead[] =>
             varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow;
             void main() {
               vec4 world = modelMatrix * vec4(position, 1.0);
-              vWorld = world.xyz; vNormalW = normalize(mat3(modelMatrix) * normal);
+              vec3 turned = mat3(modelMatrix) * normal;
+              vWorld = world.xyz; vNormalW = turned / max(length(turned), 0.000001);
               vColour = color; vMark = aMark; vGlow = aGlow;
               gl_Position = projectionMatrix * viewMatrix * world;
             }`,
@@ -184,7 +187,7 @@ export const createBeads = ({ uniforms, disposer }: Kit): Bead[] =>
             varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vGlow;
             void main() {
               vec3 marks = texture2D(uDetail, vMark * 0.7).rgb;
-              vec3 n = normalize(vNormalW);
+              vec3 n = vNormalW / max(length(vNormalW), 0.000001);
               float side = dot(n, normalize(vec3(-0.75, 0.62, -0.1))) + (marks.x - 0.35) * 0.3;
               float band = smoothstep(-0.25, 0.2, side) * 0.6 + smoothstep(0.35, 0.75, side) * 0.4;
               vec3 colour = vColour * (1.06 - marks.x * 0.32);
@@ -192,7 +195,7 @@ export const createBeads = ({ uniforms, disposer }: Kit): Bead[] =>
               vec3 asleep = colour * mix(vec3(0.12, 0.18, 0.24), vec3(0.42, 0.60, 0.65), band);
               vec3 awake = colour * mix(vec3(0.48, 0.46, 0.60), vec3(1.10, 1.06, 0.98), band);
               vec3 lit = mix(asleep, awake, uLit) * (1.0 - (1.0 - band) * marks.y * 0.4);
-              float edge = pow(1.0 - clamp(dot(n, normalize(cameraPosition - vWorld)), 0.0, 1.0), 2.4);
+              float edge = pow(clamp(1.0 - dot(n, normalize(cameraPosition - vWorld)), 0.0, 1.0), 2.4);
               lit += edge * mix(vec3(0.16, 0.20, 0.34), vec3(0.46, 0.38, 0.28), uLit);
               lit += vColour * vGlow * (0.10 + uLit * (0.62 + 0.22 * uPulse));
               gl_FragColor = vec4(lit, 1.0);
@@ -211,7 +214,8 @@ export const createBeads = ({ uniforms, disposer }: Kit): Bead[] =>
             void main() {
               vec4 world = modelMatrix * vec4(position, 1.0);
               float away = distance(cameraPosition, world.xyz);
-              world.xyz += normalize(mat3(modelMatrix) * aHull) * min(0.006 + away * 0.0016, 0.05 * length(modelMatrix[0].xyz));
+              vec3 hull = mat3(modelMatrix) * aHull;
+              world.xyz += hull / max(length(hull), 0.000001) * min(0.006 + away * 0.0016, 0.05 * length(modelMatrix[0].xyz));
               gl_Position = projectionMatrix * viewMatrix * world;
             }`,
           fragmentShader: `void main() { gl_FragColor = vec4(0.010, 0.006, 0.012, 1.0); }`
