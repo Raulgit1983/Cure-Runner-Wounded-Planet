@@ -118,6 +118,9 @@ for (const id of chapters) {
   console.log(`    side against middle       ${line(whole.width)}   all ${whole.SM}, alike ${whole.rho}, one speaker ${whole.mono} dB`);
   console.log(`  sounding at once: ${mix.after.most} at ${round(mix.after.when)} s, ${mix.after.stay} of them for the whole song`);
 
+  console.log(`  the limiter holds back ${round(mix.after.held.most)} dB at the most, more than half a dB in ${round(mix.after.held.share * 100)} % of the song`);
+  report.held = mix.after.held;
+
   if (mix.stretches.length) {
     const phrases = mix.stretches.map((stretch, index) => {
       const { from, to } = stretch;

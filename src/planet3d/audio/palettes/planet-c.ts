@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: 0,
+  trim: 0.1,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
@@ -17,18 +17,18 @@ export const planetC: Palette = {
   loose: { level: 0.1, late: 7 },
 
   lead: [
-    { plays: 'clarinet', level: 0.31, force: [0.5, 0.8], dark: [1500, 6000], eq: [[340, -5, 0.7], [1300, 5, 0.7]], body: { rest: 0.245, settle: 49, attack: 18 }, send: { room: 0.1 } },
+    { plays: 'clarinet', level: 0.32, force: [0.5, 0.8], dark: [1000, 6500], eq: [[340, -7.5, 0.7], [1300, 5, 0.7]], body: { rest: 0.245, settle: 49, attack: 18 }, send: { room: 0.1 } },
     // The bar is struck and touched at once, so that it withdraws with the reed.
-    { plays: 'vibraphone', level: 0.21, touched: { rest: 0.35, settle: 60 }, force: 0.55, dark: [2000, 9000], eq: [[340, -4, 0.7]], send: { room: 0.1 } },
+    { plays: 'vibraphone', level: 0.22, touched: { rest: 0.55, settle: 60 }, force: 0.55, dark: [1300, 9000], eq: [[340, -6, 0.7], [1300, 2, 0.7]], send: { room: 0.1 } },
     // An engineer's strike: the octave, never longer than the note, and a flash.
     { plays: 'tones', level: 0.34, tones: [[2, 0.28, 3, 300], [5.4, 0.095, 1, 50]], send: { room: 0.1, echo: 0.105, when: 'end' } },
     { plays: 'air', level: 0.36, air: [3100, 0.87, 0.091, 9, 280], send: { room: 0.1 } },
     { plays: 'celesta', level: 0.065, octave: 1, pan: 0.12, rings: 400, force: 0.4, light: [[0.45, 0], [0.7, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.04, pan: -0.5, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.045, pan: -0.65, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
-      plays: 'clarinet', only: 'alone', level: 0.075, pan: -0.3,
+      plays: 'clarinet', only: 'alone', level: 0.052, pan: -0.37,
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
       body: { rest: 0.53, settle: 100, attack: 58, bright: [9, 5.2] },
       breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] }, send: { room: 0.1 }
@@ -41,23 +41,23 @@ export const planetC: Palette = {
   ],
   figure: [
     // A round body, a point of metal and the contact, as he tried them. In the run it is quieter.
-    { plays: 'tones', level: 0.05, tones: [[1, 1, 6, 235], [4.07, 0.148, 2, 90]], pan: 0.35, send: { room: 0.1 }, answers: 7.2 },
-    { plays: 'air', level: 0.05, air: [2650, 1.15, 0.2, 2, 40], pan: 0.35, answers: 7.2 }
+    { plays: 'tones', level: 0.042, tones: [[1, 1, 6, 235], [4.07, 0.148, 2, 90]], pan: 0.55, send: { room: 0.1 }, answers: 6 },
+    { plays: 'air', level: 0.042, air: [2650, 1.15, 0.2, 2, 40], pan: 0.55, answers: 6 }
   ],
   bell: [
     { plays: 'celesta', level: 0.095, rings: 900, pan: 0.5, force: 0.45, send: { room: 0.1, far: 0.3 } }
   ],
   pad: [
-    { plays: 'strings', level: 0.62, light: [[0, 0.3], [1, 1]], opens: 145, closes: 20, tone: [320, 1400, 1.3], eq: [[350, -7, 0.8], [900, -8, 0.6]], send: { room: 0.15 } },
-    { plays: 'analogue', level: 0.23, light: [[0, 1], [1, 0.4]], opens: 145, closes: 20, tone: [240, 800, 1.3], eq: [[350, -5, 0.8], [900, -4, 0.6]], seats: [0, 0.75, -0.7], send: { room: 0.1 } }
+    { plays: 'strings', level: 0.68, light: [[0, 0.23], [1, 1]], opens: 145, closes: 20, tone: [320, 1400, 1.3], eq: [[350, -7, 0.8], [900, -8, 0.6]], send: { room: 0.15 } },
+    { plays: 'analogue', level: 0.23, light: [[0, 1], [1, 0.4]], opens: 145, closes: 20, tone: [240, 800, 1.3], eq: [[170, -4, 0.8], [350, -5, 0.8], [900, -4, 0.6]], seats: [0, 0.9, -0.9], send: { room: 0.1 } }
   ],
   dips: { by: 1.5, back: 240 },
   // His numbers, at every answer. The skin of the heart and the shaker stay as they are.
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
-    { plays: 'drumLow', level: 0.24, answers: -9 },
-    { plays: 'drumSkin', level: 0.5, dark: 500, eq: [[330, -5, 0.9]], send: { room: 0.05 } }
+    { plays: 'drumLow', level: 0.15, answers: -9 },
+    { plays: 'drumSkin', level: 0.44, dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
     { plays: 'shaker', level: 0.17, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 } },
@@ -75,6 +75,6 @@ export const planetC: Palette = {
     { plays: 'celesta', level: 0.08, rings: 1500, pan: 0.2, force: 0.5, send: { room: 0.12, far: 0.28 } },
     { plays: 'bell', keys: [0], octave: -2, level: 0.08, rings: 3500, force: 0.5, send: { hall: 0.15 } }
   ],
-  exit: { layer: { plays: 'vibraphone', level: 0.13, pan: 0.1, force: 0.45, send: { hall: 0.28 } }, after: 1200, cuts: true },
+  exit: { layer: { plays: 'vibraphone', level: 0.2, pan: 0.1, force: 0.45, send: { hall: 0.28 } }, after: 1200, cuts: true },
   beds: []
 };

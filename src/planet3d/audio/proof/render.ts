@@ -358,10 +358,20 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
   const mix: Mix = {};
   if (only) for (const part of PARTS) mix[part] = part === only ? 1 : 0;
   for (const part of [without ?? []].flat()) mix[part] = 0;
-  /** What an answer moves, and where it stands otherwise. */
-  const volumes: Array<readonly [AudioParam, number]> = [];
+  /**
+   * Every volume an answer moves: where it stands, and where the last thing asked
+   * of it leaves it. (Its `value` is only kept up to date while something sounds.)
+   */
+  const volumes: Array<{ stands: number; left: number }> = [];
   const perform = (context: BaseAudioContext, to: AudioNode, atOnce: boolean) => {
-    const watch = (volume: AudioParam, stands: number) => volumes.push([volume, stands]);
+    const watch = (volume: AudioParam, stands: number) => {
+      const seen = { stands, left: volume.value };
+      volumes.push(seen);
+      for (const how of ['setValueAtTime', 'linearRampToValueAtTime'] as const) {
+        const ask = volume[how].bind(volume);
+        volume[how] = (value: number, at: number) => ask((seen.left = value), at);
+      }
+    };
     const music = createChapterMusic(songs[id], context, to, { mix, atOnce, watch, flat, ...(variant ? { variant } : {}) });
     return { music, song: id === 'chomper' ? encounterOf(music) : runOf(id, music, player) };
   };
@@ -375,6 +385,15 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
   const context = new OfflineAudioContext(2, Math.ceil(plan.song.seconds * RATE), RATE);
   withoutSome(context, options);
   const sounding = countSources(context);
+  /** How far the limiter at the way out was pressed, in dB, picture by picture. */
+  const held: number[] = [];
+  const limiters: DynamicsCompressorNode[] = [];
+  const { createDynamicsCompressor } = context;
+  context.createDynamicsCompressor = () => {
+    const limiter = createDynamicsCompressor.call(context);
+    limiters.push(limiter);
+    return limiter;
+  };
   let out: AudioNode = context.destination;
   if (phone) {
     for (let i = 0; i < 2; i += 1) {
@@ -390,6 +409,8 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
     void context.suspend(picture / PICTURES).then(() => {
       if (picture) for (let step = 0; step < 60 / PICTURES; step += 1) song.step();
       song.frame(picture / PICTURES);
+      // Its needle falls from the end of the scale during the first seconds of any render.
+      if (picture > 3 * PICTURES) held.push(Math.max(0, ...limiters.map(({ reduction }) => -(reduction || 0))));
       void context.resume();
     });
   }
@@ -403,8 +424,9 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
     /** Nothing may be left hanging when it is over. */
     after: {
       volumes: volumes.length,
-      away: volumes.filter(([volume, stands]) => Math.abs(volume.value / stands - 1) > 0.001).length,
-      ...sounding(plan.song.seconds)
+      away: volumes.filter(({ stands, left }) => Math.abs(left / stands - 1) > 0.001).length,
+      ...sounding(plan.song.seconds),
+      held: { most: Math.max(...held), share: held.filter((decibels) => decibels > 0.5).length / held.length }
     }
   };
 };
