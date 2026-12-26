@@ -115,7 +115,7 @@ app.innerHTML = `
             <span class="entry-help__eyebrow">Recuerda</span>
             <h2 class="entry-help__title" id="entry-help-title">${quickHelpContent.title}</h2>
             <p class="entry-help__lead">${quickHelpContent.lead}</p>
-            ${quickHelpContent.lines
+            ${(doors.main === '3d' ? quickHelpContent.lines3D : quickHelpContent.lines)
               .map((line) => `<p class="entry-help__line">${line}</p>`)
               .join('')}
             <div class="entry-help__actions">
@@ -159,6 +159,7 @@ const entryButton = document.querySelector<HTMLButtonElement>('#entry-cta');
 const entryEyebrow = document.querySelector<HTMLElement>('[data-role="entry-eyebrow"]');
 const entryTitle = document.querySelector<HTMLElement>('[data-role="entry-title"]');
 const entryCopy = document.querySelector<HTMLElement>('[data-role="entry-copy"]');
+const entryStage = document.querySelector<HTMLElement>('#entry-card');
 const entryHelp = document.querySelector<HTMLElement>('#entry-help');
 const entryHelpToggle = document.querySelector<HTMLButtonElement>('#entry-help-toggle');
 const entryHelpDismiss = document.querySelector<HTMLButtonElement>('#entry-help-dismiss');
@@ -218,13 +219,16 @@ const setEntryEnabled = (enabled: boolean) => {
 };
 
 const setEntryHelpOpen = (open: boolean) => {
-  if (!entryShell || !entryHelp) {
+  if (!entryShell || !entryHelp || entryHelp.hidden === !open) {
     return;
   }
 
   entryShell.setAttribute('data-help', open ? 'open' : 'closed');
   entryHelp.hidden = !open;
   entryHelp.setAttribute('aria-hidden', open ? 'false' : 'true');
+  // The panel is modal: the keyboard goes in with it, and comes back.
+  entryStage?.toggleAttribute('inert', open);
+  (open ? entryHelpDismiss : entryHelpToggle)?.focus({ preventScroll: true });
 };
 
 const updateFullscreenButton = () => {
@@ -237,6 +241,9 @@ const updateFullscreenButton = () => {
     ? 'Salir de pantalla completa'
     : 'Pantalla completa';
 };
+
+/** What starts the 2D game when the main door turned out not to open here. */
+const UNAVAILABLE = '3d-unavailable';
 
 const bootGame = async (trigger: string) => {
   if (bootInFlight) {
@@ -269,14 +276,18 @@ const bootGame = async (trigger: string) => {
   }
 
   if (entryCopy) {
-    entryCopy.textContent = globalWelcomeContent.loading.copy;
+    entryCopy.textContent = trigger === UNAVAILABLE ? planetText.unavailable : globalWelcomeContent.loading.copy;
   }
 
   await new Promise<void>((resolve) => {
     window.requestAnimationFrame(() => resolve());
   });
 
-  const { createGame } = await importWithRecovery(() => import('@/game/createGame'));
+  const [{ createGame }] = await Promise.all([
+    importWithRecovery(() => import('@/game/createGame')),
+    // Why it is not the journey that opens must stay long enough to be read.
+    trigger === UNAVAILABLE && new Promise((resolve) => window.setTimeout(resolve, 2600))
+  ]);
   createGame('game-root');
   // Keep the cover up (in its loading state) until the first Phaser screen
   // announces itself via 'mateo:ui-screen' — LevelEntry emits 'chapter'/'loading',
@@ -343,80 +354,24 @@ const openDoor = (door: Door, trigger: string) => {
   audioCueBus.unlockFromGesture();
   void openJourney3D({
     // As the quick action it says what happened; as the main door it goes on.
-    playIn2D: door === doors.main ? () => startGame('3d-fallback') : undefined
+    playIn2D: door === doors.main ? (cannot) => startGame(cannot ? UNAVAILABLE : '3d-fallback') : undefined
   }).catch(() => undefined);
 };
 
-const startFromEntry = (event: PointerEvent | KeyboardEvent) => {
-  if (entryShell?.getAttribute('data-help') === 'open') {
-    return;
-  }
-
-  logStartDebug('event', {
-    type: event.type,
-    target: event.target instanceof HTMLElement ? event.target.id || event.target.className || event.target.tagName : null,
-    disabled: entryButton?.disabled ?? null,
-    guardActive: bootInFlight,
-  });
-
-  if (event instanceof PointerEvent) {
-    if (event.button !== 0 || event.isPrimary === false) {
-      logStartDebug('ignored: non-primary pointer', {
-        type: event.type,
-        button: event.button,
-        isPrimary: event.isPrimary,
-      });
-      return;
-    }
-  }
-
-  if (entryButton?.disabled) {
-    logStartDebug('ignored: button disabled', {
-      type: event.type,
-      state: entryShell?.getAttribute('data-state') ?? null,
-    });
-    return;
-  }
-
-  event.preventDefault();
-
-  openDoor(doors.main, event.type);
-};
-
-entryButton?.addEventListener('pointerdown', startFromEntry);
-entryButton?.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' || event.key === ' ') {
-    startFromEntry(event);
-  }
-});
-
-entryHelpToggle?.addEventListener('pointerdown', (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  setEntryHelpOpen(true);
-});
-
-entryHelpDismiss?.addEventListener('pointerdown', (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  setEntryHelpOpen(false);
-});
-
-entryHelp?.addEventListener('pointerdown', (event) => {
-  event.stopPropagation();
-});
-
-entryHelpStart?.addEventListener('pointerdown', (event) => {
-  event.preventDefault();
-  event.stopPropagation();
+// A click and nothing else: a finger, the mouse, a key and a screen reader all
+// end in one, and the journey's sound is allowed from it.
+entryButton?.addEventListener('click', () => openDoor(doors.main, 'welcome'));
+entryHelpToggle?.addEventListener('click', () => setEntryHelpOpen(true));
+entryHelpDismiss?.addEventListener('click', () => setEntryHelpOpen(false));
+entryHelpStart?.addEventListener('click', () => {
   setEntryHelpOpen(false);
   openDoor(doors.main, 'welcome-help');
 });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setEntryHelpOpen(false);
+});
 
-entryFullscreenToggle?.addEventListener('pointerdown', async (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-
+entryFullscreenToggle?.addEventListener('click', async () => {
   if (typeof document === 'undefined' || !document.fullscreenEnabled) {
     return;
   }

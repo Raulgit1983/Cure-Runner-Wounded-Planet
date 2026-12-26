@@ -20,9 +20,10 @@ export interface OpenJourney3DOptions {
   /**
    * The 2D game, when the 3D one is the main door: called by itself if this
    * device cannot open the journey, and offered as a button if it is slow or
-   * did not download. The dialog is already closed by then.
+   * did not download. The dialog is already closed by then. `cannot`: it was
+   * the device, not a choice, and nobody has been told yet.
    */
-  playIn2D?: () => void;
+  playIn2D?: (cannot: boolean) => void;
 }
 
 /** A context that is lost for longer than this is treated as unavailable. */
@@ -52,14 +53,14 @@ export async function openJourney3D(options: OpenJourney3DOptions = {}): Promise
   const cleanup: Array<() => void> = [];
   let closed = false;
   const playIn2D = options.playIn2D
-    ? () => {
+    ? (cannot = false) => {
         shell.leave();
-        options.playIn2D?.();
+        options.playIn2D?.(cannot);
       }
     : null;
   /** It cannot be: the 2D game opens by itself, or the dialog says so. */
   const giveUp = () => {
-    if (playIn2D) playIn2D();
+    if (playIn2D) playIn2D(true);
     else shell.setPhase('unavailable');
   };
 
@@ -75,7 +76,7 @@ export async function openJourney3D(options: OpenJourney3DOptions = {}): Promise
     giveUp();
     return;
   }
-  if (playIn2D) shell.offerOther(planetText.play2D, playIn2D);
+  if (playIn2D) shell.offerOther(planetText.play2D, () => playIn2D());
 
   const character = getCharacter(options.characterId ?? localPreferenceStore.loadCharacterId());
   let runtime: JourneyRuntime | null = null;
