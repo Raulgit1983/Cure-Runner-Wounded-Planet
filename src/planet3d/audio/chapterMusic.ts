@@ -93,6 +93,8 @@ export const createChapterMusic = (
   let songStart = Number.POSITIVE_INFINITY;
   /** A song that has been announced and waits for the clock to come to it. */
   let nextSong = Number.POSITIVE_INFINITY;
+  /** Pictures seen since it was announced. */
+  let pictures = 0;
   let endingStart = Number.POSITIVE_INFINITY;
   let memory: Remembering | null = null;
   let answer: WrittenPhrase | null = null;
@@ -197,8 +199,10 @@ export const createChapterMusic = (
   /** One at a time, when a phrase begins; nobody leaves before the song is over. */
   const letIn = (entry: number) => {
     if (entry === joinedAt) return;
+    // Where sound begins in the middle of a song, those before it are already there.
+    const more = joinedAt < 0 ? entry + 1 : 1;
     joinedAt = entry;
-    players = Math.min(players + 1, Math.max(players, playersDue(score, gathered(), light, entry)));
+    players = Math.min(players + more, Math.max(players, playersDue(score, gathered(), light, entry)));
   };
 
   /** Everything that is not a tune, a quarter of a beat at a time. */
@@ -310,8 +314,9 @@ export const createChapterMusic = (
       // song is the one before: it is not heard while the world turns back.
       const startsOver = steady && beats < beatsNow - 0.5;
       if (startsOver && beats > songStart) forget();
-      // The clock may be set to the new run one picture after `begin`.
-      if (Number.isFinite(nextSong) && beats < nextSong + 1) {
+      // The clock may be set to the new run one picture after `begin`. From the
+      // second one on it is right, however far the run has gone without a sound.
+      if (Number.isFinite(nextSong) && (beats < nextSong + 1 || pictures++ > 0)) {
         songStart = nextSong;
         nextSong = Number.POSITIVE_INFINITY;
       }
@@ -346,6 +351,7 @@ export const createChapterMusic = (
       forget();
       memory = songMemory;
       nextSong = start;
+      pictures = 0;
     },
     note(note) {
       // In the encounter he may answer in the middle of a round: it lets him sing.

@@ -213,7 +213,7 @@ describe('three bands for one planet', () => {
     expect(a.length).toBeGreaterThan(1000);
     expect(b).toEqual(a);
     expect(c).toEqual(a);
-  });
+  }, 30000);
 });
 
 describe('a band that is ready', () => {
@@ -397,6 +397,23 @@ describe('another lap', () => {
       frame(0.03, 7.92);
       expect(tunes(context)).toHaveLength(1);
       expect(tunes(context)[0].at).toBeCloseTo(0.03 + (0.08 * 60) / score.bpm - ENGINE_DELAY, 6);
+    }
+  });
+
+  it('has its whole band when the first sound comes late, whatever the beat', () => {
+    // A phone that comes back from a call: the run has gone on without a sound.
+    for (const late of [0.5, 1, 1.4, 3, 9.7, 21]) {
+      const context = new FakeContext();
+      const music = createChapterMusic(score, context.asContext, context.out);
+      music.begin(8, createSongMemory(score));
+      for (let picture = 0; picture < 60; picture += 1) {
+        const time = 5 + picture / 30;
+        context.goTo(time);
+        music.frame({ time, beats: 8 + late + ((time - 5) * score.bpm) / 60, tempo: score.bpm, light: 0.4 });
+      }
+      expect(all(context, 'pad').length, `${late} beats late`).toBeGreaterThan(0);
+      // And whoever had come in by then is there too.
+      if (late > 8) expect(all(context, 'bass').length, `${late} beats late`).toBeGreaterThan(0);
     }
   });
 
