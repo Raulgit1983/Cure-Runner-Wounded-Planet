@@ -48,6 +48,8 @@ export interface Performance {
   memory: Written[];
   stretches: Stretch[];
   finaleAt: number;
+  /** Where the clock of the song is: a stumble slows it down for a moment. */
+  readonly beats?: number;
   /** What happened to whoever was playing. */
   story: { heads: number; caught: number; stumbles: number; shields: number; laps: number };
 }
@@ -69,7 +71,7 @@ const STARTS_OVER = { entry: 6, beat: 3.3 };
 /** The game takes this long to be ready for a new lap. */
 const RETURNING = 0.4;
 
-const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Performance => {
+export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Performance => {
   const score = songs[id];
   let memory = createSongMemory(score);
   let model = createRunModel({ score, lights });
@@ -96,6 +98,8 @@ const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Perfo
   };
   /** As the menu does it: silence, a new run from where the ground stands, and in a moment it begins. */
   const startOver = () => {
+    // The pause, and then the button in it: that run is over, and nothing of it is taken up again.
+    music.quiet();
     music.quiet();
     story.laps += 1;
     model = createRunModel({ score, lights, startBeats: beats });
@@ -137,6 +141,9 @@ const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Perfo
     },
     story,
     finaleAt: Number.POSITIVE_INFINITY,
+    get beats() {
+      return beats;
+    },
     step() {
       if (!begun) begin();
       time += FIXED_STEP;
