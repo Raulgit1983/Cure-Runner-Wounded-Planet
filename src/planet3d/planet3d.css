@@ -315,6 +315,20 @@ html:not([data-zoomed]) .game-root canvas {
   touch-action: manipulation;
 }
 
+/* It has just come up and does not answer yet (hud/arming.ts). */
+[data-waiting] button {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .planet3d__veil button,
+  .planet3d__entry button,
+  .planet3d__card button,
+  .journey-poster button {
+    transition: opacity 140ms ease;
+  }
+}
+
 .planet3d__end {
   position: absolute;
   left: max(18px, env(safe-area-inset-left));

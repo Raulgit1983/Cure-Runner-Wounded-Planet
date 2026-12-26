@@ -1,7 +1,7 @@
 import { openCollaborationMessage } from './CollaborationMessage';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { planetText } from '@/planet3d/content/planetText';
-import { armPanel, type Arming } from '@/planet3d/hud/arming';
+import { APPEARED, armPanel, type Arming } from '@/planet3d/hud/arming';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 import type { JourneyPosterHost } from './journeyPosterHost';
 
@@ -9,7 +9,7 @@ import type { JourneyPosterHost } from './journeyPosterHost';
  * It comes at the end of a scene that a tap may hurry, and it is the last
  * picture of the journey: it waits longer than other panels for a new touch.
  */
-const POSTER_QUIET_MS = 1000;
+const POSTER_WAITS = { ...APPEARED, first: 1000 };
 
 /** Shared local ending. The story stays open; composing is optional and private. */
 export class JourneyPoster {
@@ -96,7 +96,7 @@ export class JourneyPoster {
     for (const type of ['pointerdown', 'pointerup', 'keydown']) {
       this.root.addEventListener(type, event => event.stopPropagation());
     }
-    this.arming = armPanel(this.root, POSTER_QUIET_MS);
+    this.arming = armPanel(this.root, POSTER_WAITS);
     this.host.onTeardown(() => {
       this.arming.hide();
       this.root.remove();

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { QUIET_MS, TouchArming } from './arming';
+import { APPEARED, ASKED_FOR, TouchArming } from './arming';
+
+const QUIET_MS = APPEARED.first;
 
 /** A whole touch, and whether the button under it heard it. */
 const tap = (arming: TouchArming, at: number, lasts = 60) => {
@@ -78,9 +80,47 @@ describe('what appears under a finger', () => {
   });
 
   it('can ask for a longer moment', () => {
-    const arming = new TouchArming(1000);
+    const arming = new TouchArming({ ...APPEARED, first: 1000 });
     arming.show(0);
-    expect(tap(arming, 900)).toBe(false);
-    expect(tap(arming, 960 + 1000)).toBe(true);
+    expect(tap(arming, 999)).toBe(false);
+    arming.show(0);
+    expect(tap(arming, 100)).toBe(false);
+    expect(tap(arming, 700)).toBe(false);
+    arming.show(0);
+    expect(tap(arming, 1000)).toBe(true);
+  });
+
+  it('hears whoever taps again because nothing happened, and not whoever is in a hurry', () => {
+    const firstHeard = (every: number, first: number) => {
+      const arming = new TouchArming({ ...APPEARED, first });
+      arming.show(0);
+      for (let taps = 1; taps <= 40; taps += 1) if (tap(arming, taps * every - 1, 90)) return taps;
+      return 0;
+    };
+    for (const first of [600, 1000]) {
+      for (const every of [180, 330, 430, 480]) expect(firstHeard(every, first)).toBe(0);
+      for (const every of [600, 700, 800, 1000]) expect(firstHeard(every, first)).toBeLessThanOrEqual(3);
+      for (const every of [600, 700, 800, 1000]) expect(firstHeard(every, first)).toBeGreaterThan(0);
+    }
+  });
+
+  it('answers soon, at any rhythm, when it was asked for', () => {
+    for (const every of [120, 200, 400, 550]) {
+      const arming = new TouchArming(ASKED_FOR);
+      arming.show(0);
+      const heard = Array.from({ length: 10 }, (_, i) => (i + 1) * every).find((at) => tap(arming, at));
+      expect(heard).toBeGreaterThanOrEqual(ASKED_FOR.first);
+      expect(heard).toBeLessThan(ASKED_FOR.first + every);
+    }
+  });
+
+  it('does not count the click of an early touch that comes a moment after its end', () => {
+    const arming = new TouchArming(ASKED_FOR);
+    arming.show(0);
+    arming.press(300);
+    arming.lift(400);
+    expect(arming.accepts(440)).toBe(false);
+    // And the next touch does not pay for it.
+    expect(tap(arming, 500)).toBe(true);
   });
 });

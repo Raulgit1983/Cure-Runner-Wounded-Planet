@@ -1,6 +1,6 @@
 import { PAUSE_BODY, PAUSE_TITLE } from '@/game/content/overlayText';
 import { planetText } from '../content/planetText';
-import { armPanel } from './arming';
+import { armPanel, ASKED_FOR } from './arming';
 import { button, focusQuietly, make } from './dom';
 
 export interface PausePanel {
@@ -49,7 +49,7 @@ export const createPausePanel = (
   veil.hidden = true;
   veil.append(panel);
   layer.append(veil);
-  const arming = armPanel(veil);
+  const arming = armPanel(veil, ASKED_FOR);
   return {
     show() {
       veil.hidden = false;
