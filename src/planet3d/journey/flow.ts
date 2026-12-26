@@ -500,7 +500,12 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     back() {
       const means = backFrom(state, flow.canPause);
       if (means === 'pause') flow.pause();
-      else if (means === 'hurry') flow.press();
+      else if (means === 'hurry') {
+        // A back gesture has no lift. Here it is a tap, down and up at once: left
+        // down, it would run the gathering ahead of its song to the very end.
+        flow.press();
+        flow.release();
+      }
       else if (means === 'leave') leave();
       // The poster asks by itself, as its own "Inicio" does.
       else if (poster) poster.askHome();
