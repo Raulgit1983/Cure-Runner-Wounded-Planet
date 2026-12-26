@@ -204,6 +204,18 @@ describe.each(runs)('the sound of %s %s', (id, variant) => {
   });
 });
 
+describe('three bands for one planet', () => {
+  it('play the same song: every note, every length, every silence', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map((variant) =>
+      // Everything but who answers.
+      perform('wounded-planet', 60, 0, true, variant).context.asked.map(({ sources: _, ...asked }) => asked)
+    );
+    expect(a.length).toBeGreaterThan(1000);
+    expect(b).toEqual(a);
+    expect(c).toEqual(a);
+  });
+});
+
 describe('a band that is ready', () => {
   it.each(['a', 'b', 'c'])('makes nothing in the middle of a run: %s', (variant) => {
     for (const id of ['wounded-planet', 'moonlight-mountain', 'black-forest', 'chomper'] as const) {
