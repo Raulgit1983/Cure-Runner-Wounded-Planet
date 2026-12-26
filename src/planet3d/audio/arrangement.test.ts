@@ -206,7 +206,8 @@ describe('what plays on which step', () => {
   it('knows every note of the first world beforehand, and all are among its five', () => {
     const notes = pitchesOf(songs['wounded-planet']);
     expect(notes.lead).toEqual([60, 62, 64, 67, 69, 72, 74, 76]);
-    expect(notes.memory).toEqual([48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76]);
+    expect(notes.shadow).toEqual(notes.alone.map((midi) => midi - 12));
+    expect(notes.alone).toEqual(notes.lead);
     for (const midi of Object.values(notes).flat()) expect(FIVE.has(midi % 12)).toBe(true);
   });
 

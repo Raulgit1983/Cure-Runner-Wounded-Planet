@@ -206,7 +206,8 @@ export const pitchesOf = (score: WrittenScore) => {
   const each = (midis: readonly number[]) => [...new Set(midis)].sort((a, b) => a - b);
   return {
     lead: each(tune),
-    memory: each(tune.flatMap((midi) => [midi - 12, midi])),
+    shadow: each(tune.map((midi) => midi - 12)),
+    alone: each(tune),
     bass: each(band.bass),
     figure: each(band.figure),
     bell: each(band.bell),

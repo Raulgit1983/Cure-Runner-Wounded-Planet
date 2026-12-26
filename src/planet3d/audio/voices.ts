@@ -30,7 +30,7 @@ import {
 } from './palette';
 import { paletteOf } from './palettes';
 import { createSpace, type Space } from './space';
-import { createStrip, type Passing } from './strip';
+import { createStrip, type Passing, type Strip } from './strip';
 
 /**
  * The band. It is told what to play and when (`chapterMusic.ts`), looks up in
@@ -58,7 +58,9 @@ export interface Sung {
 /** Everything a world can ask for, so that it can be got ready before the run. */
 export interface Pitches {
   lead: readonly number[];
-  memory: readonly number[];
+  /** What the memory sings under the player, and what it sings by itself. */
+  shadow: readonly number[];
+  alone: readonly number[];
   bass: readonly number[];
   figure: readonly number[];
   bell: readonly number[];
@@ -122,6 +124,8 @@ const BREATH = 2;
 /** Below this a layer is not there. */
 const NOTHING = 0.004;
 const LONGEST_PUFF = 0.85;
+/** A finger needs this long to come down on what was struck. */
+const TOUCHED = 0.012;
 /** A tone that dies has died when this is left of it: 66 dB less. */
 const GONE = 5e-4;
 /** What has no written value sounds as long as its palette says, and never longer than this. */
@@ -211,6 +215,13 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
   let beat = 0.5;
   let light = 0;
 
+  const strips: Strip[] = [];
+  const stripOf = (layer: Parameters<typeof createStrip>[3], part: Part) => {
+    const strip = createStrip(kit, space, palette, layer, (mix[part] ?? 1) * palette.volume, light);
+    if (strip.light) strips.push(strip);
+    return strip;
+  };
+
   /** Pure tones, struck together, each dying at its own time. */
   const tones = (layer: Extract<Layer, { plays: 'tones' }>): Instrument => (to, { at, seconds, midi, level }) => {
     const start = kit.soon(at);
@@ -250,9 +261,29 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     source.connect(band).connect(envelope).connect(to);
     kit.run(source, start, start + lasts + 0.01, [band, envelope]);
   };
-  const hand = ({ plays }: HandLayer) => (to: AudioNode, { at, level }: { at: number; level: number }, grows: number) => {
+  /**
+   * A finger on what still rings: the note goes through a volume of its own.
+   * Two of them take turns, so that no note is let go by the next.
+   */
+  const fingersOf = (side: Strip, { rest, settle }: Pick<Gesture, 'rest' | 'settle'>): Strip => {
+    const ways = [0, 1].map(() => kit.keep(context.createGain()));
+    let turn = 0;
+    return {
+      ...side,
+      enter(note) {
+        const volume = ways[(turn = 1 - turn)];
+        const start = kit.soon(note.at);
+        volume.disconnect();
+        volume.connect(side.enter(note));
+        volume.gain.setValueAtTime(1, start);
+        volume.gain.setTargetAtTime(rest, start + TOUCHED, settle / 1000);
+        return volume;
+      }
+    };
+  };
+  const hand = ({ plays }: HandLayer) => (to: AudioNode, at: number, level: number, { grows = 1, level: firm }: Call) => {
     const hands = stand.hands();
-    if (plays === 'frameDrum') hands.heart(to, at, level);
+    if (plays === 'frameDrum') hands.heart(to, at, level, firm);
     else if (plays === 'swell') hands.swell(to, at, level, grows);
     else if (plays === 'stumble') hands.stumble(to, at, level);
     else if (plays === 'bubble') hands.shield(to, at, level);
@@ -261,11 +292,13 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     else hands.knock(to, at, level);
   };
 
-  const seat = (role: Role, layer: Layer): { play: Player; prepare(midis: readonly number[]): Array<() => void> } => {
+  const seat = (role: Role, layer: Layer): { play: Player; prepare(midi: number): void } => {
     const share = mix[partOf[role]] ?? 1;
-    const strips = (layer.swings ? [1, -1] : [1]).map((side) =>
-      createStrip(kit, space, palette, { ...layer, pan: (layer.pan ?? 0) * side }, share * palette.volume)
-    );
+    const touched = isStruck(layer) && layer.touched;
+    const sides = (layer.swings ? [1, -1] : [1]).map((side) => {
+      const strip = stripOf({ ...layer, pan: (layer.pan ?? 0) * side }, partOf[role]);
+      return touched ? fingersOf(strip, touched) : strip;
+    });
     const body = isHeld(layer) ? bodyOf(layer.body) : undefined;
     const pitched = isHeld(layer) ? stand.held(layer.plays) : isStruck(layer) ? stand.struck(layer) : null;
     const instrument = pitched ?? (layer.plays === 'tones' ? tones(layer) : layer.plays === 'air' ? air(layer) : null);
@@ -294,16 +327,16 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       const at = call.at + late + (layer.after ?? 0) * beat;
       const seconds = Math.min(rings, call.seconds - late);
       const level = layer.level * here * call.level * (1 + uneven);
-      const strip = strips[(turn = (turn + 1) % strips.length)];
+      const strip = sides[(turn = (turn + 1) % sides.length)];
       const to = strip.enter({ at, seconds, long, ends, far } satisfies Passing);
-      if (struck) return struck(to, { at, level }, call.grows ?? 1);
+      if (struck) return struck(to, at, level, call);
       const lean = accent === undefined ? 1 : Math.min(1, Math.max(0, (accent - LEANS[0]) / (LEANS[1] - LEANS[0])));
       const hard = force === undefined || typeof force === 'number' ? force : force[0] + (force[1] - force[0]) * lean;
       instrument?.(to, { at, seconds, midi: call.midi + up, level, accent, force: hard, body });
     };
     return {
       play,
-      prepare: (midis) => (pitched?.prepare ? midis.map((midi) => () => pitched.prepare?.([midi + up])) : [])
+      prepare: (midi) => pitched?.prepare?.([midi + up])
     };
   };
 
@@ -327,7 +360,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
   const dips: AudioParam[] = [];
   const nothing = () => undefined;
   const holder = (layer: PadLayer): Standing => {
-    const strip = createStrip(kit, space, palette, layer, (mix.pad ?? 1) * palette.volume);
+    const strip = stripOf(layer, 'pad');
     // Two hands on its volume: the light, and the tune in front of it.
     const dip = kit.keep(context.createGain());
     const lit = kit.keep(context.createGain());
@@ -406,7 +439,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
   let awake = false;
   const bedsOf = () =>
     (beds ??= palette.beds.map((layer) => {
-      const { inlet } = createStrip(kit, space, palette, layer, (mix.bed ?? 1) * palette.volume);
+      const { inlet } = stripOf(layer, 'bed');
       if (layer.plays === 'dust') return { bed: createDust(kit, inlet), layer, shown: 0 };
       const bed = createAir(kit, inlet, layer.plays);
       bed.tune(context.currentTime, layer.sings ?? 60);
@@ -448,6 +481,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     },
     light(now: number, value: number) {
       light = value;
+      for (const strip of strips) strip.light?.(now, value);
       for (const one of standing ?? []) one.light(now, value);
       makeBeds(now);
     },
@@ -463,7 +497,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       const work: Array<() => void> = [];
       const { heart, shake, knock, swell, stumble, shield } = palette;
       const roles: Array<[Role, readonly number[]]> = [
-        ['lead', pitches.lead], ['memory', pitches.memory], ['bass', pitches.bass], ['figure', pitches.figure],
+        ['lead', pitches.lead], ['memory', []], ['bass', pitches.bass], ['figure', pitches.figure],
         ['bell', pitches.bell], ['found', pitches.bell], ['heart', []], ['shake', []], ['knock', []], ['swell', []],
         ['stumble', []], ['shield', []]
       ];
@@ -471,9 +505,11 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
         work.push(() => {
           seatsOf(role);
         });
-        palette[role].forEach((_, index) => midis.forEach((midi) => work.push(() => {
-          for (const job of seatsOf(role)[index].prepare([midi])) job();
-        })));
+        palette[role].forEach(({ only }, index) => {
+          const { shadow, alone } = pitches;
+          const remembered = only === 'shadow' ? shadow : only === 'alone' ? alone : [...shadow, ...alone];
+          for (const midi of role === 'memory' ? remembered : midis) work.push(() => seatsOf(role)[index].prepare(midi));
+        });
       }
       if ([heart, shake, knock, swell, stumble, shield].flat().some(({ plays }) => plays !== 'tones' && plays !== 'air')) {
         work.push(...stand.hands().steps);

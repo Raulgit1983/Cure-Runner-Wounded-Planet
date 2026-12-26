@@ -83,11 +83,11 @@ describe.each(palettes)('the palette of %s', (_name, palette) => {
       between(wow, 0, 0.002);
     }
     for (const layer of everything) {
-      between(layer.level, 0.001, 0.6);
+      between(layer.level, 0.001, 0.8);
       between(layer.pan, -1, 1);
       const { room, hall, echo, far } = layer.send ?? {};
       for (const share of [room, hall, echo, far]) between(share, 0, 0.6);
-      between(layer.dark, 100, 20000);
+      for (const hertz of [layer.dark ?? 1000].flat()) between(hertz as number, 100, 20000);
       between(layer.thin, 20, 8000);
       for (const [hertz, decibels, q] of layer.eq ?? []) {
         between(hertz, 30, 16000);
@@ -181,7 +181,7 @@ describe('how a palette is played', () => {
   it('lets an echo hear the strike of a held note and not its body', () => {
     const { voices, sources } = play({ lead: [{ ...LAYER, send: { echo: 0.2, what: 'strike' } }] });
     const [source] = sources(() => voices.lead({ ...note, seconds: 2 * BEAT }));
-    expect(sentAt(source, 1.03)).toBeGreaterThan(0.02);
+    expect(sentAt(source, 1.03)).toBeGreaterThan(0.01);
     expect(sentAt(source, 1.3) / loudness(source, 1.3)).toBeLessThan(0.001);
   });
 

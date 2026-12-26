@@ -128,7 +128,7 @@ const throughSpace = (build: (stage: Stage, space: Space) => void): Scene['build
 };
 
 export const scenes: Record<string, Scene> = {
-  heart: { seconds: 2, build: ({ drums }, out) => [0.4, 0.32, 0.16].forEach((level, i) => drums.heart(out, 0.1 + i * 0.6, level)) },
+  heart: { seconds: 2, build: ({ drums }, out) => [0.4, 0.32, 0.16].forEach((level, i) => drums.heart(out, 0.1 + i * 0.6, level, level * 2.5)) },
   shake: { seconds: 4.3, build: ({ drums }, out) => { for (let i = 0; i < 16; i += 1) drums.shake(out, 0.1 + i * 0.25, 0.3); } },
   brush: { seconds: 4.3, build: ({ drums }, out) => { for (let i = 0; i < 10; i += 1) drums.brush(out, 0.1 + i * 0.4, 0.3); } },
   knock: { seconds: 4.3, build: ({ drums }, out) => { for (let i = 0; i < 10; i += 1) drums.knock(out, 0.1 + i * 0.4, 0.3); } },

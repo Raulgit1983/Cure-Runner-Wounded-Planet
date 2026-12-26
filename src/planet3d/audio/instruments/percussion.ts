@@ -10,7 +10,8 @@ import { alike, bandpass, bump, finish, onePole, ring, seeded, toBuffer } from '
 export type Hit = (to: AudioNode, at: number, level: number) => void;
 export interface Percussion {
   /** A felt beater on a frame drum. Above half its level the felt says a little more. */
-  heart: Hit;
+  /** `force`: from 0.75 on it is struck firmly, below that softly. Its loudness is `level` alone. */
+  heart(to: AudioNode, at: number, level: number, force?: number): void;
   /** Seeds in a gourd, never twice the same. */
   shake: Hit;
   /** A wire brush across a snare head. */
@@ -246,9 +247,9 @@ export const createPercussion = (kit: InstrumentKit): Percussion => {
   };
 
   return {
-    heart(to, at, level) {
+    heart(to, at, level, force = 1) {
       const [soft, firm] = hearts();
-      play(to, kit.soon(at), level, level > 0.24 ? firm : soft);
+      play(to, kit.soon(at), level, force > 0.75 ? firm : soft);
     },
     shake: byHand(0x2545, shakers, 0.09),
     brush: byHand(0x4f91, brushes, 0.07),

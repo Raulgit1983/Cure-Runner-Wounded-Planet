@@ -55,8 +55,8 @@ interface Common {
   light?: Curve;
   /** How hard it is played, 0 to 1: colour, not loudness. Two numbers: for a note that leans least and most. */
   force?: number | readonly [least: number, most: number];
-  /** Lowpass and highpass in Hz, and bumps or dips of its colour: [Hz, dB, Q]. */
-  dark?: number;
+  /** Lowpass in Hz; two numbers: it opens with the light, from the dark to full light. Highpass in Hz, and bumps or dips: [Hz, dB, Q]. */
+  dark?: number | readonly [dark: number, lit: number];
   thin?: number;
   eq?: ReadonlyArray<readonly [hertz: number, decibels: number, q: number]>;
   /** It answers this many beats later: 0.5 at most, and never in the tune. */
@@ -96,6 +96,8 @@ export interface StruckLayer extends Common {
    * end all the same; for figure, bells and good news this is how long they sound.
    */
   rings?: number;
+  /** A finger laid on it after the strike: what is left of it, and how soon (ms). Its own dying goes on underneath. */
+  touched?: Pick<Gesture, 'rest' | 'settle'>;
   /** For the vibraphone: turns per second of its motor, and how deep. */
   motor?: readonly [hertz: number, depth: number];
   /** For the bell: the third it hides. Without it, a major one. */
@@ -185,6 +187,10 @@ export type Role = 'lead' | 'memory' | 'bass' | 'figure' | 'bell' | 'heart' | 's
 
 export const isHeld = (layer: { plays: string }): layer is HeldLayer => (HELD as readonly string[]).includes(layer.plays);
 export const isStruck = (layer: { plays: string }): layer is StruckLayer => (STRUCK as readonly string[]).includes(layer.plays);
+
+/** Where a lowpass stands in that light: by steps that sound equal. */
+export const darkAt = (dark: number | readonly [number, number], light: number) =>
+  typeof dark === 'number' ? dark : dark[0] * (dark[1] / dark[0]) ** light;
 
 /** The share a curve gives in that light. */
 export const shareAt = (curve: Curve | undefined, light: number) => {

@@ -469,7 +469,7 @@ export const pizzicatoTable = (midi: number, rate = PIZZICATO_RATE) => {
   return finish([table], rate, 0.0008, 0.12)[0];
 };
 
-export const HARP_RATE = 32000;
+export const HARP_RATE = 22050;
 export const HARP_EVERY = 4;
 export const harpFall = (midi: number) => Math.min(3, Math.max(0.9, 2.9 - (midi - 48) * 0.05));
 export const harpTable = (midi: number, rate = HARP_RATE) => {

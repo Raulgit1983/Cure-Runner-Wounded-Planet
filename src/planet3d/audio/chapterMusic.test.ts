@@ -191,7 +191,8 @@ describe.each(runs)('the sound of %s %s', (id, variant) => {
   });
 
   it('asks for no note its tables could not have known', () => {
-    const known = pitchesOf(songs[id]);
+    const { shadow, alone, ...rest } = pitchesOf(songs[id]);
+    const known = { ...rest, memory: [...shadow, ...alone] };
     for (const { role, midi } of all(context, 'lead', 'memory', 'bass', 'figure', 'bell')) {
       expect(known[role as keyof typeof known]).toContain(midi);
     }
@@ -480,5 +481,14 @@ describe('the song that assembles itself', () => {
       expect(at).toBeLessThan(from);
       expect(at).toBeGreaterThan(from - 0.2);
     });
+    // By event and never by the clock: what is asked for ahead belongs to whoever has the note.
+    expect(fourSongs.map(({ from }) => from)).toEqual([0, 8, 14, 22, 30]);
+    let world = -1;
+    for (const { role, at } of context.asked) {
+      if (role === 'palette') world += 1;
+      if (world < 0 || !['lead', 'memory', 'bass', 'figure', 'bell', 'heart', 'pad'].includes(role)) continue;
+      expect(at).toBeGreaterThan(seconds(60 + fourSongs[world].from) - 0.02);
+      if (world < 4) expect(at).toBeLessThan(seconds(60 + fourSongs[world + 1].from) + 0.001);
+    }
   });
 });

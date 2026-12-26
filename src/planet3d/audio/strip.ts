@@ -1,5 +1,5 @@
 import type { InstrumentKit } from './instruments/kit';
-import type { Palette, PadLayer, Send } from './palette';
+import { darkAt, type Palette, type PadLayer, type Send } from './palette';
 import type { Space } from './space';
 
 /** What a strip has to know of a note to decide what its echoes hear. */
@@ -18,6 +18,8 @@ export interface Strip {
   readonly inlet: AudioNode;
   /** Where this note goes in. */
   enter(note: Passing): AudioNode;
+  /** The world gets lighter: for a layer whose colour follows it. */
+  light?(now: number, light: number): void;
 }
 
 /** The first moment of a held note, for an echo that hears no more than that: seconds, and how it closes. */
@@ -36,7 +38,8 @@ export const createStrip = (
   space: Space,
   palette: Pick<Palette, 'space'>,
   layer: Pick<PadLayer, 'pan' | 'send' | 'dark' | 'thin' | 'eq' | 'chorus'>,
-  volume: number
+  volume: number,
+  light = 0
 ): Strip => {
   const { context } = kit;
   const { send = {}, pan = 0, dark, thin, eq = [] } = layer;
@@ -50,10 +53,19 @@ export const createStrip = (
     node.gain.value = decibels;
     end.connect(node);
     end = node;
+    return node.frequency;
   };
   if (thin) filter('highpass', thin, 0.6);
   for (const [hertz, decibels, q] of eq) filter('peaking', hertz, q, decibels);
-  if (dark) filter('lowpass', dark, 0.6);
+  const lid = dark ? filter('lowpass', darkAt(dark, light), 0.6) : null;
+  let shown = light;
+  const opens = lid && typeof dark === 'object' && {
+    light(now: number, next: number) {
+      if (Math.abs(next - shown) < 0.01) return;
+      shown = next;
+      lid.setTargetAtTime(darkAt(dark, next), now, 0.5);
+    }
+  };
   if (pan) {
     // With nothing an older browser may lack.
     const sides = kit.keep(context.createChannelMerger(2));
@@ -88,7 +100,7 @@ export const createStrip = (
     }
   }
   if (send.far) gated.push({ share: send.far * volume, to: space.echo(palette.space.far), hears: ({ far }) => far });
-  if (!gated.length) return { inlet, enter: () => inlet };
+  if (!gated.length) return { inlet, enter: () => inlet, ...opens };
 
   const doors = [0, 1].map(() => {
     const door = gainAt(kit, 1, inlet);
@@ -102,6 +114,7 @@ export const createStrip = (
   let turn = 0;
   return {
     inlet,
+    ...opens,
     enter(note) {
       const { door, gates } = doors[(turn = 1 - turn)];
       for (const way of gates) {

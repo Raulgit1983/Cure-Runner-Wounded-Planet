@@ -77,23 +77,28 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
   const gate = shop.gain(0, far);
 
   const sources: OscillatorNode[] = [];
+  const run = (node: OscillatorNode, at?: number) => {
+    node.start(at);
+    sources.push(node);
+  };
   const oscillator = (type: OscillatorType, hertz: number) => {
     const node = shop.keep(context.createOscillator());
     node.type = type;
     node.frequency.value = hertz;
-    node.start();
-    sources.push(node);
     return node;
   };
   // Old machines drift: the pairs lean apart and back, and the light in them breathes.
   const drift = oscillator('sine', 0.13);
+  const tide = oscillator('sine', 0.071);
+  run(drift);
+  run(tide);
   const lean = [-1.7, 2.2].map((cents) => {
     const node = shop.gain(cents);
     drift.connect(node);
     return node;
   });
   const breath = shop.gain(160);
-  oscillator('sine', 0.071).connect(breath);
+  tide.connect(breath);
   breath.connect(near.detune);
   breath.connect(far.detune);
 
@@ -116,7 +121,7 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
       voice.connect(shop.gain(index === 0 ? 0.34 : 0.17, share));
       return voice;
     });
-    return { share, pair };
+    return { share, pair, awake: false };
   });
 
   let light = -1;
@@ -124,9 +129,13 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
   return {
     chord(at, midis) {
       const start = kit.soon(at);
-      voices.forEach(({ share, pair }, index) => {
+      voices.forEach((voice, index) => {
+        const { share, pair } = voice;
         share.gain.setTargetAtTime(index < midis.length ? 1 : 0, start, 0.08);
         if (index >= midis.length) return;
+        // Most chords have three notes: nobody turns the fourth until he is needed.
+        if (!voice.awake) for (const one of pair) run(one, start);
+        voice.awake = true;
         for (const { frequency } of pair) {
           // The first chord is simply there; only later ones are glided to.
           if (begun) frequency.setTargetAtTime(midiToHz(midis[index]), start, 0.06);
