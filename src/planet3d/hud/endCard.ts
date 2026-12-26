@@ -36,8 +36,9 @@ export const createEndCard = (
   const arming = armPanel(card);
   return {
     line(text) {
-      line.textContent = text;
+      // In sight first: a hidden status is not read aloud.
       node.dataset.end = 'line';
+      line.textContent = text;
     },
     show(content) {
       title.textContent = content.title;
@@ -48,6 +49,7 @@ export const createEndCard = (
     },
     hide() {
       node.dataset.end = 'off';
+      line.textContent = '';
       arming.hide();
     }
   };

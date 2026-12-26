@@ -18,5 +18,9 @@ export const wordsOf = (id: ChapterId): ChapterWords => {
     return { title, line: body, begin: action, end: null };
   }
   const { title, framing, cta } = journeyStages[id].entry;
-  return { title, line: framing, begin: cta, end: STAGE_OVERLAY_COPY[id] };
+  const { finishTitle, finishLabel, finishBody } = STAGE_OVERLAY_COPY[id];
+  // The card has its title right above: a body that begins with it says it twice.
+  const said = `${finishTitle}. `;
+  const body = finishBody.startsWith(said) ? finishBody.slice(said.length) : finishBody;
+  return { title, line: framing, begin: cta, end: { finishTitle, finishLabel, finishBody: body } };
 };
