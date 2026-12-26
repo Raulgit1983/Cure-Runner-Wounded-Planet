@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import type { ChapterId } from '../contracts';
+import { FakeContext, loudness, type FakeNode } from './fakeContext';
+import { HANDS, HELD, isHeld, isStruck, shareAt, STRUCK, type Curve, type Layer, type Palette, type Role } from './palette';
+import { paletteOf, planets } from './palettes';
+import { createVoices, type VoicesOptions } from './voices';
+
+const palettes: Array<[string, Palette]> = [
+  ...Object.entries(planets).map(([name, palette]): [string, Palette] => [`planet ${name}`, palette]),
+  ['moon', paletteOf('moonlight-mountain')],
+  ['forest', paletteOf('black-forest')],
+  ['chomper', paletteOf('chomper')]
+];
+const ROLES: readonly Role[] = [
+  'lead', 'memory', 'bass', 'figure', 'bell', 'heart', 'shake', 'knock', 'swell', 'stumble', 'shield', 'found'
+];
+const pitched = (layer: { plays: string }) => isHeld(layer) || isStruck(layer) || layer.plays === 'tones';
+const near = (layer: { pan?: number }, most: number) => Math.abs(layer.pan ?? 0) <= most;
+
+describe.each(palettes)('the palette of %s', (_name, palette) => {
+  const layers = ROLES.flatMap((role) => palette[role].map((layer): [Role, Layer] => [role, layer]));
+  const everything = [...layers.map(([, layer]) => layer), ...palette.pad, ...palette.beds];
+
+  it('names only players that exist, and gives every role somebody', () => {
+    const known = [...HELD, ...STRUCK, ...HANDS, 'tones', 'air'] as readonly string[];
+    for (const role of ROLES) expect(palette[role].length, role).toBeGreaterThan(0);
+    for (const [role, { plays }] of layers) expect(known, role).toContain(plays);
+    for (const { plays } of palette.pad) expect([...HELD, 'analogue', 'strings'] as readonly string[]).toContain(plays);
+    for (const { plays } of palette.beds) expect(['dust', 'forest', 'shore']).toContain(plays);
+    // A hand cannot play a tune, and a tune cannot beat a drum.
+    for (const role of ['lead', 'memory', 'bass', 'figure', 'bell', 'found'] as const) {
+      for (const layer of palette[role]) expect((HANDS as readonly string[]).includes(layer.plays), role).toBe(false);
+      expect(palette[role].some(pitched), role).toBe(true);
+    }
+  });
+
+  it('gives the player a gesture that lasts as long as it is written, in every light', () => {
+    const held = palette.lead.filter(isHeld).filter(({ octave = 0 }) => octave === 0);
+    expect(held.length).toBeGreaterThan(0);
+    for (const { body } of held) {
+      // It withdraws: neither a blown-up organ note nor something nobody can count.
+      expect(body).toBeDefined();
+      expect(body?.rest).toBeGreaterThanOrEqual(0.15);
+      expect(body?.rest).toBeLessThanOrEqual(0.55);
+      expect(body?.settle).toBeGreaterThanOrEqual(30);
+      expect(body?.settle).toBeLessThanOrEqual(110);
+    }
+    for (const light of [0, 0.3, 0.6, 1]) {
+      expect(Math.max(...held.map((layer) => layer.level * shareAt(layer.light, light)))).toBeGreaterThan(0.05);
+    }
+    // Nobody in the tune is late, absent or far to one side.
+    for (const layer of palette.lead) {
+      expect(layer.after).toBeUndefined();
+      expect(layer.odds).toBeUndefined();
+      expect(layer.only).toBeUndefined();
+      expect(layer.keys).toBeUndefined();
+      expect(near(layer, 0.15)).toBe(true);
+      expect(layer.octave ?? 0).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('keeps bass and heart in the middle', () => {
+    for (const layer of [...palette.bass, ...palette.heart]) expect(near(layer, 0.05)).toBe(true);
+  });
+
+  it('writes loudness, sends, colours and times that make sense', () => {
+    const between = (value: number | undefined, least: number, most: number) => {
+      if (value === undefined) return;
+      expect(value).toBeGreaterThanOrEqual(least);
+      expect(value).toBeLessThanOrEqual(most);
+    };
+    between(palette.volume, 0.2, 3);
+    between(palette.loose.level, 0, 0.3);
+    between(palette.loose.late, 0, 20);
+    between(palette.dips?.by, 0, 4);
+    between(palette.dips?.back, 50, 1000);
+    for (const { beats, again, tone, wow } of [palette.space.echo, palette.space.far]) {
+      // Beside the small steps of a beat an echo is a wrong rhythm.
+      expect((beats * 4) % 1).toBe(0);
+      between(beats, 0.25, 2);
+      between(again, 0, 0.6);
+      between(tone, 500, 8000);
+      between(wow, 0, 0.002);
+    }
+    for (const layer of everything) {
+      between(layer.level, 0.001, 0.8);
+      between(layer.pan, -1, 1);
+      const { room, hall, echo, far } = layer.send ?? {};
+      for (const share of [room, hall, echo, far]) between(share, 0, 0.6);
+      for (const hertz of [layer.dark ?? 1000].flat()) between(hertz as number, 100, 20000);
+      between(layer.thin, 20, 8000);
+      for (const [hertz, decibels, q] of layer.eq ?? []) {
+        between(hertz, 30, 16000);
+        between(decibels, -18, 12);
+        between(q, 0.1, 12);
+      }
+      const { light = [] }: { light?: Curve } = layer;
+      light.forEach(([at, share], index) => {
+        between(at, index ? light[index - 1][0] : 0, 1);
+        between(share, 0, 1);
+      });
+    }
+    for (const [, layer] of layers) {
+      between(layer.after, 0, 0.5);
+      between(layer.odds, 0, 1);
+      for (const force of [layer.force ?? 0.5].flat()) between(force as number, 0, 1);
+      if (isStruck(layer)) between(layer.rings, 60, 8000);
+      if (isHeld(layer)) {
+        between(layer.body?.rest, 0.1, 1);
+        between(layer.body?.attack, 5, 400);
+      }
+      if (layer.plays === 'tones') {
+        for (const [ratio, gain, attack, end] of layer.tones) {
+          between(ratio, 0.5, 20);
+          between(gain, 0.001, 1);
+          between(attack, 0.5, end / 2);
+          between(end, 10, 3000);
+        }
+      }
+    }
+  });
+});
+
+const BEAT = 60 / 112;
+/** The band of a world, on paper, and what it does with one single thing it is asked for. */
+const play = (palette: Partial<Palette>, options: VoicesOptions = {}, light = 0) => {
+  const context = new FakeContext();
+  const whole = { ...paletteOf('wounded-planet', 'c'), ...palette };
+  const known = planets as Record<string, Palette>;
+  known.test = whole;
+  const voices = createVoices(context.asContext, context.out, { variant: 'test', ...options });
+  delete known.test;
+  voices.tempo(0, BEAT);
+  voices.light(0, light);
+  const sources = (ask: () => void): FakeNode[] => {
+    const before = context.sources.length;
+    ask();
+    return context.sources.slice(before).filter(({ endsAt }) => endsAt < Number.POSITIVE_INFINITY);
+  };
+  return { context, voices, sources };
+};
+const note = { at: 1, seconds: BEAT, midi: 67, accent: 1 };
+const LAYER: Layer = { plays: 'tones', level: 0.2, tones: [[1, 1, 4, 5000]] };
+/** The strongest way from a source into an echo or a room at that time. */
+const sentAt = (source: FakeNode, time: number) => {
+  const walk = (node: FakeNode, share: number, seen: readonly FakeNode[]): number => {
+    if (seen.includes(node)) return 0;
+    if (node.kind === 'late') return share;
+    const own = node.kind === 'gain' ? node.gain.read(time) : 1;
+    const next = node.to.filter((other): other is FakeNode => 'to' in other);
+    return Math.max(0, ...next.map((other) => walk(other, share * own, [...seen, node])));
+  };
+  return walk(source, 1, []);
+};
+
+describe('how a palette is played', () => {
+  it('follows the light: a voice joins, and is not there before', () => {
+    const lead = [LAYER, { ...LAYER, octave: 1 as const, light: [[0.4, 0], [0.8, 1]] as const }];
+    const counts = [0, 0.4, 0.6, 1].map((light) => {
+      const { voices, sources } = play({ lead }, {}, light);
+      return sources(() => voices.lead(note)).map((source) => loudness(source, 1.1));
+    });
+    expect(counts.map(({ length }) => length)).toEqual([1, 1, 2, 2]);
+    expect(counts[2][1] / counts[3][1]).toBeCloseTo(0.5, 2);
+  });
+
+  it('sends to the echo only the notes it was told to', () => {
+    const heard = (when: 'every' | 'long' | 'end', given: { seconds?: number; ends?: boolean }) => {
+      const { voices, sources } = play({ lead: [{ ...LAYER, send: { echo: 0.2, when } }] });
+      const [source] = sources(() => voices.lead({ ...note, ...given }));
+      return sentAt(source, 1.02) > 0.001;
+    };
+    const plain = {};
+    const long = { seconds: 2 * BEAT };
+    const last = { ends: true };
+    expect([plain, long, last].map((given) => heard('every', given))).toEqual([true, true, true]);
+    expect([plain, long, last].map((given) => heard('long', given))).toEqual([false, true, true]);
+    expect([plain, long, last].map((given) => heard('end', given))).toEqual([false, false, true]);
+  });
+
+  it('lets an echo hear the strike of a held note and not its body', () => {
+    const { voices, sources } = play({ lead: [{ ...LAYER, send: { echo: 0.2, what: 'strike' } }] });
+    const [source] = sources(() => voices.lead({ ...note, seconds: 2 * BEAT }));
+    expect(sentAt(source, 1.03)).toBeGreaterThan(0.01);
+    expect(sentAt(source, 1.3) / loudness(source, 1.3)).toBeLessThan(0.001);
+  });
+
+  it('knows whether the memory is a shadow or sings alone', () => {
+    const memory: Layer[] = [
+      { plays: 'clarinet', level: 0.1, only: 'shadow', body: { rest: 0.6, settle: 100, attack: 42 } },
+      { ...LAYER, only: 'alone' }
+    ];
+    const { voices, sources } = play({ memory });
+    expect(sources(() => voices.memory(note, 1)).length).toBeGreaterThan(1);
+    expect(sources(() => voices.memory(note, 3))).toHaveLength(1);
+  });
+
+  it('is uneven in the band, always in the same way, and never in the tune', () => {
+    const times = () => {
+      const { voices, sources } = play({ figure: [LAYER], lead: [LAYER], loose: { level: 0.2, late: 10 } });
+      const starts = (ask: (at: number) => void) =>
+        [1, 2, 3, 4].map((at) => sources(() => ask(at))[0]).map((source, index) => [source.startsAt - 1 - index, loudness(source, index + 1.1)]);
+      return { figure: starts((at) => voices.figure(at, 67)), lead: starts((at) => voices.lead({ ...note, at })) };
+    };
+    const first = times();
+    expect(times()).toEqual(first);
+    for (const [late, level] of first.lead) {
+      expect(late).toBeCloseTo(0, 6);
+      expect(level).toBeCloseTo(first.lead[0][1], 6);
+    }
+    expect(new Set(first.figure.map(([late]) => late.toFixed(6))).size).toBe(4);
+    for (const [late] of first.figure) {
+      expect(late).toBeGreaterThanOrEqual(0);
+      expect(late).toBeLessThanOrEqual(0.0101);
+    }
+  });
+
+  it('puts the pad one step back while the tune sounds', () => {
+    const { context, voices } = play({ dips: { by: 2, back: 200 }, pad: [{ plays: 'analogue', level: 0.1 }] });
+    voices.pad.chord(0, [52, 55, 62], 4);
+    voices.pad.open(0);
+    const before = context.nodes.length;
+    voices.lead(note);
+    voices.lead({ ...note, at: 1 + BEAT });
+    const dips = context.nodes.slice(0, before).filter(({ gain }) => gain.moves.some(({ value }) => Math.abs(20 * Math.log10(value) + 2) < 0.01));
+    expect(dips).toHaveLength(1);
+    const db = (time: number) => 20 * Math.log10(dips[0].gain.read(time));
+    expect(db(0.99)).toBeCloseTo(0, 1);
+    expect(db(1.2)).toBeCloseTo(-2, 1);
+    // From one note to the next it does not come and go.
+    expect(db(1 + BEAT + 0.03)).toBeLessThan(-1.8);
+    expect(db(1 + 2 * BEAT + 1.5)).toBeGreaterThan(-0.1);
+  });
+
+  it('changes bands from one note to the next, and hands the chord over', () => {
+    const { context, voices, sources } = play({});
+    const names: ChapterId[] = ['wounded-planet', 'moonlight-mountain', 'black-forest', 'chomper'];
+    voices.pad.chord(0, [52, 55, 62], 2);
+    voices.pad.open(0);
+    for (const [index, id] of names.entries()) {
+      voices.palette(id);
+      const at = 1 + index;
+      expect(sources(() => voices.lead({ ...note, at, midi: 60 })).length).toBeGreaterThan(1);
+      sources(() => voices.pad.chord(at, [52, 55, 62], 1));
+    }
+    voices.hush(10);
+    for (const source of context.sources) if (source.endsAt < Number.POSITIVE_INFINITY) expect(source.endsAt).toBeLessThanOrEqual(10);
+    voices.dispose();
+    context.goTo(100);
+    expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
+  });
+});

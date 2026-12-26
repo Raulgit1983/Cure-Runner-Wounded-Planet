@@ -10,7 +10,7 @@ import { createSongMemory } from '../../scores/songMemory';
 import { songs } from '../../scores/songs';
 import { midiToHz } from '../arrangement';
 import { createChapterMusic } from '../chapterMusic';
-import type { Mix, Part } from '../voices';
+import { PARTS, type Mix, type Part } from '../voices';
 
 /**
  * Nobody here can listen, so the songs are rendered as fast as the machine can
@@ -157,26 +157,61 @@ const encounterOf = (music: Music): Performance => {
 };
 
 export interface RenderOptions {
+  /** One part of the band alone, or everything but one. */
   only?: Part;
+  without?: Part;
+  /** Which band plays on the first planet: a, b or c. */
+  variant?: string;
   /** Nobody jumps: every low hazard is a stumble. Only the levels mean something. */
   trips?: boolean;
   /** What a phone speaker keeps: nothing below 350 Hz. */
   phone?: boolean;
+  /** Without the limiter at the way out, so that the parts keep their own shape. */
+  straight?: boolean;
+  /** Without rooms and echoes: what the hands do, to the sample. */
+  dry?: boolean;
 }
 
-export const render = async (id: ChapterId, { only, trips = false, phone = false }: RenderOptions = {}) => {
+/** Leaves something out of the sound engine, for one render. */
+const withoutSome = (context: BaseAudioContext, { straight, dry }: RenderOptions) => {
+  const { createDelay } = context;
+  if (straight) {
+    context.createDynamicsCompressor = () => {
+      const node = createDelay.call(context, 0.05);
+      // As late as the limiter is, and nothing else.
+      node.delayTime.value = 0.006;
+      const knob = { value: 0 };
+      return Object.assign(node, { threshold: knob, knee: knob, ratio: knob, attack: knob, release: knob }) as unknown as DynamicsCompressorNode;
+    };
+  }
+  if (dry) {
+    const nothing = () => {
+      const node = context.createGain();
+      node.gain.value = 0;
+      return Object.assign(node, { delayTime: context.createGain().gain, buffer: null, normalize: false });
+    };
+    context.createDelay = nothing as unknown as BaseAudioContext['createDelay'];
+    context.createConvolver = nothing as unknown as BaseAudioContext['createConvolver'];
+  }
+};
+
+export const render = async (id: ChapterId, options: RenderOptions = {}) => {
+  const { only, without, variant, trips = false, phone = false } = options;
   const mix: Mix = {};
   if (only) for (const part of PARTS) mix[part] = part === only ? 1 : 0;
-  const perform = (context: BaseAudioContext, to: AudioNode) => {
-    const music = createChapterMusic(songs[id], context, to, mix);
-    return id === 'chomper' ? encounterOf(music) : runOf(id, music, trips);
+  if (without) mix[without] = 0;
+  const perform = (context: BaseAudioContext, to: AudioNode, atOnce: boolean) => {
+    const music = createChapterMusic(songs[id], context, to, { mix, atOnce, ...(variant ? { variant } : {}) });
+    return { music, song: id === 'chomper' ? encounterOf(music) : runOf(id, music, trips) };
   };
   // Once on paper, to know how long it lasts.
   const paper = new OfflineAudioContext(1, 1, RATE);
-  const plan = perform(paper, paper.destination);
-  while (!Number.isFinite(plan.seconds)) plan.step();
+  const plan = perform(paper, paper.destination, false);
+  while (!Number.isFinite(plan.song.seconds)) plan.song.step();
+  plan.music.dispose();
 
-  const context = new OfflineAudioContext(1, Math.ceil(plan.seconds * RATE), RATE);
+  const context = new OfflineAudioContext(2, Math.ceil(plan.song.seconds * RATE), RATE);
+  withoutSome(context, options);
   let out: AudioNode = context.destination;
   if (phone) {
     for (let i = 0; i < 2; i += 1) {
@@ -187,19 +222,22 @@ export const render = async (id: ChapterId, { only, trips = false, phone = false
       out = filter;
     }
   }
-  const played = perform(context, out);
-  for (let picture = 0; picture < Math.floor(plan.seconds * PICTURES); picture += 1) {
+  const { song } = perform(context, out, true);
+  for (let picture = 0; picture < Math.floor(plan.song.seconds * PICTURES); picture += 1) {
     void context.suspend(picture / PICTURES).then(() => {
-      if (picture) for (let step = 0; step < 60 / PICTURES; step += 1) played.step();
-      played.frame(picture / PICTURES);
+      if (picture) for (let step = 0; step < 60 / PICTURES; step += 1) song.step();
+      song.frame(picture / PICTURES);
       void context.resume();
     });
   }
-  const data = (await context.startRendering()).getChannelData(0);
-  return { data, lead: played.lead, finaleAt: played.finaleAt, seconds: plan.seconds };
+  const buffer = await context.startRendering();
+  const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+  /** What one single speaker says. */
+  const data = left.map((value, i) => (value + right[i]) / 2);
+  return { left, right, data, lead: song.lead, finaleAt: song.finaleAt, seconds: plan.song.seconds };
 };
 
-export const PARTS: readonly Part[] = ['lead', 'memory', 'heart', 'tap', 'bass', 'pad', 'figure', 'bell', 'cue'];
+export { PARTS };
 const decibels = (value: number) => 20 * Math.log10(Math.max(1e-6, value));
 
 /** Peak, samples at full scale, and the level while it sounds. */

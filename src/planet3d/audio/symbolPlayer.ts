@@ -46,31 +46,44 @@ export const headsInBar = (symbol: SymbolId): number[] => {
 
 /** `context` may be missing on a device without sound: the lights still count the bar. */
 export const createSymbolPlayer = (context: BaseAudioContext | null, destination: AudioNode | null): SymbolPlayer => {
-  let bar: { out: GainNode | null; voices: Voices | null; timer: number } | null = null;
+  let bar: { timer: number } | null = null;
+  /** The band stays between one symbol and the next: only its first bar has to wait for it. */
+  let band: { out: GainNode; voices: Voices } | null = null;
+  const bandOf = () => {
+    if (!context || !destination) return null;
+    if (!band) {
+      const out = context.createGain();
+      out.connect(destination);
+      band = { out, voices: createVoices(context, out) };
+      // The echo falls on the small steps of this bar too, never between them.
+      band.voices.tempo(context.currentTime, BEAT);
+    }
+    return band;
+  };
 
   const stop = () => {
     if (!bar) return;
     clearTimeout(bar.timer);
-    const { out, voices } = bar;
     bar = null;
-    if (!context || !out || !voices) return;
-    out.gain.setTargetAtTime(0, context.currentTime, 0.02);
-    voices.hush(context.currentTime + 0.12);
-    setTimeout(() => {
-      voices.dispose();
-      out.disconnect();
-    }, 200);
+    if (!context || !band) return;
+    band.out.gain.cancelScheduledValues(context.currentTime);
+    band.out.gain.setTargetAtTime(0, context.currentTime, 0.02);
+    band.voices.hush(context.currentTime + 0.12);
   };
 
   const sound = (symbol: SymbolId, start: number) => {
-    if (!context || !destination) return { out: null, voices: null };
-    const out = context.createGain();
-    out.gain.value = LEVEL;
-    out.connect(destination);
-    const voices = createVoices(context, out);
+    const playing = bandOf();
+    if (!playing || !context) return;
+    const { out, voices } = playing;
+    out.gain.cancelScheduledValues(context.currentTime);
+    // What the bar before left in the room has gone when this one begins.
+    out.gain.setTargetAtTime(0, context.currentTime, 0.01);
+    out.gain.setValueAtTime(LEVEL, start - 0.004);
     for (let beat = 0; beat < 4; beat += 1) voices.heart(start + beat * BEAT, heartLevel(beat, 4) * 0.7);
-    for (const { at, beats } of soundsInBar(symbol)) voices.lead(start + at * BEAT, beats * BEAT, G4, accentAt(at, beats));
-    return { out, voices };
+    for (const { at, beats } of soundsInBar(symbol)) {
+      voices.lead({ at: start + at * BEAT, seconds: beats * BEAT, midi: G4, accent: accentAt(at, beats) });
+      if (symbol === 'r') voices.rest(start + (at + beats) * BEAT, BEAT);
+    }
   };
 
   /**
@@ -93,10 +106,13 @@ export const createSymbolPlayer = (context: BaseAudioContext | null, destination
   return {
     play(symbol, onStep) {
       stop();
+      // Its instruments are made at the first tap, before the bar gets its moment.
+      bandOf();
       const start = (context?.currentTime ?? 0) + HEAD_START;
       const steps = headsInBar(symbol);
       const elapsed = barClock(start);
-      const mine = { ...sound(symbol, start), timer: 0 };
+      sound(symbol, start);
+      const mine = { timer: 0 };
       bar = mine;
       let next = 0;
       const tick = () => {
@@ -115,6 +131,13 @@ export const createSymbolPlayer = (context: BaseAudioContext | null, destination
       tick();
     },
     stop,
-    dispose: stop
+    dispose() {
+      stop();
+      if (!band) return;
+      const { out, voices } = band;
+      band = null;
+      voices.dispose();
+      out.disconnect();
+    }
   };
 };

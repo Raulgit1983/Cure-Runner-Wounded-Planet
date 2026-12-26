@@ -1,22 +1,24 @@
-import type { ChapterMusic, SongMemory, Sounding, WrittenPhrase, WrittenScore } from '../contracts';
+import type { ChapterId, ChapterMusic, SongMemory, Sounding, WrittenPhrase, WrittenScore } from '../contracts';
 import { midiOf, phraseBeats } from '../game/notation';
 import { endingOf } from '../scores/fourSongs';
 import type { HeadMemory } from '../scores/songMemory';
+import { voicingOf } from '../scores/band';
 import {
   accentAt,
-  ALL_LAYERS,
-  bassOf,
   chordAt,
-  figureAt,
   heartLevel,
   isRest,
-  layersAt,
+  pitchesOf,
   placeInEnding,
   placeInSong,
-  triad,
-  untilRest
+  playersDue,
+  plays,
+  STEPS_PER_BEAT,
+  strokesAt,
+  untilRest,
+  type Place
 } from './arrangement';
-import { createVoices, type Mix } from './voices';
+import { createVoices, type VoicesOptions } from './voices';
 
 /**
  * Plays one world's song on the app's one AudioContext. The picture leads: the
@@ -28,11 +30,8 @@ import { createVoices, type Mix } from './voices';
  * the song (`phrase`, `finale`) and by the chords written under it.
  */
 const LOOKAHEAD = 0.16;
-const MASTER_LEVEL = 0.42;
-/** The accompaniment is written in corcheas. */
-const STEPS_PER_BEAT = 2;
-/** In a rest only the heart goes on, so that the silence can be counted. */
-const HEART_IN_RESTS = true;
+/** The brushes breathe in for this long before a new part, in beats. */
+const BREATH = 2;
 /** How loud the memory sings: under the player, in Chomper's rounds, filling a gap at the end, beside him there, alone. */
 const UNDER = 1;
 const ROUNDS = 1.7;
@@ -42,8 +41,17 @@ const ALONE = 3;
 /** Some phones say a sound this much after it is asked for; heads are touched earlier than that. */
 const MOST_LATENCY = 0.08;
 
-/** The compressor looks this far ahead, in every browser. The grid counts it in. */
+/** The limiter at the way out looks this far ahead, in every browser. The grid counts it in. */
 export const ENGINE_DELAY = 0.006;
+/** The band gets ready in slices of about this many ms, so that no picture waits for it. */
+const SLICE_MS = 6;
+/** Being ready for a shield is a smaller piece of news than having found something. */
+const SMALL_NEWS = 0.6;
+
+export interface MusicOptions extends Pick<VoicesOptions, 'mix' | 'variant'> {
+  /** The band is ready when this returns, however long it takes. For the proofs. */
+  atOnce?: boolean;
+}
 
 type Remembering = SongMemory & Partial<HeadMemory>;
 
@@ -51,18 +59,17 @@ export const createChapterMusic = (
   score: WrittenScore,
   context: BaseAudioContext,
   destination: AudioNode,
-  mix: Mix = {}
+  { mix, variant, atOnce = false }: MusicOptions = {}
 ): ChapterMusic => {
+  // The band brings its own limiter; this only opens and closes the door.
   const master = context.createGain();
   master.gain.value = 0;
-  const compressor = context.createDynamicsCompressor();
-  compressor.threshold.value = -14;
-  compressor.knee.value = 14;
-  compressor.ratio.value = 4;
-  compressor.attack.value = 0.006;
-  compressor.release.value = 0.2;
-  master.connect(compressor).connect(destination);
-  const voices = createVoices(context, master, mix, score.chapter);
+  master.connect(destination);
+  /** Everything that has to be computed before it can sound. */
+  const chores: Array<() => void> = [];
+  const voices = createVoices(context, master, {
+    mix, variant, world: score.chapter, ...(atOnce ? {} : { later: (work) => chores.push(work) })
+  });
 
   interface Waiting extends Sounding {
     voice: 'lead' | 'memory';
@@ -89,23 +96,53 @@ export const createChapterMusic = (
   let endingStart = Number.POSITIVE_INFINITY;
   let memory: Remembering | null = null;
   let answer: WrittenPhrase | null = null;
-  /** What pad and bass are holding: a chord that began in a rest waits for its end. */
+  /** What the pad is holding: a chord that began in a rest waits for its end. */
   let padChord = -1;
-  let bassChord = -1;
   let padOpen = false;
+  /** Players of the band that have come in, and at which entry the last one did. */
+  let players = 0;
+  let joinedAt = -1;
+  let light = 0;
+  /** Whose instruments are playing: the closing song passes through all four worlds. */
+  let wearing = score.chapter;
   /** The last note he sang: a pause in the middle of it does not take it away. */
   let singing: Waiting | null = null;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
 
+  // The world's own notes first; then the first phrase of each world that visits the ending.
+  chores.push(...voices.prepare(score.chapter, pitchesOf(score)));
+  if (goesRound) {
+    for (const { score: visitor, phrase } of parts) {
+      chores.push(...voices.prepare(visitor.chapter, pitchesOf({ ...visitor, phrases: { only: phrase } })));
+    }
+  }
+  let slice = 0;
+  const work = () => {
+    slice = 0;
+    const from = performance.now();
+    while (chores.length && (atOnce || performance.now() - from < SLICE_MS)) chores.shift()?.();
+    if (chores.length) slice = setTimeout(work) as unknown as number;
+  };
+  if (atOnce) work();
+  else slice = setTimeout(work) as unknown as number;
+
   const sound = (note: Waiting) => {
     const { voice, share, beat, beats, midi } = note;
     // Songs and endings start on a bar line; in the four songs the bar changes.
-    const place = beat >= endingStart ? placeInEnding(parts, beat - endingStart) : null;
-    const accent = place ? accentAt(place.at % place.score.meter, beats) : accentAt(beat % score.meter, beats);
+    const ending = beat >= endingStart ? placeInEnding(parts, beat - endingStart) : null;
+    const accent = ending ? accentAt(ending.at % ending.score.meter, beats) : accentAt(beat % score.meter, beats);
+    const place = placeOf(beat);
+    const ends = place !== null && place.at > Math.max(...place.phrase.notes.map((other) => other.at)) - 0.01;
+    const sung = { at: at(beat), seconds: beats * beatSeconds, midi, accent, ends };
     if (voice === 'lead') {
       singing = note;
-      voices.lead(at(beat), beats * beatSeconds, midi, accent);
-    } else voices.memory(at(beat), beats * beatSeconds, midi, share * accent);
+      voices.lead(sung);
+    } else voices.memory(sung, share);
+  };
+  const wear = (id: ChapterId) => {
+    if (id === wearing) return;
+    wearing = id;
+    voices.palette(id);
   };
   /** Back to the heart alone, until the next `begin`. */
   const forget = () => {
@@ -114,7 +151,9 @@ export const createChapterMusic = (
     waiting.length = 0;
     answer = null;
     singing = null;
-    padChord = bassChord = -1;
+    padChord = joinedAt = -1;
+    players = 0;
+    wear(score.chapter);
   };
   /** After a pause: what is left of the note that was cut, if it is worth hearing. */
   const takeUp = (beats: number) => {
@@ -137,17 +176,43 @@ export const createChapterMusic = (
     return M.notes.filter((_, index) => memory?.hasHead?.(M, index)).length;
   };
 
-  /** Everything that is not a tune, one corchea at a time. */
+  const placeOf = (beat: number): Place | null => {
+    if (beat >= endingStart) return placeInEnding(parts, beat - endingStart);
+    return beat >= songStart ? placeInSong(score, beat - songStart, answer) : null;
+  };
+
+  /** How deep the brushes breathe in towards that beat: 0 if no part begins there. */
+  const breathInto = (beat: number) => {
+    if (beat === endingStart) return 0.9;
+    if (beat > endingStart) return goesRound && parts.some(({ from }) => from === beat - endingStart) ? 0.5 : 0;
+    // The first swell comes out of the empty bar, before anything has sounded.
+    if (beat === songStart) return 0.4;
+    if (beat < songStart || (beat - songStart) % length) return 0;
+    // In the encounter it is his breath, before each round.
+    if (goesRound) return 0.35;
+    const entry = (beat - songStart) / length;
+    return score.form[entry] && score.form[entry - 1] === 'R' ? 0.5 + 0.4 * light : 0;
+  };
+
+  /** One at a time, when a phrase begins; nobody leaves before the song is over. */
+  const letIn = (entry: number) => {
+    if (entry === joinedAt) return;
+    joinedAt = entry;
+    players = Math.min(players + 1, Math.max(players, playersDue(score, gathered(), light, entry)));
+  };
+
+  /** Everything that is not a tune, a quarter of a beat at a time. */
   const accompany = (step: number) => {
     const beat = step / STEPS_PER_BEAT;
     const start = at(beat);
     const whole = step % STEPS_PER_BEAT === 0;
     const ending = beat >= endingStart;
-    const place = ending
-      ? placeInEnding(parts, beat - endingStart)
-      : beat >= songStart
-        ? placeInSong(score, beat - songStart, answer)
-        : null;
+    const place = placeOf(beat);
+
+    // The swell needs time to grow, so it is asked for well before its beat.
+    const breath = whole ? breathInto(beat + BREATH) : 0;
+    const clear = !place || (!isRest(place.phrase, place.at) && untilRest(place.score, place.phrase, place.at) >= BREATH);
+    if (breath && clear) voices.brush(at(beat + BREATH), 'swell', breath);
 
     if (!place) {
       // Before the song, between it and its ending, and after: the heart alone.
@@ -160,46 +225,46 @@ export const createChapterMusic = (
     }
 
     const { score: written, phrase, at: inside, entry } = place;
-    const inBar = inside % written.meter;
-    const silent = isRest(phrase, inside);
-    if (whole && (HEART_IN_RESTS || !silent)) voices.heart(start, heartLevel(inBar, written.meter));
-    if (silent) {
-      closePad(start, false);
-      return;
+    wear(written.chapter);
+    if (ending) players = Number.POSITIVE_INFINITY;
+    else letIn(entry);
+
+    // Whatever rings is damped where a silence is written.
+    const silence = Math.min(...phrase.rests.filter((rest) => rest > inside)) - inside;
+    const most = Number.isFinite(silence) ? silence * beatSeconds : undefined;
+    for (const stroke of strokesAt(place, players, light)) {
+      if (stroke.role === 'heart') voices.heart(start, stroke.level);
+      else if (stroke.role === 'bass') voices.bass(start, stroke.beats * beatSeconds, stroke.midi, inside % written.meter === 0);
+      else if (stroke.role === 'figure') voices.figure(start, stroke.midi, most);
+      else if (stroke.role === 'bell') voices.bell(start, stroke.midi, 0.8, stroke.far, most);
+      else voices.brush(start, stroke.role, stroke.level);
     }
 
-    const layers = ending ? ALL_LAYERS : layersAt(gathered(), entry);
-    const chord = chordAt(written, phrase, inside);
-    const chordStart = beat - (inside - chord.from);
-    if (layers.pad) {
-      if (padChord !== chordStart) voices.pad.chord(start, triad(written, chord.degree));
+    if (isRest(phrase, inside)) {
+      closePad(start, false);
+      if (whole) {
+        // One silence after another is one long silence.
+        let beats = 1;
+        while (isRest(phrase, inside + beats)) beats += 1;
+        if (!inside || !isRest(phrase, inside - 1)) voices.rest(start, beats * beatSeconds);
+      }
+    } else if (plays(written, players, 'pad')) {
+      const chord = chordAt(written, phrase, inside);
+      const chordStart = beat - (inside - chord.from);
+      if (padChord !== chordStart) {
+        const left = Math.min(chord.to - inside, untilRest(written, phrase, inside));
+        voices.pad.chord(start, voicingOf(written, chord.degree).pad, left * beatSeconds);
+      }
       padChord = chordStart;
       if (!padOpen) voices.pad.open(start);
       padOpen = true;
     }
-    const lasts = Math.min(chord.to - inside, untilRest(written, phrase, inside));
-    if (layers.bass && bassChord !== chordStart) {
-      bassChord = chordStart;
-      const half = layers.walk && lasts === 4 ? 2 : lasts;
-      voices.bass(start, half * 0.94 * beatSeconds, bassOf(written, chord.degree));
-    } else if (layers.walk && inBar === 2 && chord.to - chord.from === 4 && lasts >= 1) {
-      const fifth = midiOf(written, chord.degree + 4) - midiOf(written, chord.degree);
-      voices.bass(start, lasts * 0.94 * beatSeconds, bassOf(written, chord.degree) + fifth);
-    }
-    if (layers.tap && whole && (written.meter === 4 ? inBar % 2 === 1 : inBar > 0)) voices.tap(start);
-    if (ending || place.answering) voices.figure(start, figureAt(written, chord.degree, inBar * STEPS_PER_BEAT));
 
-    if (inside === 0 && !ending) {
-      if (goesRound) repeatWhatCameBack(beat);
-      const opens = entry === 0 || score.form[entry - 1] === 'R';
-      if (!goesRound && opens && entry >= score.form.length / 2) {
-        voices.bell(start, midiOf(score, 0) + 12, 0.8, 1.2, false);
-      }
-    }
+    if (inside === 0 && !ending && goesRound) repeatWhatCameBack(beat);
     if (ending && entry === parts.length - 1 && inside === written.meter) {
       // Home: the last bar opens like a small harp.
       [0, 2, 4, 7].forEach((rung, index) =>
-        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 1.1, 2.4, index === 3)
+        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 1.1, index === 3)
       );
     }
   };
@@ -219,17 +284,21 @@ export const createChapterMusic = (
     sing(M, beat, 0, ROUNDS, (index) => memory?.hasHead?.(M, index) === true);
   };
 
-  /** Hands over what is due soon. Values end on time even if a hitch ate their start. */
-  const flush = (now: number) => {
-    for (let i = waiting.length - 1; i >= 0; i -= 1) {
-      if (at(waiting[i].beat) > now + LOOKAHEAD) continue;
-      const [due] = waiting.splice(i, 1);
-      if (due.beat + due.beats > beatsNow + 0.1) sound(due);
-    }
+  /**
+   * Hands over what is due soon and begins before `until`. Values end on time
+   * even if a hitch ate their start.
+   */
+  const flush = (now: number, until = Number.POSITIVE_INFINITY) => {
+    const isDue = ({ beat }: Waiting) => beat < until && at(beat) <= now + LOOKAHEAD;
+    const due = waiting.filter(isDue);
+    if (!due.length) return;
+    waiting.splice(0, waiting.length, ...waiting.filter((note) => !isDue(note)));
+    due.sort((a, b) => a.beat - b.beat);
+    for (const note of due) if (note.beat + note.beats > beatsNow + 0.1) sound(note);
   };
 
   return {
-    frame({ time, beats, tempo, light }) {
+    frame({ time, beats, tempo, light: lightNow }) {
       const now = context.currentTime;
       const drift = now - time - offset;
       if (!steady || Math.abs(drift) > 0.09) offset = now - time;
@@ -250,22 +319,27 @@ export const createChapterMusic = (
       const back = !sounding;
       if (back) {
         sounding = true;
-        // A pause ended the pad and the bass: let their chord come back at once.
-        padChord = bassChord = -1;
+        // A pause ended the pad: let its chord come back at once.
+        padChord = -1;
         master.gain.cancelScheduledValues(now);
-        master.gain.setTargetAtTime(MASTER_LEVEL, now, steady ? 0.05 : 0.5);
+        master.gain.setTargetAtTime(1, now, steady ? 0.05 : 0.5);
       }
       steady = true;
       beatSeconds = 60 / Math.max(30, tempo);
       beatsNow = beats;
       here = time + offset - latency - ENGINE_DELAY;
       if (back) takeUp(beats);
-      voices.echoEvery(now, beatSeconds * 0.75);
-      voices.pad.light(now, light);
+      voices.tempo(now, beatSeconds);
+      light = lightNow;
+      voices.light(now, light);
 
       // Steps already gone by (a hitch) are skipped, never bunched up.
       nextStep = Math.max(nextStep, Math.floor((beats - 0.06 / beatSeconds) * STEPS_PER_BEAT));
-      while (at(nextStep / STEPS_PER_BEAT) <= now + LOOKAHEAD) accompany(nextStep++);
+      while (at(nextStep / STEPS_PER_BEAT) <= now + LOOKAHEAD) {
+        // What was written before this step is still played by the world before it.
+        flush(now, nextStep / STEPS_PER_BEAT);
+        accompany(nextStep++);
+      }
       flush(now);
     },
     begin(start, songMemory: Remembering) {
@@ -290,13 +364,11 @@ export const createChapterMusic = (
     cue(kind) {
       const now = context.currentTime;
       if (kind === 'stumble') {
-        voices.slide(now, 196, 82, 0.34, 0.28, true);
-        voices.slide(now + 0.07, 98, 58, 0.3, 0.18);
+        voices.cue(now, 'stumble');
         return;
       }
       if (kind === 'shielded') {
-        voices.slide(now, 520, 1046, 0.4, 0.13);
-        voices.slide(now + 0.06, 784, 1568, 0.38, 0.07);
+        voices.cue(now, 'shield');
         return;
       }
       // Good news can wait for the grid: home, fifth and octave, in corcheas.
@@ -304,7 +376,7 @@ export const createChapterMusic = (
       const grid = found ? 2 : 4;
       const from = Math.ceil((beatsNow + 0.05) * grid) / grid;
       [0, 4, 7].forEach((step, index) =>
-        voices.bell(at(from + index / grid), midiOf(score, step) + 12, found ? 2 : 1.3, found ? 1.8 : 0.7, found)
+        voices.cue(at(from + index / grid), 'found', midiOf(score, step) + 12, found ? 1 : SMALL_NEWS)
       );
     },
     finale(start, notes) {
@@ -329,10 +401,10 @@ export const createChapterMusic = (
       voices.hush(now + 0.18);
     },
     dispose() {
-      waiting.length = 0;
+      clearTimeout(slice);
+      chores.length = waiting.length = 0;
       voices.dispose();
       master.disconnect();
-      compressor.disconnect();
     }
   };
 };
