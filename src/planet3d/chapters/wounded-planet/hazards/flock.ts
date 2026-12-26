@@ -63,13 +63,14 @@ export const createFlock = ({ uniforms, disposer }: Kit, builder: ToyBuilder, pa
               vCalmed = uCalmed[gl_InstanceID];
               gl_Position = projectionMatrix * viewMatrix * world;
             }`,
+          // Multisampling reads the normal outside the triangle, where it may have no length.
           fragmentShader: /* glsl */ `
             ${lightingGlsl}
             uniform sampler2D uDetail; uniform vec3 uTip; uniform vec3 uCore;
             varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark;
             varying float vAlong; varying float vHeat; varying float vWatch; varying float vCalmed; varying float vHole;
             void main() {
-              vec3 n = normalize(vNormalW);
+              vec3 n = vNormalW / max(length(vNormalW), 0.000001);
               vec3 view = normalize(cameraPosition - vWorld);
               vec3 marks = texture2D(uDetail, vMark * 0.9).rgb;
               vec3 safe = uCore * vec3(0.62, 0.95, 0.60);
@@ -82,7 +83,7 @@ export const createFlock = ({ uniforms, disposer }: Kit, builder: ToyBuilder, pa
               float away = 1.0 - clamp(dot(n, view), 0.0, 1.0);
               float shape = (1.0 - vWatch) * (1.0 - vHole);
               colour = mix(colour, albedo * 0.7, vHole);
-              colour += mix(vec3(0.42, 0.18, 0.32), uCore * 0.3, vCalmed) * pow(away, 2.4) * 0.42 * shape;
+              colour += mix(vec3(0.42, 0.18, 0.32), uCore * 0.3, vCalmed) * pow(max(away, 0.0), 2.4) * 0.42 * shape;
               colour += vec3(0.62, 0.78, 1.0) * smoothstep(0.58, 0.86, away) * (0.20 + marks.x * 0.24) * (1.0 - vCalmed) * shape;
               colour += tip * heat * (0.34 + 0.22 * uPulse) + watching * vWatch * (0.55 + 0.2 * uPulse);
               gl_FragColor = vec4(colour, 1.0);

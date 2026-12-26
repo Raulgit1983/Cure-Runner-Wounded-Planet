@@ -138,6 +138,8 @@ export const createPlanet = (
             gl_Position = projectionMatrix * viewMatrix * world;
           }
         `,
+        // Multisampling reads the normal outside the triangle, where it may have no length;
+        // and the middle of the glass has no direction.
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           uniform sampler2D uDetail;
@@ -147,15 +149,15 @@ export const createPlanet = (
           varying vec3 vNormalW;
           varying vec3 vWorld;
           void main() {
-            vec3 n = normalize(vNormalW);
+            vec3 n = vNormalW / max(length(vNormalW), 0.000001);
             vec3 view = normalize(cameraPosition - vWorld);
             float r = length(vMark);
             vec3 marks = texture2D(uDetail, vMark * 0.8).rgb;
             // Asleep: smoky glass with one drawn highlight.
-            vec3 glass = mix(vec3(0.075, 0.105, 0.105), vec3(0.20, 0.27, 0.245), smoothstep(0.95, 0.1, r));
+            vec3 glass = mix(vec3(0.075, 0.105, 0.105), vec3(0.20, 0.27, 0.245), 1.0 - smoothstep(0.1, 0.95, r));
             glass *= 1.0 - marks.x * 0.35;
             vec3 colour = pencilLight(glass, n, view, marks);
-            float arc = smoothstep(0.055, 0.02, abs(r - 0.68)) * smoothstep(0.5, 0.9, dot(normalize(vMark + 1e-4), vec2(-0.6, 0.8)));
+            float arc = (1.0 - smoothstep(0.02, 0.055, abs(r - 0.68))) * smoothstep(0.5, 0.9, dot(vMark + 1e-4, vec2(-0.6, 0.8)) / max(length(vMark + 1e-4), 0.000001));
             colour += vec3(0.55, 0.66, 0.62) * arc * (0.5 + 0.5 * marks.x);
             // Awake: a small sun of green light, breathing on the beat.
             float heart = exp(-r * r * 2.6);
@@ -211,12 +213,13 @@ export const createPlanet = (
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }
         `,
+        // A sine may round to a hair below -1, and pow of a negative number is undefined.
         fragmentShader: /* glsl */ `
           uniform float uTime; uniform float uPulse; uniform vec3 uCore;
           varying float vLight; varying float vAlong;
           void main() {
             float grown = 1.0 - smoothstep(vLight * 1.2 - 0.12, vLight * 1.2, vAlong);
-            float travel = pow(0.5 + 0.5 * sin(vAlong * 6.0 - uTime * 2.4), 8.0);
+            float travel = pow(clamp(0.5 + 0.5 * sin(vAlong * 6.0 - uTime * 2.4), 0.0, 1.0), 8.0);
             float power = grown * (0.42 + 0.7 * travel + 0.25 * uPulse) * (1.0 - vAlong * 0.5);
             gl_FragColor = vec4(uCore * power, 1.0);
           }
@@ -304,6 +307,7 @@ export const createPlanet = (
           uSway: sway,
           uPointScale: pointScale
         },
+        // The floor under the depth is nearer than anything the camera draws.
         vertexShader: /* glsl */ `
           uniform float uTime; uniform float uSway; uniform float uPulse; uniform float uPointScale;
           uniform float uLight[${LIGHT_SLOTS}];
@@ -319,15 +323,15 @@ export const createPlanet = (
             vPower = smoothstep(aAlong * 0.7, aAlong * 0.7 + 0.3, light) * (0.8 + 0.4 * uPulse);
             vec4 view = modelViewMatrix * vec4(p, 1.0);
             gl_Position = projectionMatrix * view;
-            gl_PointSize = aSize * 9.0 * uPointScale / -view.z;
+            gl_PointSize = aSize * 9.0 * uPointScale / max(-view.z, 0.1);
           }
         `,
         fragmentShader: /* glsl */ `
           varying float vPower;
           void main() {
             float r = length(gl_PointCoord - 0.5) * 2.0;
-            float disc = smoothstep(0.30, 0.20, r);
-            float halo = exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r);
+            float disc = 1.0 - smoothstep(0.20, 0.30, r);
+            float halo = exp(-r * r * 5.0) * (1.0 - smoothstep(0.7, 1.0, r));
             vec3 colour = vec3(1.25, 1.35, 0.72) * disc + vec3(0.40, 0.85, 0.42) * halo * 0.8;
             gl_FragColor = vec4(colour * vPower, 1.0);
           }
@@ -366,6 +370,7 @@ export const createPlanet = (
             vWorld = world.xyz;
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
+        // A ray through the very centre of the planet leaves `at` without a direction.
         fragmentShader: /* glsl */ `
           uniform vec3 uAtmosphere; uniform vec3 uRimDir; uniform float uPulse; uniform float uProgress;
           varying vec3 vWorld;
@@ -374,9 +379,10 @@ export const createPlanet = (
             // surface, fading outwards, whatever the camera distance.
             vec3 ray = normalize(vWorld - cameraPosition);
             float closest = length(cross(cameraPosition, ray)) / ${PLANET_RADIUS.toFixed(1)};
-            float shell = clamp((1.20 - closest) / 0.20, 0.0, 1.0);
-            float glow = pow(shell, 2.6);
-            vec3 at = normalize(cameraPosition - ray * dot(cameraPosition, ray));
+            float shell = (1.20 - closest) / 0.20;
+            float glow = pow(clamp(shell, 0.0, 1.0), 2.6);
+            vec3 at = cameraPosition - ray * dot(cameraPosition, ray);
+            at /= max(length(at), 0.000001);
             float side = 0.55 + 0.45 * smoothstep(-0.4, 0.9, dot(at, uRimDir));
             float power = (0.30 + 0.26 * uProgress + 0.05 * uPulse) * side;
             gl_FragColor = vec4(uAtmosphere * glow * power, 1.0);

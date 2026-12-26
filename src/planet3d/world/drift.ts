@@ -155,7 +155,9 @@ const createShards = (uniforms: WorldUniforms, disposer: Disposer) => {
             .addScaledVector(RIGHT, across * band.depth);
           place.y += up * band.depth;
           euler.set(0, calm ? shard.phase : shard.phase + time * shard.spin, shard.lean, 'ZYX');
-          matrix.compose(place, turn.setFromEuler(euler), scale.setScalar(shard.size * shown * smoothstep(REACH, REACH * 0.9, Math.abs(across))));
+          // Never exactly 0: the shaders ask where its faces point.
+          const grown = Math.max(0.0001, shard.size * shown * smoothstep(REACH, REACH * 0.9, Math.abs(across)));
+          matrix.compose(place, turn.setFromEuler(euler), scale.setScalar(grown));
           mesh.setMatrixAt(slot, matrix);
         }
         mesh.instanceMatrix.needsUpdate = true;
@@ -201,6 +203,7 @@ export const createDrift = (
         depthWrite: false,
         blending: AdditiveBlending,
         uniforms: { uTime: uniforms.uTime, uProgress: uniforms.uProgress, ...local },
+        // The floor under the depth is nearer than anything the camera draws.
         vertexShader: /* glsl */ `
           uniform float uTime; uniform float uDrift; uniform float uPointScale; uniform float uCalm;
           attribute vec4 aSeed;
@@ -217,11 +220,11 @@ export const createDrift = (
               cos(uTime * 0.6 + aSeed.z * 20.0) * 0.5);
             vec4 view = viewMatrix * vec4(p, 1.0);
             float blink = 0.55 + 0.45 * sin(uTime * (1.0 + aSeed.w * 1.4) + aSeed.y * 50.0) * wander;
-            float edge = smoothstep(-10.0, -6.0, x) * smoothstep(24.0, 18.0, x);
+            float edge = smoothstep(-10.0, -6.0, x) * (1.0 - smoothstep(18.0, 24.0, x));
             vPower = blink * edge * smoothstep(2.5, 5.0, -view.z);
             vTone = aSeed.w;
             gl_Position = projectionMatrix * view;
-            gl_PointSize = min((0.20 + aSeed.w * 0.30) * uPointScale / -view.z, 64.0);
+            gl_PointSize = min((0.20 + aSeed.w * 0.30) * uPointScale / max(-view.z, 0.1), 64.0);
           }
         `,
         fragmentShader: /* glsl */ `
@@ -229,8 +232,8 @@ export const createDrift = (
           varying float vPower; varying float vTone;
           void main() {
             float r = length(gl_PointCoord - 0.5) * 2.0;
-            float heart = smoothstep(0.26, 0.08, r);
-            float halo = exp(-r * r * 6.0) * smoothstep(1.0, 0.6, r);
+            float heart = 1.0 - smoothstep(0.08, 0.26, r);
+            float halo = exp(-r * r * 6.0) * (1.0 - smoothstep(0.6, 1.0, r));
             vec3 gold = vec3(1.0, 0.74, 0.32);
             vec3 green = vec3(0.62, 1.0, 0.55);
             // Green, as the sparks that leave the planet in his drawing; some are gold.

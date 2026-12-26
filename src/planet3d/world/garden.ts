@@ -195,12 +195,13 @@ export const createGarden = (
           vNormalW = normalize(mat3(place_) * normal);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
+      // Multisampling reads the normal outside the triangle, where it may have no length.
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
         uniform sampler2D uDetail; uniform vec3 uCore;
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vBud; varying vec2 vOpen;
         void main() {
-          vec3 n = normalize(vNormalW);
+          vec3 n = vNormalW / max(length(vNormalW), 0.000001);
           vec3 view = normalize(cameraPosition - vWorld);
           vec3 marks = texture2D(uDetail, vMark * 0.5).rgb;
           float open = clamp(vOpen.x, 0.0, 1.0);

@@ -60,6 +60,7 @@ export const createSky = (
             vDir = position;
             gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
           }`,
+        // Straight up and straight down have no compass angle: the hair on x keeps atan defined.
         fragmentShader: /* glsl */ `
           uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow;
           uniform vec3 uCloud; uniform vec3 uMoonDir;
@@ -68,7 +69,7 @@ export const createSky = (
           varying vec3 vDir;
           void main() {
             vec3 dir = normalize(vDir);
-            float around = atan(dir.z, dir.x);
+            float around = atan(dir.z, dir.x + 0.000001);
             float height = dir.y;
             // Long soft washes, like the horizontal pencil sky of the cover.
             vec2 drift = vec2(uTime * 0.0016 + uCloudTravel, 0.0);
@@ -79,10 +80,10 @@ export const createSky = (
             colour = mix(colour, uSkyTop, smoothstep(-0.02, 0.34, h));
             colour = mix(uSkyGlow, colour, smoothstep(-0.72, -0.22, h));
             float cloud = smoothstep(0.50, 0.86, wisps * 0.62 + wash * 0.42);
-            cloud *= smoothstep(0.42, 0.02, abs(height + 0.06));
+            cloud *= 1.0 - smoothstep(0.02, 0.42, abs(height + 0.06));
             colour = mix(colour, uCloud, cloud * 0.40);
-            float moon = max(dot(dir, uMoonDir), 0.0);
-            colour += uSkyGlow * (pow(moon, 26.0) * 0.26 + pow(moon, 5.0) * 0.07);
+            float moon = dot(dir, uMoonDir);
+            colour += uSkyGlow * (pow(max(moon, 0.0), 26.0) * 0.26 + pow(max(moon, 0.0), 5.0) * 0.07);
             // Pencil laid across the sky, in screen-stable sky coordinates.
             vec3 marks = texture2D(uDetail, vec2(around * 1.7, height * 3.4)).rgb;
             float strokes = marks.r;
@@ -141,8 +142,8 @@ export const createSky = (
           varying float vPower; varying float vSparkle;
           void main() {
             vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
-            float dot_ = smoothstep(1.0, 0.25, length(p));
-            float cross_ = smoothstep(0.20, 0.0, p.x * p.y * 3.2 + (p.x + p.y) * 0.14 - 0.02) * smoothstep(1.0, 0.4, max(p.x, p.y));
+            float dot_ = 1.0 - smoothstep(0.25, 1.0, length(p));
+            float cross_ = (1.0 - smoothstep(0.0, 0.20, p.x * p.y * 3.2 + (p.x + p.y) * 0.14 - 0.02)) * (1.0 - smoothstep(0.4, 1.0, max(p.x, p.y)));
             float shape = mix(dot_ * 0.85, cross_ * 1.25, vSparkle);
             gl_FragColor = vec4(vec3(1.0, 0.95, 0.86) * shape * vPower, 1.0);
           }
@@ -175,7 +176,7 @@ export const createSky = (
             float r = length(vUv) * 2.6;
             float out_ = max(r - 0.96, 0.0);
             float ring = exp(-out_ * 9.0) * 0.72 + exp(-out_ * 2.6) * 0.30;
-            ring *= smoothstep(2.6, 1.5, r);
+            ring *= 1.0 - smoothstep(1.5, 2.6, r);
             gl_FragColor = vec4(mix(uSkyGlow, uMoon, 0.65) * ring, 1.0);
           }`
       })
@@ -194,11 +195,12 @@ export const createSky = (
         depthWrite: false,
         uniforms: { uMap: { value: moonTexture }, uMoon: uniforms.uMoon, uProgress: uniforms.uProgress },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        // An alpha outside 0..1 would multiply the sky behind it.
         fragmentShader: `
           uniform sampler2D uMap; uniform vec3 uMoon; uniform float uProgress; varying vec2 vUv;
           void main() {
             vec4 map = texture2D(uMap, vUv);
-            gl_FragColor = vec4(map.rgb * uMoon * (1.12 + 0.2 * uProgress), map.a);
+            gl_FragColor = vec4(map.rgb * uMoon * (1.12 + 0.2 * uProgress), clamp(map.a, 0.0, 1.0));
           }`
       })
     )
@@ -217,11 +219,14 @@ export const createSky = (
         blending: AdditiveBlending,
         uniforms: streakUniforms,
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        // Multisampling reads vUv outside the triangle, so x can be below zero.
         fragmentShader: `
           uniform float uLife; uniform float uStars; varying vec2 vUv;
           void main() {
-            float across = exp(-pow((vUv.y - 0.5) * 2.0 / (0.06 + vUv.x * 0.42), 2.0) * 3.0);
-            float along = pow(vUv.x, 2.2) * smoothstep(1.0, 0.97, vUv.x);
+            float reach = max(vUv.x, 0.0);
+            float off = (vUv.y - 0.5) * 2.0 / (0.06 + reach * 0.42);
+            float across = exp(-off * off * 3.0);
+            float along = pow(max(vUv.x, 0.0), 2.2) * (1.0 - smoothstep(0.97, 1.0, vUv.x));
             float life = sin(uLife * 3.14159);
             gl_FragColor = vec4(vec3(1.0, 0.95, 0.82) * across * along * life * (0.4 + uStars) * 1.1, 1.0);
           }`

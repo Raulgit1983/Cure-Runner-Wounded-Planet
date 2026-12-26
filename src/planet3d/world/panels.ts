@@ -278,7 +278,7 @@ export const createPanelMaterial = (uniforms: WorldUniforms, palette: PlanetPale
         colour += uCore * gloryRing(vWorld) * (0.55 + marks.x * 0.4) * (1.0 - line * 0.6);
 
         // Air between us and the curve of the planet.
-        float haze = pow(1.0 - clamp(dot(up, view), 0.0, 1.0), 3.4);
+        float haze = pow(clamp(1.0 - dot(up, view), 0.0, 1.0), 3.4);
         colour = mix(colour, uAtmosphere * 0.9, haze * 0.55);
         gl_FragColor = vec4(colour, 1.0);
       }
