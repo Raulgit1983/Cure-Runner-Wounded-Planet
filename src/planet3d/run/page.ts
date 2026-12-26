@@ -22,6 +22,8 @@ export interface Pages {
   step(beats: number): boolean;
   /** What the world sings in that entry. Whoever asks first settles it. */
   answerOf(entry: number): WrittenPhrase | null;
+  /** The same for the first answer from `entry` on: the music may ask a little ahead of it. */
+  nextAnswer(entry: number): WrittenPhrase | null;
 }
 
 /** The last head stays this long in gold before the page is turned. In beats. */
@@ -108,6 +110,10 @@ export const createPages = (course: Written, memory: Pick<SongMemory, 'takeAnswe
       return sounding;
     },
     answerOf,
+    nextAnswer(index) {
+      for (let i = Math.max(0, index); i < phrases.length; i += 1) if (!phrases[i].written) return answerOf(i);
+      return null;
+    },
     ink(index, head, beats) {
       if (index !== entry) return false;
       gold.add(head);

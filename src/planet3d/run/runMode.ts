@@ -370,7 +370,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     lastStretch.lay(stretch, model.course.beatAngle);
     pages = createPages(model.course, memory);
     // The paper and the music sing the same answer, whoever comes to it first.
-    const shared: SongMemory = Object.create(memory, { takeAnswer: { value: () => pages.answerOf(Math.max(0, phraseIndex)) } });
+    const shared: SongMemory = Object.create(memory, { takeAnswer: { value: () => pages.nextAnswer(phraseIndex) } });
     host.music()?.begin(model.course.start, shared);
     bar.setLight(0);
     bar.setInARow(0);

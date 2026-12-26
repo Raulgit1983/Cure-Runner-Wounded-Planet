@@ -110,6 +110,24 @@ describe.each(runs.map((score) => [score.chapter, score] as const))('the paper o
 });
 
 describe('the paper of an answer', () => {
+  it('is the same phrase whether the music asks before the entry or inside it', () => {
+    const score = songs['wounded-planet'];
+    const model = createRunModel({ lights, score });
+    model.begin();
+    const kept = [score.phrases[score.form[0]], null, null];
+    const pages = createPages(model.course, { takeAnswer: () => kept.shift() ?? null });
+    const entry = score.form.indexOf('R');
+    // Half a beat ahead the entry being run is still the one before.
+    const early = pages.nextAnswer(entry - 1);
+    expect(early).toBe(score.phrases[score.form[0]]);
+    expect(pages.nextAnswer(entry)).toBe(early);
+    pages.step(model.course.phrases[entry].start);
+    expect(pages.entry).toBe(entry);
+    expect(pages.phrase).toBe(early);
+    // The next answer is another one.
+    expect(pages.nextAnswer(entry + 1)).toBeNull();
+  });
+
   it('stays empty when no phrase was caught whole', () => {
     const score = songs['wounded-planet'];
     const model = createRunModel({ lights, score });
