@@ -53,7 +53,7 @@ export async function openJourney3D(options: OpenJourney3DOptions = {}): Promise
   let closed = false;
   const playIn2D = options.playIn2D
     ? () => {
-        shell.dialog.close();
+        shell.leave();
         options.playIn2D?.();
       }
     : null;
@@ -120,7 +120,7 @@ export async function openJourney3D(options: OpenJourney3DOptions = {}): Promise
           reducedMotion,
           fetchWorld: (id) => (byHand ? importWithRecovery(chapters[id].load) : chapters[id].load()),
           setTitle: (title) => shell.setTitle(title),
-          leave: () => shell.dialog.close(),
+          leave: () => shell.leave(),
           refocus: () => shell.focusStage()
         });
         flow = created;

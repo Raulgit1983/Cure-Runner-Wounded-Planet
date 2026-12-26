@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { journeyStages } from '@/game/content/journeyStages';
 import { chapterOrder, chapters, firstChapter } from '../chapters/registry';
 import type { ChapterId } from '../contracts';
-import { nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
+import { backFrom, nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
 import { PROGRESS_KEY, reach, readReached } from './progress';
 
 const walk = (state: JourneyState, ...events: JourneyEvent[]) => events.reduce(nextState, state);
@@ -53,6 +53,29 @@ describe('the journey', () => {
     const failed = walk(start, { type: 'failed' });
     expect(failed.place).toBe('failed');
     expect(walk(failed, { type: 'go', chapter: failed.chapter }).place).toBe('moving');
+  });
+});
+
+describe('the back gesture', () => {
+  const at = (place: JourneyState['place'], paused = false): JourneyState => ({ place, chapter: 'chomper', paused });
+
+  it('hurries an ending, like a tap, and never throws it away', () => {
+    expect(backFrom(at('ending'), false)).toBe('hurry');
+  });
+
+  it('asks before leaving a poster, a card, an opening or a flight', () => {
+    for (const place of ['poster', 'card', 'entry', 'arrive', 'moving'] as const) expect(backFrom(at(place), false)).toBe('ask');
+  });
+
+  it('pauses the game first, and leaves from the pause', () => {
+    expect(backFrom(at('play'), true)).toBe('pause');
+    expect(backFrom(at('play', true), true)).toBe('leave');
+    // Between two attempts there is nothing to pause.
+    expect(backFrom(at('play'), false)).toBe('ask');
+  });
+
+  it('leaves when the world did not come', () => {
+    expect(backFrom(at('failed'), false)).toBe('leave');
   });
 });
 

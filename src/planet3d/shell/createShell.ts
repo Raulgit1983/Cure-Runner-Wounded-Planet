@@ -23,6 +23,10 @@ export interface PlanetShell {
   /** Puts the keyboard on the game itself, away from any button. */
   focusStage(): void;
   open(): void;
+  /** The way out: whatever closes the dialog on purpose calls this. */
+  leave(): void;
+  /** Asked when the browser closed the dialog by itself: true to stay. */
+  onBackedOut(stay: (() => boolean) | null): void;
   onClosed(callback: () => void): void;
 }
 
@@ -41,6 +45,12 @@ export const createShell = (): PlanetShell => {
   const dialog = element('dialog', 'planet3d');
   dialog.setAttribute('aria-label', planetText.title);
   dialog.dataset.phase = 'loading';
+  let leaving = false;
+  let stay: (() => boolean) | null = null;
+  const leave = () => {
+    leaving = true;
+    dialog.close();
+  };
 
   const stage = element('div', 'planet3d__stage');
   const canvas = element('canvas', 'planet3d__canvas');
@@ -67,7 +77,7 @@ export const createShell = (): PlanetShell => {
   const back = element('button', 'editorial-button planet3d__back');
   back.type = 'button';
   back.textContent = planetText.back;
-  back.addEventListener('click', () => dialog.close());
+  back.addEventListener('click', () => leave());
   const again = element('button', 'editorial-button planet3d__retry');
   again.type = 'button';
   again.textContent = planetText.retry;
@@ -87,7 +97,7 @@ export const createShell = (): PlanetShell => {
   const cross = element('span', 'planet3d__cross');
   cross.setAttribute('aria-hidden', 'true');
   close.append(cross);
-  close.addEventListener('click', () => dialog.close());
+  close.addEventListener('click', () => leave());
 
   dialog.append(stage, title, hud, loader, unavailable, close);
 
@@ -151,20 +161,25 @@ export const createShell = (): PlanetShell => {
       dialog.showModal();
       close.focus({ preventScroll: true });
     },
+    leave,
+    onBackedOut(ask) {
+      stay = ask;
+    },
     onClosed(callback) {
-      dialog.addEventListener(
-        'close',
-        () => {
-          window.clearTimeout(slow);
-          arming.hide();
-          waiting.hide();
-          callback();
-          document.body.classList.remove(BODY_CLASS);
-          dialog.remove();
-          previous?.focus({ preventScroll: true });
-        },
-        { once: true }
-      );
+      dialog.addEventListener('close', () => {
+        if (!leaving && stay?.()) {
+          dialog.showModal();
+          stage.focus({ preventScroll: true });
+          return;
+        }
+        window.clearTimeout(slow);
+        arming.hide();
+        waiting.hide();
+        callback();
+        document.body.classList.remove(BODY_CLASS);
+        dialog.remove();
+        previous?.focus({ preventScroll: true });
+      });
     }
   };
 };

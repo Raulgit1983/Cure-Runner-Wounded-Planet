@@ -810,10 +810,27 @@ body.planet3d-open .app-shell * {
   touch-action: manipulation;
 }
 
-/* Only while there is no pause button yet. */
-.planet3d[data-phase="intro"] .planet3d__close,
-.planet3d[data-phase="playing"] .planet3d__close {
+/* Only while there is no pause button, nor a card or a poster with its own way out. */
+.planet3d:is([data-phase="intro"], [data-phase="playing"]):is([data-place="play"], [data-place="ending"], [data-place="card"], [data-place="poster"], [data-place="failed"]) .planet3d__close {
   display: none;
+}
+
+/* A world that takes long to come: by then the words under its name are there too. */
+.planet3d:is([data-phase="intro"], [data-phase="playing"])[data-place="moving"] .planet3d__close {
+  visibility: hidden;
+  animation: planet3d-way-out 1ms 6s forwards;
+}
+
+@keyframes planet3d-way-out {
+  to { visibility: visible; }
+}
+
+/* On a wide screen the cards stand on the right. */
+@media (min-aspect-ratio: 1 / 1) {
+  .planet3d__close {
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+  }
 }
 
 .planet3d__close:focus-visible {

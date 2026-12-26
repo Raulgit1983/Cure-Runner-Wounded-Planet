@@ -16,6 +16,8 @@ export class JourneyPoster {
   private readonly root: HTMLElement;
   private readonly arming: Arming;
   private used = false;
+  /** What "Inicio" does; the back gesture of the 3D journey does the same. */
+  readonly askHome: () => void;
 
   constructor(private readonly host: JourneyPosterHost, achievement: string, replay: () => void, home: () => void) {
     this.root = document.createElement('section');
@@ -69,9 +71,10 @@ export class JourneyPoster {
       if (action === home) this.host.confirmLeave(go);
       else go();
     };
+    this.askHome = () => follow(home);
     actions.append(button('Contar mi idea', () => openCollaborationMessage('final', this.host.scene, { label: 'Jugar otra vez', action: () => follow(replay) })),
       button('Jugar otra vez', () => follow(replay), true),
-      button('Inicio', () => follow(home), true));
+      button('Inicio', this.askHome, true));
     const gallery = button('Ver los dibujos originales', async () => {
       const { openOriginalGallery } = await import('./OriginalGallery');
       openOriginalGallery();

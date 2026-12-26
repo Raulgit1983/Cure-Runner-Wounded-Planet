@@ -19,7 +19,7 @@ import type { JourneyRuntime } from '../runtime';
 import type { Spot } from '../shell/bindInput';
 import { askAgain } from './askAgain';
 import { createLineUp, type LineUp } from './lineUp';
-import { nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
+import { backFrom, nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
 import { reach, readReached } from './progress';
 import { wordsOf } from './words';
 
@@ -41,6 +41,9 @@ export interface JourneyFlow {
   resume(): void;
   readonly paused: boolean;
   readonly canPause: boolean;
+  /** Whether the back gesture means something here, short of leaving. */
+  readonly holds: boolean;
+  back(): void;
   /** For the debug handle: from anywhere, without the veil. */
   jump(id: ChapterId): Promise<void>;
   begin(): void;
@@ -108,10 +111,17 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   status.setAttribute('role', 'status');
   layer.append(status);
 
+  /** Where we are, for the stylesheet; and what is behind a panel cannot be reached by key. */
+  const go = (next: JourneyState) => {
+    state = next;
+    options.dialog.dataset.place = state.place;
+    layer.inert = state.place === 'poster';
+    modeLayer.inert = state.paused;
+  };
   const send = (event: JourneyEvent) => {
     const next = nextState(state, event);
     const changed = next !== state;
-    state = next;
+    if (changed) go(next);
     return changed;
   };
 
@@ -416,6 +426,18 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     get canPause() {
       return state.place === 'play' && (mode?.canPause ?? false);
     },
+    get holds() {
+      return backFrom(state, flow.canPause) !== 'leave';
+    },
+    back() {
+      const means = backFrom(state, flow.canPause);
+      if (means === 'pause') flow.pause();
+      else if (means === 'hurry') flow.press();
+      else if (means === 'leave') leave();
+      // The poster asks by itself, as its own "Inicio" does.
+      else if (poster) poster.askHome();
+      else confirmExit(undefined, leave);
+    },
     get character() {
       return character;
     },
@@ -463,7 +485,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     symbols,
     poster() {
       if (state.place === 'poster') return;
-      state = { ...state, place: 'poster', paused: false };
+      go({ ...state, place: 'poster', paused: false });
       entry.hide();
       end.hide();
       showPoster();
