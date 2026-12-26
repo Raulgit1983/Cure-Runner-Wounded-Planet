@@ -1,3 +1,4 @@
+import { naturalSize } from '@/planet3d/shell/naturalSize';
 import { openCollaborationMessage } from './CollaborationMessage';
 import devilz from '@/assets/gallery/devilz-original-v1.webp';
 import planet from '@/assets/gallery/planet-original-v1.webp';
@@ -54,7 +55,11 @@ export function openOriginalGallery() {
   back.classList.remove('original-gallery__close');
   back.addEventListener('click', () => dialog.close()); content.append(back);
   dialog.append(content); document.body.append(dialog);
-  dialog.addEventListener('close', () => { dialog.remove(); previous?.focus({ preventScroll: true }); });
+  dialog.addEventListener('close', () => {
+    dialog.remove(); previous?.focus({ preventScroll: true });
+    // A drawing may have been looked at from near: the game behind it is not.
+    naturalSize();
+  });
   // The browser's modal top layer contains focus; keyboard input stays out of Phaser.
   dialog.addEventListener('keydown', event => event.stopPropagation());
   dialog.showModal(); close.focus({ preventScroll: true });

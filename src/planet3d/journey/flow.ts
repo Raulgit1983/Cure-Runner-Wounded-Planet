@@ -429,8 +429,6 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const symbols = () => {
     page = openSymbolsPage(() => {
       page = null;
-      // The page may have been made larger; the panel behind it is not to be read like that.
-      naturalSize();
     });
     return page;
   };

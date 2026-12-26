@@ -9,6 +9,7 @@ import { CLEF, CLEF_BALL } from '../notation/clef';
 import { drawSymbol, symbolBox } from '../notation/drawSymbol';
 import { button, focusQuietly, make } from './dom';
 import { symbols } from '../game/notation';
+import { naturalSize } from '../shell/naturalSize';
 import { blocksOfBar, STEPS_IN_BAR } from './symbolBar';
 
 /**
@@ -304,6 +305,8 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       document.removeEventListener('visibilitychange', silence);
       dialog.remove();
       previous?.focus({ preventScroll: true });
+      // It may have been made larger; what is behind it is not to be read like that.
+      naturalSize();
       onClose?.();
     },
     { once: true }
