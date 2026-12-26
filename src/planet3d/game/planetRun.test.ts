@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Direction } from '../contracts';
-import { FIXED_STEP } from '../content/worldConfig';
+import { FIXED_STEP, HERO_HEIGHT } from '../content/worldConfig';
 import { songs } from '../scores/songs';
 import { createPlanetLayout } from '../world/planetLayout';
 import { createAutopilot } from './autopilot';
-import { createCourse, HIGH_SHAPE, LEDGE_HEIGHT, LOW_SHAPES, lowShapeOf, type Course } from './course';
+import { createCourse, DRAWN_HEAD, HANGS_AT, HIGH_SHAPE, LEDGE_HEIGHT, LOW_SHAPES, lowShapeOf, type Course } from './course';
 import { createJumper, doubleJump, heightAt, singleJump, traceJump } from './jumpPhysics';
 import { createRunModel, HERO_HALF_WIDTH, type RunEvent, type RunModel } from './runModel';
 
@@ -259,6 +259,40 @@ describe('a run', () => {
     expect(touched.some((event) => 'hazard' in event && event.hazard.form === 'high')).toBe(true);
     const calm = play(score, () => undefined).events.filter((event) => event.type === 'hit' || event.type === 'shielded');
     expect(calm.every((event) => 'hazard' in event && event.hazard.form === 'low')).toBe(true);
+  });
+
+  it('hits under a hanging hazard only once he reaches it', () => {
+    for (const score of runs) {
+      let hits = 0;
+      // Every moment to tap near it, and three ways of doing it.
+      for (let lead = -0.2; lead < 0.9; lead += 0.05) {
+        for (const hold of [0.02, 0.1, 0.17]) {
+          let released = Number.POSITIVE_INFINITY;
+          let time = 0;
+          const done = new Set<number>();
+          const model = createRunModel({ lights, score });
+          model.begin();
+          while (model.phase === 'running') {
+            const next = model.course.hazards.find(({ form, id }) => form === 'high' && !done.has(id));
+            time += FIXED_STEP;
+            if (next && ((next.beat - model.beats) * 60) / score.bpm <= lead) {
+              done.add(next.id);
+              model.press();
+              released = time + hold;
+            }
+            if (time >= released) model.release();
+            for (const event of model.step(FIXED_STEP)) {
+              if ((event.type !== 'hit' && event.type !== 'shielded') || event.hazard.form !== 'high') continue;
+              hits += 1;
+              expect(model.jumper.height + DRAWN_HEAD).toBeGreaterThan(HANGS_AT);
+            }
+          }
+        }
+      }
+      expect(hits).toBeGreaterThan(5);
+      // And a whole jump under it does reach it.
+      expect(singleJump.apex + HERO_HEIGHT).toBeGreaterThan(HIGH_SHAPE.underside + 0.3);
+    }
   });
 
   it('lets a hero on the ground run past a ledge that lies down, and carries a jumper', () => {

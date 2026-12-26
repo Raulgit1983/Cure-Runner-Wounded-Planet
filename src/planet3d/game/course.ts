@@ -37,9 +37,14 @@ export const LOW_SHAPES: ReadonlyArray<{ halfWidth: number; height: number }> = 
 ];
 /**
  * Something overhead: hit when the head is above its underside, so a runner
- * never touches it and a jumper does. Drawings hang no lower than 2.2.
+ * never touches it and a jumper does. Drawings hang no lower than `HANGS_AT`,
+ * and the smallest hero is drawn `DRAWN_HEAD` tall as he goes up, less than
+ * `HERO_HEIGHT`: the underside makes up for it, so that nobody is hit while
+ * there is still air to be seen between the two.
  */
-export const HIGH_SHAPE = { halfWidth: 0.4, underside: 1.85, top: 4.5 };
+export const HANGS_AT = 2.2;
+export const DRAWN_HEAD = 1.35;
+export const HIGH_SHAPE = { halfWidth: 0.4, underside: HERO_HEIGHT + HANGS_AT - DRAWN_HEAD, top: 4.5 };
 export const lowShapeOf = (hazard: CourseHazard) => LOW_SHAPES[hazard.variant % LOW_SHAPES.length];
 
 /** Exactly four steps of the scale, so one jump lands on it. */
