@@ -520,6 +520,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       staged?.place(seconds);
       effects.density = stage.particles;
       effects.calm = calm();
+      // The same bubble as in the worlds: back from a pause nothing can hit him yet.
+      effects.shield = encounter.guarded && over === 'no' ? 1 : 0;
       effects.update(seconds, stage.hero.motion.height);
     },
     frame() {
@@ -547,6 +549,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
         lives: seen.lives,
         cycle: seen.cycle,
         hits,
+        guarded: encounter.guarded,
         autoplay: bot !== null
       };
     },
