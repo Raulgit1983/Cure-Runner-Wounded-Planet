@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import type { SymbolId } from '../contracts';
 import { symbols } from '../game/notation';
 import { blocksOfBar } from './symbolBar';
+import { songs } from '../scores/songs';
+import { SHOWN } from './symbolsPage';
+
+describe('the page of the written values', () => {
+  it('has every figure the songs are written with', () => {
+    const written = new Set(
+      Object.values(songs).flatMap(({ phrases }) => Object.values(phrases).flatMap(({ marks }) => marks.map(({ symbol }) => symbol)))
+    );
+    expect(SHOWN.map(([symbol]) => symbol)).toEqual(expect.arrayContaining([...written]));
+  });
+});
 
 describe('one bar of a symbol', () => {
   it('always fills four beats, without holes or overlaps', () => {

@@ -36,6 +36,8 @@ export const planetText = {
     eighth: 'corchea',
     eighths: 'dos corcheas',
     sixteenths: 'cuatro semicorcheas',
+    eighthSixteenths: 'corchea y dos semicorcheas',
+    sixteenthsEighth: 'dos semicorcheas y corchea',
     rest: 'silencio de negra'
   },
   /** Onwards or back to an earlier one. */

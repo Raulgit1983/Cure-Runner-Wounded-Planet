@@ -4,6 +4,7 @@ import { getSharedAudioOutput } from '@/game/services/audio/sharedAudioOutput';
 import { createSymbolPlayer, soundsInBar } from '../audio/symbolPlayer';
 import { planetText } from '../content/planetText';
 import type { SymbolId, SymbolPlayer } from '../contracts';
+import { CLEF, CLEF_BALL } from '../notation/clef';
 import { drawSymbol, symbolBox } from '../notation/drawSymbol';
 import { button, focusQuietly, make } from './dom';
 import { symbols } from '../game/notation';
@@ -22,8 +23,8 @@ export interface SymbolsPage {
   close(): void;
 }
 
-/** From long to short, as they divide; the silence closes the list. */
-const SHOWN: ReadonlyArray<readonly [SymbolId, string]> = [
+/** Every figure the songs are written with, from long to short, as they divide; the silence closes the list. */
+export const SHOWN: ReadonlyArray<readonly [SymbolId, string]> = [
   ['w', planetText.symbolNames.whole],
   ['H', planetText.symbolNames.dottedHalf],
   ['h', planetText.symbolNames.half],
@@ -31,6 +32,8 @@ const SHOWN: ReadonlyArray<readonly [SymbolId, string]> = [
   ['e', planetText.symbolNames.eighth],
   ['ee', planetText.symbolNames.eighths],
   ['ssss', planetText.symbolNames.sixteenths],
+  ['ess', planetText.symbolNames.eighthSixteenths],
+  ['sse', planetText.symbolNames.sixteenthsEighth],
   ['r', planetText.symbolNames.rest]
 ];
 
@@ -39,8 +42,14 @@ const GOLD = '#ffbd38';
 const ASLEEP = 'rgba(255, 245, 234, 0.2)';
 const HEARD = 'rgba(255, 189, 56, 0.45)';
 const LINES = 'rgba(255, 245, 234, 0.26)';
+/** Paler than the notes: it only says which line is which. */
+const CLEF_INK = '#a9a3b4';
 /** From one line of the staff to the next, in head widths: a head fills it. */
 const SPACE = 0.7;
+/** The clef with its air, in spaces. Its curl goes round the line of the Sol. */
+const CLEF_ROOM = { left: 0.35, wide: 3.5, top: 4.34, bottom: 2.46 };
+/** The widest group of notes, in head widths. */
+const WIDEST = 5.4;
 /** A quarter of a beat of the player. Only the eye needs it, between two steps. */
 const STEP_MS = 60000 / 88 / 4;
 /** A note swells as it is struck, and is back in its size after about this long. */
@@ -71,6 +80,22 @@ const penOf = (canvas: HTMLCanvasElement) => {
   pen.setTransform(ratio, 0, 0, ratio, 0, 0);
   pen.clearRect(0, 0, width, height);
   return { pen, width, height };
+};
+
+/** The Nota Sol of the staff in the run, with its curl on the line that is given. */
+const drawClef = (pen: CanvasRenderingContext2D, x: number, y: number, space: number) => {
+  pen.save();
+  pen.translate(x, y);
+  pen.scale(space, -space);
+  pen.fillStyle = CLEF_INK;
+  pen.beginPath();
+  CLEF.forEach(([px, py], i) => (i ? pen.lineTo(px, py) : pen.moveTo(px, py)));
+  pen.closePath();
+  pen.fill();
+  pen.beginPath();
+  pen.arc(CLEF_BALL.x, CLEF_BALL.y, CLEF_BALL.radius, 0, Math.PI * 2);
+  pen.fill();
+  pen.restore();
 };
 
 const block = (pen: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
@@ -128,13 +153,17 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     if (!sheet) return;
     const { pen, width, height } = sheet;
     const playing = step >= 0 && step < STEPS_IN_BAR;
-    const strip = { left: 16, wide: width - 32, top: height - 74, tall: 30 };
+    const strip = { left: 16, wide: width - 32, top: height - 70, tall: 30 };
     const beat = strip.wide / 4;
 
-    // Five lines, and the head on the second from below: that is Sol.
-    const size = Math.min(62, width / 6.4, (strip.top - 26) / 3.9);
+    // Five lines and a clef, and the head on the second from below: that is Sol.
+    const tall = CLEF_ROOM.top + CLEF_ROOM.bottom;
+    const size = Math.min(62, strip.wide / (WIDEST + CLEF_ROOM.wide * SPACE), (strip.top - 18) / (tall * SPACE));
     const space = SPACE * size;
-    const middle = strip.top / 2 + space * 0.25;
+    const sol = strip.top / 2 + ((CLEF_ROOM.top - CLEF_ROOM.bottom) / 2) * space;
+    const middle = sol - space;
+    /** The notes stand in the middle of what the clef leaves. */
+    const centre = strip.left + (strip.wide + CLEF_ROOM.wide * space) / 2;
     pen.lineWidth = 1.5;
     pen.strokeStyle = LINES;
     pen.beginPath();
@@ -143,12 +172,13 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       pen.lineTo(width - strip.left, middle + line * space);
     }
     pen.stroke();
+    drawClef(pen, strip.left + CLEF_ROOM.left * space, sol, space);
     const struck = calm.matches ? 0 : Math.exp((struckAt - performance.now()) / STRIKE_MS);
     if (shown === 'r') {
       // A silence is only heard next to a sound: negra, silence.
-      drawAt(pen, 'q', width / 2 - size * 1.6, middle + space, size, playing && sounding >= 0 ? 0 : -1, struck);
-      drawAt(pen, 'r', width / 2 + size * 1.6, middle, size, playing && sounding < 0 ? 0 : -1);
-    } else drawAt(pen, shown, width / 2, middle + space, size, playing ? sounding : -1, struck);
+      drawAt(pen, 'q', centre - size * 1.6, sol, size, playing && sounding >= 0 ? 0 : -1, struck);
+      drawAt(pen, 'r', centre + size * 1.6, middle, size, playing && sounding < 0 ? 0 : -1);
+    } else drawAt(pen, shown, centre, sol, size, playing ? sounding : -1, struck);
 
     // The beats: a line at each one, and its number.
     pen.lineWidth = 1.5;
@@ -221,6 +251,13 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     paint();
   };
 
+  /** The card of the figure on the board, whether it sounds or not. */
+  const mark = () => {
+    for (const { symbol, card } of cards) {
+      if (symbol === shown) card.setAttribute('aria-current', 'true');
+      else card.removeAttribute('aria-current');
+    }
+  };
   const play = (symbol: SymbolId) => {
     // Only a tap may open the sound, and this is one.
     audioCueBus.unlockFromGesture();
@@ -235,6 +272,7 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     step = -1;
     sounding = -1;
     for (const { symbol: id, card } of cards) card.setAttribute('aria-pressed', String(id === symbol));
+    mark();
     paint();
     player.play(symbol, (now, headNow) => {
       step = now;
@@ -273,6 +311,7 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
   dialog.showModal();
   observer.observe(board);
   paintAll();
-  focusQuietly(cards[0].card);
+  mark();
+  for (const { symbol, card } of cards) if (symbol === shown) focusQuietly(card);
   return { play, close: () => dialog.close() };
 };
