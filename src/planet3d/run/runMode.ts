@@ -79,7 +79,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const { lights, heart } = world;
   if (!chapter.run) throw new Error('This chapter has no run.');
 
-  const notes = createNoteField(kit);
+  const notes = createNoteField(kit, { running: true });
   const hazards = chapter.run.createHazards(kit, world);
   const found = chapter.run.createFound(kit);
   const effects = createEffects(world, uniforms, kit.disposer);
