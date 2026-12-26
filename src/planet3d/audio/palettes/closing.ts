@@ -27,16 +27,19 @@ interface Visit {
 }
 export const VISITS: Readonly<Record<ChapterId, Visit>> = {
   // Lit enough for whoever joins its tune an octave above: the reed alone, in the dark, is too near the forest's.
-  'wounded-planet': { light: 0.72, trim: -0.8, bells: -4, without: ['shake', 'knock'] },
+  'wounded-planet': { light: 0.72, trim: -0.6, bells: -4, without: ['shake', 'knock'] },
   // Its highest glass is kept for the last part.
   'moonlight-mountain': { light: 0.45, trim: -0.3, bells: -2 },
   'black-forest': { light: 0.7, trim: -0.5, bells: -6 },
   chomper: { light: 1, trim: -2.9, bells: 0 }
 };
-/** dB for one of the three bands of the planet alone, on the way and at home: what is struck is taller than it sounds. */
-const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart, number>>>> = {
-  b: { passes: -0.4, gathers: -1.4 },
-  c: { passes: -0.6, gathers: -0.3 }
+/**
+ * dB for one of the three bands of the planet alone, on the way and at home, so
+ * that the song is as loud with any of them; and for its bells on the way.
+ */
+const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart | 'bells', number>>>> = {
+  b: { passes: -0.2, gathers: -0.2, bells: -6 },
+  c: { passes: 0.4, gathers: 1.2, bells: -3 }
 };
 /**
  * The last tune is the planet's. Under it the creature sings with its own low
@@ -45,7 +48,7 @@ const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart, number>>>> = {
  */
 export const HOME: { light: number; trim: number; guests: Readonly<Record<'memory' | 'figure' | 'bell', readonly [world: ChapterId, dB: number]>> } = {
   light: 1,
-  trim: -0.4,
+  trim: -0.2,
   guests: { memory: ['chomper', -0.8], figure: ['black-forest', 0], bell: ['moonlight-mountain', -11] }
 };
 
@@ -54,7 +57,7 @@ const ROAD: readonly PadLayer[] = [
   { plays: 'analogue', level: 0.17, opens: 145, closes: 20, tone: [240, 900, 1.3], eq: [[170, -3, 0.8], [350, -4, 0.8]], seats: [0, 0.9, -0.9, 0.4] }
 ];
 const ARRIVAL: readonly PadLayer[] = [
-  { ...ROAD[0], level: 0.2, tone: [240, 950, 1.3] },
+  { ...ROAD[0], level: 0.175, tone: [240, 950, 1.3] },
   { plays: 'cello', voices: [0], level: 0.055, pan: -0.25, force: 0.3, dark: 900, body: { rest: 0.75, settle: 250, attack: 140 }, send: { room: 0.1 } }
 ];
 /** Everybody stops with the last note, and the rim of a glass, which had grown under it, is still turning in a big room. */
@@ -90,23 +93,26 @@ export const closingPaletteOf = (id: ChapterId, part: ClosingPart, variant = ban
       role, role === 'memory' ? shadowOf(world) : (without as readonly string[]).includes(role) ? [] : first(world[role], SEATS[role], role === 'lead' ? 1 : 0)
     ])
   ) as unknown as Pick<Palette, keyof typeof SEATS>;
+  const own = id === 'wounded-planet' ? BANDS[variant] : undefined;
   const band: Palette = {
     ...world,
     ...seated,
     ...NOBODY,
-    bell: louder(seated.bell, 10 ** (bells / 20)),
-    trim: (world.trim ?? 0) + trim + (id === 'wounded-planet' ? (BANDS[variant]?.[part] ?? 0) : 0),
+    bell: louder(seated.bell, 10 ** ((bells + (own?.bells ?? 0)) / 20)),
+    trim: (world.trim ?? 0) + trim + (own?.[part] ?? 0),
     space: { ...world.space, room: 'walls' },
     pad: louder(ROAD, 1 / volumeOf(world)),
     answer: undefined,
     exit: undefined
   };
   if (part === 'passes') return band;
+  /** Whoever comes is as loud as ever, whatever the band of the house is corrected by. */
+  const here = 1 / volumeOf({ ...world, trim: (world.trim ?? 0) + (own?.gathers ?? 0) });
   const visitor = (role: keyof typeof HOME.guests): readonly Layer[] => {
     const [from, dB] = HOME.guests[role];
     const theirs = paletteOf(from, variant);
     const layers = role === 'memory' ? shadowOf(theirs) : first(theirs[role], SEATS[role]);
-    return louder(layers, (volumeOf(theirs) / volumeOf(world)) * 10 ** (dB / 20))
+    return louder(layers, volumeOf(theirs) * here * 10 ** (dB / 20))
       .map((layer) => (isStruck(layer) ? { ...layer, rings: Math.min(layer.rings ?? RINGS, RINGS) } : layer));
   };
   return {
@@ -114,8 +120,8 @@ export const closingPaletteOf = (id: ChapterId, part: ClosingPart, variant = ban
     memory: visitor('memory'),
     figure: visitor('figure'),
     bell: visitor('bell'),
-    pad: louder(ARRIVAL, 1 / volumeOf(world)),
-    exit: { ...EXIT, layer: louder([EXIT.layer], 1 / volumeOf(world))[0] }
+    pad: louder(ARRIVAL, here),
+    exit: { ...EXIT, layer: louder([EXIT.layer], here)[0] }
   };
 };
 

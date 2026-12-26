@@ -46,7 +46,7 @@ describe('the band of the closing song', () => {
       const [guest] = here[role];
       const same = theirs[role].find((layer) => layer.plays === guest.plays && layer.only !== 'alone');
       expect(same).toBeDefined();
-      const own = heard({ ...here, trim: paletteOf(last, variant).trim }, guest);
+      const own = heard({ ...here, trim: (here.trim ?? 0) - HOME.trim }, guest);
       expect(20 * Math.log10(own / heard(theirs, same as Layer))).toBeCloseTo(dB, 5);
     }
     // One thing goes on when everybody has stopped.
