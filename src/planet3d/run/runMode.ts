@@ -43,6 +43,12 @@ const MELT_SECONDS = 0.8;
  * of the hero he may be, his height over the ground, and how far behind the path.
  */
 const DIVE = { from: 3.4, until: -0.25, pace: 4, beyond: 1.35, near: 1.6, far: 3.2, height: 1.05, back: -1 };
+/**
+ * A silence is written on the path too, pale as he is: from this many beats ahead
+ * until it reaches the hero he keeps to the other side, this far to the right of
+ * the hero as the lens sees it, and it comes in under a clear sky.
+ */
+const HUSH = { from: 2.6, until: 0, pace: 4, right: -1.9 };
 /** His loop of joy takes this many beats: it is not begun just before he goes down. */
 const LOOP_BEATS = 2;
 /** From the entry screen to the running camera, and to full speed. */
@@ -146,6 +152,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let dive = 0;
   /** The place he goes down to, in beats of the song. */
   let below = 0;
+  /** 0..1: how far he has made room for a rest that is coming. */
+  let hush = 0;
   /** He has a way to show: whatever there is to celebrate waits until then. */
   let busy = false;
   /** What is on the paper: the bar being run, the next one, or what the world answers. */
@@ -584,6 +592,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const toTop = isWide ? wide.up : mix(tall.up, met.up, crossed);
     lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
     shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
+    makeRoom(seconds);
     showTheWay(seconds);
     // Back from a pause the same bubble says that nothing can hit him yet.
     effects.shield = guarding || (model.grace > 0 && phase === 'running') ? 1 : 0;
@@ -645,6 +654,21 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     // From wherever he is by now, so that he never jumps from one place to another.
     at.set(Math.sin(angle) * radius, Math.cos(angle) * radius, DIVE.back).sub(shark.position);
     shark.node.position.lerp(at, smoothstep(0, 1, dive));
+  };
+
+  const makeRoom = (seconds: number) => {
+    // On guard his place is at the hero's shoulder.
+    const coming =
+      phase === 'running' &&
+      !model.shield &&
+      model.course.rests.some(({ beat }) => beat - model.beats < HUSH.from && beat - model.beats > HUSH.until);
+    hush += ((coming ? 1 : 0) - hush) * (1 - Math.exp(-seconds * HUSH.pace));
+    if (!coming && hush < 0.004) hush = 0;
+    if (hush === 0) return;
+    const { node, position } = shark;
+    const right = at.copy(position).add(node.position).setY(position.y + node.position.y - PLANET_RADIUS).dot(lensRight);
+    const lack = Math.min(0, HUSH.right - right);
+    node.position.addScaledVector(lensRight, lack * smoothstep(0, 1, hush));
   };
 
   const nextHazard = () => {
