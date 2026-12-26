@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
-import type { ChapterMode, CourseHazard, Direction, ModeHost, ModeState, WrittenPhrase } from '../contracts';
+import type { ChapterMode, CourseHazard, Direction, ModeHost, ModeState, SongMemory } from '../contracts';
 import { PLANET_RADIUS } from '../content/worldConfig';
 import { clamp01, mix, smoothstep } from '../core/random';
 import { createAutopilot, type Autopilot } from '../game/autopilot';
-import { phraseBeats, soundingOf } from '../game/notation';
+import { soundingOf } from '../game/notation';
 import { createRunModel, type RunEvent, type RunModel } from '../game/runModel';
 import { createRunBar } from '../hud/runBar';
 import { createNoteField, createStaffHud } from '../notation';
@@ -15,6 +15,7 @@ import { cardIsDue, ENDING, hasteAfterTap, orbitOf, paceOfEnding, stretchOf, typ
 import { createLastStretch } from './lastStretch';
 import { createLightRing } from './lightRing';
 import { createOrbit } from './orbit';
+import { createPages } from './page';
 
 /**
  * The game on top of a world: feeds taps to the run model and turns what
@@ -130,12 +131,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   /** Last thing that hit him or was sent away, for the debug moments. */
   let lastHit: CourseHazard['form'] | 'shielded' | null = null;
   let phraseIndex = -1;
-  /** What the staff shows: heads caught of the phrase being run. */
-  const caught = new Set<number>();
+  /** What is on the paper: the bar being run, the next one, or what the world answers. */
+  let pages = createPages(model.course, memory);
   /** Touched already, but not heard yet: it turns gold on the paper when it sounds. */
   const toSound: Array<{ phrase: number; index: number; beat: number }> = [];
-  let shownPhrase: WrittenPhrase | null = null;
-  let shownBar: 0 | 1 = 0;
   const at = new Vector3();
   const lensRight = new Vector3();
   const chest = () => at.set(0, PLANET_RADIUS + stage.hero.motion.height + 0.85, 0.1);
@@ -176,16 +175,17 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     staff.node.dataset.glass = glass ? 'on' : 'off';
   };
 
-  const paint = () => staff.show(written, shownPhrase, shownBar, caught);
+  const paint = () => {
+    staff.setVisible(pages.phrase !== null);
+    if (pages.phrase) staff.show(written, pages.phrase, pages.bar, pages.gold, pages.sounding);
+  };
   /** Whatever has begun to sound since the last step turns gold. */
   const inkHeard = () => {
     let heard = false;
     while (toSound.length && toSound[0].beat <= model.beats) {
       const { phrase, index } = toSound[0];
       toSound.shift();
-      if (phrase !== phraseIndex) continue;
-      caught.add(index);
-      heard = true;
+      if (pages.ink(phrase, index, model.beats)) heard = true;
     }
     if (heard) paint();
   };
@@ -283,11 +283,6 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       case 'phrase':
         phraseIndex = event.phrase.index;
         host.music()?.phrase(phraseIndex, event.phrase.start);
-        shownPhrase = event.phrase.written;
-        shownBar = 0;
-        caught.clear();
-        staff.setVisible(shownPhrase !== null);
-        if (shownPhrase) paint();
         break;
       case 'passed':
         if (event.phrase.written) memory.passed(event.phrase.written);
@@ -356,7 +351,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     orbit.clear();
     stretch = stretchOf(model.course);
     lastStretch.lay(stretch, model.course.beatAngle);
-    host.music()?.begin(model.course.start, memory);
+    pages = createPages(model.course, memory);
+    // The paper and the music sing the same answer, whoever comes to it first.
+    const shared: SongMemory = Object.create(memory, { takeAnswer: { value: () => pages.answerOf(Math.max(0, phraseIndex)) } });
+    host.music()?.begin(model.course.start, shared);
     bar.setLight(0);
     bar.setInARow(0);
     bar.setVisible(true);
@@ -364,11 +362,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     phraseIndex = -1;
     toSound.length = 0;
     // The first bar is already on paper while the heart counts in.
-    shownPhrase = model.course.phrases[0]?.written ?? null;
-    shownBar = 0;
-    caught.clear();
-    staff.setVisible(shownPhrase !== null);
-    if (shownPhrase) paint();
+    paint();
   };
 
   /** The first picture: the whole world, its heart just alive, a few notes. */
@@ -535,12 +529,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       rig.approach = arriving;
     }
 
-    const within = model.beats - (model.course.phrases[Math.max(0, phraseIndex)].start);
-    const wantedBar = within >= written.meter - 0.25 ? 1 : 0;
-    if (phase === 'running' && shownPhrase && wantedBar !== shownBar && within < phraseBeats(written) - 0.5) {
-      shownBar = wantedBar;
-      paint();
-    }
+    if (phase === 'running' && pages.step(model.beats)) paint();
     if (hintTime < HINT_SECONDS && phase === 'running') {
       hintTime += seconds;
       if (hintTime >= HINT_SECONDS) bar.setHint(false);
@@ -566,7 +555,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     // At the end he waits until they have faded.
     const read = phase === 'running' || (phase === 'finale' && finaleTime < SCREENS_OFF + 0.3);
     roof.bar += ((read ? overhead.bar : 1) - roof.bar) * settles;
-    roof.paper += ((read ? (shownPhrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
+    roof.paper += ((read ? (pages.phrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
     if (aside > 0) {
       if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
       // A phone held sideways has room for him; a tall one would cut him off.

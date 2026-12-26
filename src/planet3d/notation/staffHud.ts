@@ -1,4 +1,4 @@
-import type { CreateStaffHud, WrittenPhrase, WrittenScore } from '../contracts';
+import type { StaffHud, WrittenPhrase, WrittenScore } from '../contracts';
 import { midiOf, symbols } from '../game/notation';
 import { CLEF, CLEF_BALL } from './clef';
 import { inkDot, inkHead, inkJoints, inkRest, inkStem } from './drawSymbol';
@@ -30,11 +30,18 @@ const SIGNS = '#ddd5d3';
 /** Opaque on purpose: where a stem crosses its beam nothing gets darker. */
 const WAITING = '#a39dac';
 const CAUGHT = '#ffbd38';
+/** The head the world is singing: told by its size too, not by colour alone. */
+const SOUNDING = { colour: '#fff3cf', size: 1.3 };
 const SILENCE = '#aab4d8';
 
 const yOf = (step: number) => BOTTOM_LINE - step * (SPACE / 2);
 
-export const createStaffHud: CreateStaffHud = () => {
+export interface AnsweringStaff extends StaffHud {
+  /** `sounding`: index of the head that is heard right now, when it is the world that sings. */
+  show(score: WrittenScore, phrase: WrittenPhrase | null, bar: 0 | 1, caught: ReadonlySet<number>, sounding?: number): void;
+}
+
+export const createStaffHud = (): AnsweringStaff => {
   const node = document.createElement('div');
   node.className = 'planet3d__staff';
   node.setAttribute('aria-hidden', 'true');
@@ -84,7 +91,8 @@ export const createStaffHud: CreateStaffHud = () => {
     score: WrittenScore,
     { marks }: WrittenPhrase,
     bar: 0 | 1,
-    caught: ReadonlySet<number>
+    caught: ReadonlySet<number>,
+    sounding: number
   ) => {
     const from = bar * score.meter;
     let index = 0;
@@ -119,9 +127,17 @@ export const createStaffHud: CreateStaffHud = () => {
       const ys = lines.map((line) => (line * SPACE) / 2 / HEAD);
       const engraving = engrave(symbol, xs, ys, stemsDown(lines));
       xs.forEach((x, i) => {
+        const head = spec.head === 'none' ? 'full' : spec.head;
         sheet.fillStyle = got[i] ? CAUGHT : WAITING;
-        if (engraving.stems.length) inkStem(sheet, engraving, i, spec.head === 'none' ? 'full' : spec.head);
-        inkHead(sheet, spec.head === 'none' ? 'full' : spec.head, x, ys[i]);
+        if (engraving.stems.length) inkStem(sheet, engraving, i, head);
+        if (first + i === sounding) {
+          sheet.save();
+          sheet.translate(x, ys[i]);
+          sheet.scale(SOUNDING.size, SOUNDING.size);
+          sheet.fillStyle = SOUNDING.colour;
+          inkHead(sheet, head, 0, 0);
+          sheet.restore();
+        } else inkHead(sheet, head, x, ys[i]);
         if (spec.dotted) inkDot(sheet, x, ys[i] + (dotRaise(lines[i]) / HEAD_SPACE) * (SPACE / HEAD));
       });
       sheet.fillStyle = got.some(Boolean) ? CAUGHT : WAITING;
@@ -132,10 +148,10 @@ export const createStaffHud: CreateStaffHud = () => {
 
   return {
     node,
-    show(score, phrase, bar, caught) {
+    show(score, phrase, bar, caught, sounding = -1) {
       if (!pen) return;
       paper(pen, score.meter);
-      if (phrase) write(pen, score, phrase, bar, caught);
+      if (phrase) write(pen, score, phrase, bar, caught, sounding);
       const turned = phrase !== shownPhrase || bar !== shownBar;
       shownPhrase = phrase;
       shownBar = bar;
