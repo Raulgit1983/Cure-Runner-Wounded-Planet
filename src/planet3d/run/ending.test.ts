@@ -4,7 +4,7 @@ import { createCourse } from '../game/course';
 import { symbols } from '../game/notation';
 import { createSongMemory } from '../scores/songMemory';
 import { songs } from '../scores/songs';
-import { LAST_STRETCH, orbitOf, stretchOf, type Taken } from './ending';
+import { cardIsDue, ENDING, hasteAfterTap, LAST_STRETCH, orbitOf, paceOfEnding, stretchOf, type Haste, type Taken } from './ending';
 
 const runs = [songs['wounded-planet'], songs['moonlight-mountain'], songs['black-forest']];
 const cases = runs.map((score) => [score.chapter, score] as const);
@@ -74,5 +74,48 @@ describe.each(cases)('the end of %s', (_name, score) => {
   it('is quiet when nothing was collected', () => {
     const { taken, ending } = collect(score, () => false);
     expect(orbitOf(taken, score, ending)).toEqual([]);
+  });
+});
+
+describe('the words of the end', () => {
+  /** Seconds at which words and card come, for someone who taps at `taps`. */
+  const watch = (taps: readonly number[], songEnds: number) => {
+    let haste: Haste = 'none';
+    let shown = 0;
+    let line = 0;
+    for (let t = 0; t < 60; t += 1 / 60) {
+      if (taps.some((tap) => tap >= t && tap < t + 1 / 60)) haste = hasteAfterTap(haste, shown);
+      shown += paceOfEnding(haste, shown) / 60;
+      if (!line && shown >= ENDING.line) line = t;
+      if (cardIsDue(haste, shown, t >= songEnds)) return { line, card: t };
+    }
+    throw new Error('The card never came.');
+  };
+  const everyTime = (every: number) => Array.from({ length: 200 }, (_, i) => (i + 1) * every);
+
+  it('the song is heard whole before the card', () => {
+    expect(watch([], 21.4).card).toBeCloseTo(21.4, 1);
+    // A lone tap, as anybody does who was still jumping, does not cut it either.
+    for (const tap of [0.5, 2.1, 4, 7]) expect(watch([tap], 21.4).card).toBeCloseTo(21.4, 1);
+  });
+
+  it('a tap brings the words sooner and never takes away the time to read them', () => {
+    expect(watch([2.1], 21.4).line).toBeLessThan(3.2);
+    for (const taps of [[2.1], [2.1, 3.2], everyTime(0.25), everyTime(1)]) {
+      const { line, card } = watch(taps, 0);
+      expect(card - line).toBeGreaterThan(1.9);
+    }
+  });
+
+  it('whoever has read them and taps goes on at once', () => {
+    expect(watch([10], 21.4).card).toBeCloseTo(10, 1);
+  });
+
+  it('is over when the last bar of the theme is', () => {
+    for (const score of runs) {
+      const { theme, over } = stretchOf(createCourse(score, 8));
+      const last = createSongMemory(score).ending().at(-1);
+      expect(over - theme).toBe((last?.beat ?? 0) + (last?.beats ?? 0));
+    }
   });
 });

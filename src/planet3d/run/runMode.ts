@@ -11,7 +11,7 @@ import { createNoteField, createStaffHud } from '../notation';
 import { createEffects } from '../play/effects';
 import { createSongMemory } from '../scores/songMemory';
 import { shadeAfterHit } from './afterHit';
-import { ENDING, orbitOf, stretchOf, type Stretch, type Taken } from './ending';
+import { cardIsDue, ENDING, hasteAfterTap, orbitOf, paceOfEnding, stretchOf, type Haste, type Stretch, type Taken } from './ending';
 import { createLastStretch } from './lastStretch';
 import { createLightRing } from './lightRing';
 import { createOrbit } from './orbit';
@@ -30,14 +30,16 @@ const IN_SIGHT = 0.75;
 /** The opening: a slow turn with the brightest light in front, breathing. */
 const OPENING_SPIN = { from: 0.06, perSecond: 0.045 };
 const OPENING_NOTES = 10;
-/** Way back down to the hero for another lap. */
+/** Way back down to the hero for another lap; and without the way, when there is none. */
 const RETURN_SECONDS = 2.4;
+const NO_WAY_SECONDS = 0.4;
+/** Reduced motion: one picture melts into the next instead of travelling to it. */
+const MELT_SECONDS = 0.8;
 /** From the entry screen to the running camera, and to full speed. */
 const SET_OFF_SECONDS = 1.3;
+/** In reduced motion the camera waits here until the other two have gone, and then cuts. */
+const FRIENDS_LEAVE = 0.9;
 const HINT_SECONDS = 9;
-/** One tap brings the words sooner, once the light has begun to spread. */
-const HURRY_AFTER = 2;
-const HURRY = 5;
 /** The bar and the staff leave once the last note has been read: the found object is what matters. */
 const SCREENS_OFF = 0.5;
 /** The found object: where it waits, where he holds it, and where it rests. */
@@ -113,7 +115,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   /** How bright every light was when the world held its breath. */
   let turnedOn = 0;
   let sung = false;
-  let hurried = false;
+  let haste: Haste = 'none';
   let returning = 0;
   /** 1 after a finale, 0 from the pause panel: the camera never left. */
   let returnFrom = 1;
@@ -310,7 +312,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const meet = () => {
     phase = 'finale';
     finaleTime = 0;
-    hurried = false;
+    haste = 'none';
     sung = false;
     hopped = 0;
     turnedOn = 0;
@@ -466,7 +468,11 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     }
     if (settingOff > 0) {
       settingOff = Math.max(0, settingOff - seconds);
-      rig.entry = settingOff / SET_OFF_SECONDS;
+      if (!still) rig.entry = settingOff / SET_OFF_SECONDS;
+      else if (settingOff === 0) {
+        stage.dissolve?.(MELT_SECONDS);
+        rig.entry = 0;
+      }
     }
 
     // Nobody moves on the entry screen: the world waits for the button.
@@ -505,7 +511,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const arriving = phase === 'running' ? smoothstep(stretch.lights, stretch.meet - 8, model.beats) : 0;
     if (ended) {
       const before = finaleTime;
-      finaleTime += seconds * (hurried && phase === 'finale' ? HURRY : 1);
+      finaleTime += seconds * (phase === 'finale' ? paceOfEnding(haste, finaleTime) : 1);
       // The song goes on over a world that has come to rest.
       clock.setBpm(written.bpm);
       leave(before, still);
@@ -519,7 +525,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       if (hopped > 0.02 && motion.height <= 0.02 && rig.pullBack < 0.6 && !still) effects.dust(0, 0.4);
       hopped = motion.height;
       if (finaleTime >= ENDING.line && before < ENDING.line) host.reached('line');
-      if (finaleTime >= ENDING.card && phase === 'finale' && sung) {
+      if (phase === 'finale' && sung && cardIsDue(haste, finaleTime, clock.beats >= stretch.over)) {
         phase = 'end';
         host.reached('card');
       }
@@ -644,11 +650,11 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     begin() {
       if (phase !== 'waiting') return;
       rig.entry = 1;
-      settingOff = SET_OFF_SECONDS;
+      settingOff = calm() ? FRIENDS_LEAVE : SET_OFF_SECONDS;
       startRunning();
     },
     press() {
-      if (phase === 'finale') hurried ||= finaleTime > HURRY_AFTER;
+      if (phase === 'finale') haste = hasteAfterTap(haste, finaleTime);
       else if (phase === 'running') model.press();
     },
     release() {
@@ -669,8 +675,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       else model.welcomeBack();
     },
     again() {
-      returnFrom = phase === 'end' || phase === 'finale' ? 1 : 0;
-      returning = returnFrom ? RETURN_SECONDS : 0.4;
+      const fromAfar = phase === 'end' || phase === 'finale';
+      if (fromAfar && calm()) stage.dissolve?.(MELT_SECONDS);
+      returnFrom = fromAfar && !calm() ? 1 : 0;
+      returning = returnFrom ? RETURN_SECONDS : NO_WAY_SECONDS;
       laps += 1;
       // The clock kept time through the finale while the ground stood still. The
       // new lap starts from where the ground stopped, or the whole world would

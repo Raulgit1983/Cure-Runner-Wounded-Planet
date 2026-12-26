@@ -201,7 +201,7 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
   const up = new Vector3();
   const side = new Vector3();
   const face = new Vector3();
-  let stretch: Stretch = { meet: Infinity, seen: Infinity, lights: Infinity, theme: Infinity };
+  let stretch: Stretch = { meet: Infinity, seen: Infinity, lights: Infinity, theme: Infinity, over: Infinity };
   let beatAngle = 0;
   let next = 0;
 
