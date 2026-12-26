@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ChapterId } from '../contracts';
-import { FakeContext, loudness, type FakeNode, type FakeParam } from './fakeContext';
+import { FakeContext, loudness, FakeNode, type FakeParam } from './fakeContext';
 import { HANDS, HELD, isHeld, isStruck, shareAt, STRUCK, type Curve, type Layer, type Palette, type Role } from './palette';
-import { paletteOf, planets } from './palettes';
+import { bandAsked, DEFAULT_VARIANT, paletteOf, planets } from './palettes';
 import { createVoices, type VoicesOptions } from './voices';
 
 const palettes: Array<[string, Palette]> = [
@@ -284,6 +284,65 @@ describe('the last sound of a world', () => {
   });
 });
 
+describe('a voice that takes air', () => {
+  const air = { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] } as const;
+  const body = { rest: 0.53, settle: 100, attack: 58, bright: [9, 5.2] } as const;
+  /** What a source goes through on its way out, first things first. */
+  const wayOf = (source: FakeNode) => {
+    const way: FakeNode[] = [source];
+    for (let next = source.to[0]; next instanceof FakeNode && !way.includes(next); next = next.to[0]) way.push(next);
+    return way;
+  };
+  /** Of an answer: the breath, by the filter it goes through, and the reed under it. */
+  const answers = (layer: Partial<Layer>, count = 1) => {
+    const { voices, sources, context } = play({
+      loose: { level: 0, late: 0 },
+      memory: [{ plays: 'clarinet', only: 'alone', level: 0.1, body, ...layer } as Layer]
+    });
+    const made = Array.from({ length: count }, (_, index) =>
+      sources(() => voices.memory({ ...note, at: 1 + index * BEAT, begins: index === 0, ends: index === count - 1 }, 3)));
+    const isAir = (source: FakeNode) => source.loop && wayOf(source).some(({ type }) => type === 'bandpass');
+    return { context, made, breaths: made.map((list) => list.filter(isAir)), reeds: made.map((list) => list.filter((source) => !isAir(source))) };
+  };
+
+  it.each(['clarinet', 'organ', 'bassClarinet'] as const)('breathes in once, keeps some of it, and stops with the note: %s', (plays) => {
+    const { breaths, reeds } = answers({ plays, breath: air });
+    const own = breaths[0].filter((source) => wayOf(source).some(({ frequency }) => Math.abs(frequency.value - 2700) < 1));
+    expect(own).toHaveLength(1);
+    const [, , volume] = wayOf(own[0]);
+    const top = volume.gain.read(1.012);
+    expect(top).toBeGreaterThan(0);
+    expect(volume.gain.read(1.125) / top).toBeCloseTo(0.18, 2);
+    expect(volume.gain.read(1 + BEAT - 0.05) / top).toBeCloseTo(0.18, 2);
+    for (const source of [...own, ...reeds[0]]) {
+      expect(source.startsAt).toBeCloseTo(1, 2);
+      expect(source.endsAt).toBeLessThanOrEqual(1 + BEAT + 1e-6);
+    }
+  });
+
+  it('has none when it is told so', () => {
+    expect(answers({ breath: false }).breaths[0]).toHaveLength(0);
+  });
+
+  it('can take less in the middle of an answer, and does not unless it is asked', () => {
+    const tops = (inner?: number) =>
+      answers({ breath: inner === undefined ? air : { ...air, inner } }, 3).breaths.map(([source]) => wayOf(source)[2].gain.read(Number(source.startsAt) + 0.012));
+    const plain = tops();
+    expect(plain[1] / plain[0]).toBeCloseTo(1, 2);
+    const less = tops(0.4);
+    expect(less[1] / less[0]).toBeCloseTo(0.4, 2);
+    expect(less[2] / less[0]).toBeCloseTo(1, 2);
+  });
+
+  it('comes in bright and settles darker, by the note and not by the ear', () => {
+    const { reeds } = answers({ breath: air });
+    const f0 = 440 * 2 ** ((67 - 69) / 12);
+    const lid = reeds[0].flatMap(wayOf).find(({ type, frequency }) => type === 'lowpass' && Math.abs(frequency.read(1) / f0 - 9) < 0.01);
+    expect(lid).toBeDefined();
+    expect((lid as FakeNode).frequency.read(1 + BEAT) / f0).toBeLessThan(5.4);
+  });
+});
+
 describe('how a palette is played', () => {
   it('follows the light: a voice joins, and is not there before', () => {
     const lead = [LAYER, { ...LAYER, octave: 1 as const, light: [[0.4, 0], [0.8, 1]] as const }];
@@ -379,5 +438,29 @@ describe('how a palette is played', () => {
     voices.dispose();
     context.goTo(100);
     expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
+  });
+});
+
+describe('the band the address asks for', () => {
+  it.each(['a', 'b', 'c'])('is the one it names: ?banda=%s', (name) => {
+    for (const address of [`?banda=${name}`, `?x=1&banda=${name}`, `banda=${name}`]) {
+      expect(bandAsked(address)).toBe(name);
+      expect(paletteOf('wounded-planet', bandAsked(address))).toBe(planets[name]);
+    }
+  });
+
+  it.each(['', '?', '?banda', '?banda=', '?banda=d', '?banda=A', '?banda=ab', '?banda=constructor', '?band=b', '?banda=%00'])(
+    'is the usual one for anything else: "%s"',
+    (address) => {
+      expect(bandAsked(address)).toBe(DEFAULT_VARIANT);
+      expect(paletteOf('wounded-planet', bandAsked(address))).toBe(planets[DEFAULT_VARIANT]);
+    }
+  );
+
+  it('only touches the first world', () => {
+    for (const id of ['moonlight-mountain', 'black-forest', 'chomper'] as const) {
+      expect(new Set(['a', 'b', 'c'].map((name) => paletteOf(id, name))).size).toBe(1);
+    }
+    expect(new Set(Object.values(planets)).size).toBe(3);
   });
 });
