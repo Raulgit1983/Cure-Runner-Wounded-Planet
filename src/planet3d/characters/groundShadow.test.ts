@@ -18,6 +18,18 @@ describe('a shadow on the ground', () => {
     for (const height of [-6, -1, 0, 0.5, 4]) for (const strength of strengthAt(height)) expect(strength).toBeLessThanOrEqual(1);
   });
 
+  it('stays a finite shape for a body of no height, or of none that is a number', () => {
+    for (const squash of [0, -1, Number.NaN]) {
+      shadow.squash = squash;
+      shadow.update(0, 0, 0);
+      for (const { material } of [shadow.blob, shadow.cast]) {
+        const { uAcross, uAway } = (material as ShaderMaterial).uniforms;
+        for (const { value } of [uAcross, uAway]) expect((value as Vector3).toArray().every(Number.isFinite)).toBe(true);
+      }
+    }
+    shadow.squash = 1;
+  });
+
   it('fades as he rises', () => {
     expect(strengthAt(2)[0]).toBeLessThan(strengthAt(0)[0]);
   });

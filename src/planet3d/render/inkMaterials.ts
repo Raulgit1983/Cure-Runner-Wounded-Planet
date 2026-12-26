@@ -2,7 +2,13 @@ import { BackSide, Color, FrontSide, ShaderMaterial, type IUniform } from 'three
 import { planetPalette } from '../content/worldConfig';
 import { LIGHT_SLOTS, WAVE_SLOTS, type WorldUniforms } from './worldUniforms';
 
-/** Lighting shared by every drawn surface: soft bands, pencil in the shadows. */
+/**
+ * Lighting shared by every drawn surface: soft bands, pencil in the shadows.
+ *
+ * Phones do not forgive what the shading language leaves undefined: a power of
+ * less than zero, the direction of nothing. One such pixel spoils the whole
+ * picture, so in this file every base and every length has a floor.
+ */
 export const lightingGlsl = /* glsl */ `
   uniform vec3 uKeyDir;
   uniform vec3 uKey;
@@ -17,7 +23,7 @@ export const lightingGlsl = /* glsl */ `
   uniform vec4 uGlory;
   uniform float uPlain;
 
-  float gloryAngle(vec3 world) { return acos(clamp(normalize(world).y, -1.0, 1.0)); }
+  float gloryAngle(vec3 world) { return acos(clamp(world.y / max(length(world), 0.000001), -1.0, 1.0)); }
   /** Light that stays where the finale's wave has already been. */
   float gloryPassed(vec3 world) {
     if (uGlory.y <= 0.0) return 0.0;
@@ -42,7 +48,7 @@ export const lightingGlsl = /* glsl */ `
     // Shadow is drawn, not just dark: crossed strokes thicken as light falls.
     lit *= 1.0 - (1.0 - band) * marks.y * 0.42;
     float facing = clamp(dot(n, view), 0.0, 1.0);
-    float edge = pow(1.0 - facing, 2.6);
+    float edge = pow(max(1.0 - facing, 0.0), 2.6);
     lit += uRim * edge * smoothstep(-0.25, 0.6, dot(n, uRimDir)) * (albedo * 0.8 + 0.2);
     return lit;
   }
@@ -132,7 +138,8 @@ export const createToonMaterial = (
         vec4 world = place_ * vec4(p, 1.0);
         vWorld = world.xyz;
         vLocal = p;
-        vNormalW = normalize(mat3(place_) * normal);
+        vec3 turned = mat3(place_) * normal;
+        vNormalW = turned / max(length(turned), 0.000001);
         vColour = color;
         vMark = aMark;
         vAlong = aAlong;
@@ -157,8 +164,9 @@ export const createToonMaterial = (
       varying float vGlow;
       varying float vAlong;
       void main() {
-        vec3 n = normalize(vNormalW);
-        vec3 view = normalize(cameraPosition - vWorld);
+        vec3 n = vNormalW / max(length(vNormalW), 0.000001);
+        vec3 toLens = cameraPosition - vWorld;
+        vec3 view = toLens / max(length(toLens), 0.000001);
         vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
         vec3 patina = texture2D(uPatina, vMark * 0.09 + 0.3).rgb;
         vec3 albedo = vColour * (0.80 + patina.r * 0.38);
@@ -170,9 +178,9 @@ export const createToonMaterial = (
             ? `
         albedo = mix(albedo, vec3(0.42, 0.17, 0.11), smoothstep(0.62, 0.82, patina.g) * 0.45);
         albedo *= mix(0.80, 1.16, light);
-        vec3 up = normalize(vLocal);
-        float side = 1.0 - clamp(dot(normalize(vNormalW), normalize(vWorld)), 0.0, 1.0);
-        emission += uCore * light * pow(side, 2.0) * (0.10 + 0.07 * uPulse);
+        vec3 up = vLocal / max(length(vLocal), 0.000001);
+        float side = 1.0 - clamp(dot(n, vWorld / max(length(vWorld), 0.000001)), 0.0, 1.0);
+        emission += uCore * light * (side * side) * (0.10 + 0.07 * uPulse);
         emission += uCore * lightWaves(up) * 0.75;
         emission += albedo * gloryPassed(vWorld) * 0.34 + uCore * gloryRing(vWorld) * 0.7;
         `
@@ -183,7 +191,7 @@ export const createToonMaterial = (
             ? `
         // Light climbs each root as the planet wakes, then keeps travelling.
         float reach = smoothstep(vAlong - 0.25, vAlong, light * 1.3) * step(0.0005, vAlong);
-        float travel = pow(0.5 + 0.5 * sin(vAlong * 15.0 - uTime * 1.7), 14.0);
+        float travel = pow(clamp(0.5 + 0.5 * sin(vAlong * 15.0 - uTime * 1.7), 0.0, 1.0), 14.0);
         float vein = smoothstep(0.18, 0.55, marks.x);
         emission += uCore * reach * (vein * 0.16 + travel * 0.55);
         float climb = vAlong - uGlory.z;
@@ -196,7 +204,7 @@ export const createToonMaterial = (
         ${
           glow === 'crystal'
             ? `
-        float inner = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 1.4);
+        float inner = pow(max(1.0 - clamp(dot(n, view), 0.0, 1.0), 0.0), 1.4);
         emission += vColour * (0.24 + 0.34 * inner) * (0.8 + 0.25 * uProgress);
         `
             : ''
@@ -235,7 +243,8 @@ export const createInkHullMaterial = (
         #endif
         vec4 world = place_ * vec4(swayed(position), 1.0);
         float away = distance(cameraPosition, world.xyz);
-        world.xyz += normalize(mat3(place_) * aHull) * (uThickness + away * 0.0011);
+        vec3 out_ = mat3(place_) * aHull;
+        world.xyz += out_ / max(length(out_), 0.000001) * (uThickness + away * 0.0011);
         gl_Position = projectionMatrix * viewMatrix * world;
       }
     `,

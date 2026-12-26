@@ -76,6 +76,7 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
         side: FrontSide,
         vertexColors: true,
         uniforms: { ...uniforms, ...own, uMarkScale: { value: marks }, uPress: { value: new Vector2(press, 1.06 + (press - 0.34) * 0.3) }, uWax: { value: wax } },
+        // A part scaled to nothing has no slope: the floors give it none, not an infinite one.
         vertexShader: /* glsl */ `
           ${placeGlsl}
           attribute vec2 aMark;
@@ -89,7 +90,8 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
             vec4 world = place * vec4(position, 1.0);
             vWorld = world.xyz;
             // Squashed bodies need the inverse of their scale, or light slides off.
-            vNormalW = normalize(turn * (normal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]))));
+            vec3 slope = turn * (normal / max(vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2])), vec3(1e-12)));
+            vNormalW = slope / max(length(slope), 0.000001);
             vColour = color; vMark = aMark; vGlow = aGlow;
             vec4 part = uPart[int(aBone + 0.5)];
             vPart = vec4(part.rgb * aGlow, mix(1.0, part.a, min(1.0, aGlow)));
@@ -106,7 +108,8 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
             vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
             vec3 albedo = vColour * (uPress.y - marks.x * uPress.x * mix(vec3(1.0), 1.35 - vColour, uWax));
             albedo = max(vec3(0.0), mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 1.10));
-            vec3 lit = pencilLight(albedo, normalize(vNormalW), normalize(cameraPosition - vWorld), marks);
+            vec3 toLens = cameraPosition - vWorld;
+            vec3 lit = pencilLight(albedo, vNormalW / max(length(vNormalW), 0.000001), toLens / max(length(toLens), 0.000001), marks);
             // Half of it lights itself: no mood may turn Mateo's red into brown.
             lit = mix(lit, albedo * 1.04, 0.5) * uShade * vPart.a;
             gl_FragColor = vec4(lit + vColour * vGlow * uGlow + vPart.rgb, 1.0);
@@ -129,7 +132,8 @@ export const createToy = ({ uniforms, disposer }: Kit, builder: ToyBuilder, opti
             mat4 place = placed();
             vec4 world = place * vec4(position, 1.0);
             float away = distance(cameraPosition, world.xyz);
-            world.xyz += normalize(mat3(place) * aHull) * (uThickness + away * 0.0011);
+            vec3 outward = mat3(place) * aHull;
+            world.xyz += outward / max(length(outward), 0.000001) * (uThickness + away * 0.0011);
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
         fragmentShader: /* glsl */ `

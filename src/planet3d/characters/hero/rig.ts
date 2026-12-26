@@ -166,6 +166,8 @@ export interface HeroRig {
   apply(pose: Readonly<HeroPose>, height: number, scale: number, lens: number, tilt: number): void;
 }
 
+/** Flatter than any pose: a body of no height would be endlessly wide. */
+const FLATTEST = 0.05;
 /** From the shoulder to the cheek, body heights. */
 const CHEEK = { x: 0.13, y: 0.05, z: 0.62 };
 
@@ -207,7 +209,8 @@ export const createHeroRig = ({ joints, size, body: { b: feet } }: HeroModel, gr
       root.scale.setScalar(unit);
 
       // Leaning tips him about his feet, rolling turns him about his middle.
-      const { stretch, lean, roll } = pose;
+      const { lean, roll } = pose;
+      const stretch = pose.stretch > FLATTEST ? pose.stretch : FLATTEST;
       const middle = feet * stretch;
       hop.rotation.z = -(lean + roll);
       const outOfTheWay = Math.abs(Math.sin(lean)) * 0.12;

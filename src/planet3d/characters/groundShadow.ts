@@ -18,6 +18,9 @@ const groundVertex = (follow: boolean) => /* glsl */ `
   }
 `;
 
+/** Flatter than any pose. Without a floor, a body of no height would throw an endless shadow. */
+const FLATTEST = 0.05;
+
 export interface GroundShadow {
   readonly blob: Mesh;
   readonly cast: Mesh;
@@ -65,11 +68,12 @@ export const createGroundShadow = (
         depthWrite: false,
         uniforms: blobUniforms,
         vertexShader: groundVertex(options.follow === true),
+        // More than 1 or less than 0 here would multiply the picture below, which nothing clamps.
         fragmentShader: `
           uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
           void main() {
             float r = length(vUv - 0.5) * 2.0;
-            gl_FragColor = vec4(uInk, pow(smoothstep(1.0, 0.0, r), 1.25) * uStrength);
+            gl_FragColor = vec4(uInk, clamp(pow(max(1.0 - smoothstep(0.0, 1.0, r), 0.0), 1.25) * uStrength, 0.0, 1.0));
           }`
       })
     )
@@ -100,8 +104,8 @@ export const createGroundShadow = (
           uniform sampler2D uMap; uniform vec3 uInk; uniform float uStrength; varying vec2 vUv;
           void main() {
             float shape = texture2D(uMap, vUv, 2.5).a;
-            float fade = smoothstep(1.05, 0.15, vUv.y);
-            gl_FragColor = vec4(uInk, shape * uStrength * fade);
+            float fade = 1.0 - smoothstep(0.15, 1.05, vUv.y);
+            gl_FragColor = vec4(uInk, clamp(shape * uStrength * fade, 0.0, 1.0));
           }`
       })
     )
@@ -144,7 +148,9 @@ export const createGroundShadow = (
     update(x, z, height, strength = 1, scale = 1) {
       // Never more than touching: over 1 the shadow would take light the picture does not have.
       const near = Math.exp(-Math.max(0, height) * 0.7);
-      const wide = 1 / Math.sqrt(squash);
+      // Asked this way round, a number that is not one gets the floor too.
+      const tall = squash > FLATTEST ? squash : FLATTEST;
+      const wide = 1 / Math.sqrt(tall);
       const size = options.width * scale * wide * (0.65 + 0.35 * near);
       blobUniforms.uCentre.value.set(x, 0, z);
       blobUniforms.uAcross.value.set(size, 0, 0);
@@ -154,7 +160,7 @@ export const createGroundShadow = (
         .set(x, 0, z)
         .addScaledVector(options.away, (height / options.canvas) * scale);
       castUniforms.uAcross.value.copy(options.across).multiplyScalar(options.canvas * scale * wide);
-      castUniforms.uAway.value.copy(options.away).multiplyScalar(scale * squash);
+      castUniforms.uAway.value.copy(options.away).multiplyScalar(scale * tall);
       castUniforms.uStrength.value = 0.5 * (0.35 + 0.65 * near) * strength;
     }
   };
