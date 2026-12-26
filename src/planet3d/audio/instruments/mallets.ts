@@ -356,7 +356,7 @@ interface Motor {
   depth: number;
 }
 
-const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
+export const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
   const { context } = kit;
   const { sampleRate } = context;
   // Some browsers refuse buffers under 22050.
