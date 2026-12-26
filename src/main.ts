@@ -12,6 +12,7 @@ import { sessionState } from '@/game/state/sessionState';
 import { doorsFor, PRIMARY_DOOR, type Door } from '@/app/primaryDoor';
 import { openJourney3D } from '@/planet3d';
 import { planetText } from '@/planet3d/content/planetText';
+import { naturalSize } from '@/planet3d/shell/naturalSize';
 import { createHud } from '@/ui/createHud';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -346,6 +347,7 @@ const startGame = (trigger: string) => {
 const openDoor = (door: Door, trigger: string) => {
   // Once the 2D game is loading, it owns the screen.
   if (bootInFlight) return;
+  naturalSize();
   if (door === '2d') {
     startGame(trigger);
     return;

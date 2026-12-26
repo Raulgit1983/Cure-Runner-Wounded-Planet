@@ -67,6 +67,13 @@ html:not([data-zoomed]) .game-root canvas {
   touch-action: none;
 }
 
+/* Short panels between the fingers and the game: only what is there to be read,
+   the notes page and the poster, can be made larger. */
+html:not([data-zoomed]) .planet3d__veil,
+html:not([data-zoomed]) .planet3d__entry {
+  touch-action: pan-x pan-y;
+}
+
 .planet3d__stage:focus {
   outline: none;
 }

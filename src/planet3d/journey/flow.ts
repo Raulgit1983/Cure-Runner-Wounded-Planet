@@ -17,6 +17,7 @@ import { createTravelVeil } from '../hud/travelVeil';
 import { createRunMode } from '../run/runMode';
 import type { JourneyRuntime } from '../runtime';
 import type { Spot } from '../shell/bindInput';
+import { naturalSize } from '../shell/naturalSize';
 import { askAgain } from './askAgain';
 import { createLineUp, type LineUp } from './lineUp';
 import { backFrom, nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
@@ -315,6 +316,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     const { chapter: from, place } = state;
     if (!send({ type: 'go', chapter: id })) return;
     audioCueBus.unlockFromGesture();
+    naturalSize();
     trip += 1;
     const mine = trip;
     entry.hide();
@@ -344,9 +346,14 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
 
   // ------------------------------------------------------------------- play
+  /** From one of the panels to the game. */
+  const wakeGame = () => {
+    wakeSound();
+    naturalSize();
+  };
   const begin = () => {
     if (!mode || !send({ type: 'begin' })) return;
-    wakeSound();
+    wakeGame();
     entry.hide();
     runtime.skipIntro();
     lineUp?.leave(becomeHero());
@@ -361,7 +368,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
   const resume = () => {
     if (!send({ type: 'resume' })) return;
-    wakeSound();
+    wakeGame();
     panel.hide();
     mode?.setPaused(false);
     options.refocus();
@@ -369,7 +376,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
   const again = () => {
     if (!send({ type: 'again' })) return;
-    wakeSound();
+    wakeGame();
     panel.hide();
     end.hide();
     mode?.setPaused(false);
