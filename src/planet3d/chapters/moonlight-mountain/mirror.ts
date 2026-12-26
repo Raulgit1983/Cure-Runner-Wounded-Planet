@@ -70,7 +70,7 @@ export const mirrorGlsl = /* glsl */ `
     float eye = smoothstep(1.15, 0.8, length((q - vec2(0.30, 0.14)) / vec2(0.20, 0.12)));
     vec2 x = q - vec2(-0.28, 0.14);
     float crossed = smoothstep(0.07, 0.03, abs(abs(x.x) - abs(x.y))) * step(max(abs(x.x), abs(x.y)), 0.19);
-    float mouth = smoothstep(1.1, 0.85, length((q - vec2(0.02, -0.25)) / vec2(0.36, 0.085)));
+    float mouth = smoothstep(1.1, 0.85, length((q - vec2(0.02, -0.25)) / vec2(0.34, 0.045)));
     vec3 drawn = mix(mix(uHeroTint, uHeroHornTint, horn * (1.0 - body)), vec3(0.70, 0.74, 0.06), eye);
     drawn *= 1.0 - 0.72 * max(crossed, mouth);
     return vec4(drawn, max(body, horn) * smoothstep(9.0, 5.0, along));
