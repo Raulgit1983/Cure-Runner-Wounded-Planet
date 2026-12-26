@@ -25,10 +25,8 @@ const savedProgress = localProgressStore.load();
 const isFirstRun = !savedProgress.collectedSparks && !savedProgress.awakeningLevel;
 const shouldSurfaceWelcomeHelp = true;
 const prefersDesktopFullscreenControl =
-  typeof window !== 'undefined' &&
   window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 const canOpenFullscreen =
-  typeof document !== 'undefined' &&
   document.fullscreenEnabled &&
   typeof document.documentElement.requestFullscreen === 'function' &&
   prefersDesktopFullscreenControl;
@@ -139,7 +137,6 @@ if (!hudRoot) {
 }
 
 const showDebug =
-  typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('debug') === '1';
 
 const logStartDebug = (message: string, details?: Record<string, unknown>) => {
@@ -233,7 +230,7 @@ const setEntryHelpOpen = (open: boolean) => {
 };
 
 const updateFullscreenButton = () => {
-  if (!entryFullscreenToggle || typeof document === 'undefined') {
+  if (!entryFullscreenToggle) {
     return;
   }
 
@@ -374,7 +371,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 entryFullscreenToggle?.addEventListener('click', async () => {
-  if (typeof document === 'undefined' || !document.fullscreenEnabled) {
+  if (!document.fullscreenEnabled) {
     return;
   }
 
@@ -390,10 +387,8 @@ entryFullscreenToggle?.addEventListener('click', async () => {
   }
 });
 
-if (typeof document !== 'undefined') {
-  document.addEventListener('fullscreenchange', updateFullscreenButton);
-  updateFullscreenButton();
-}
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+updateFullscreenButton();
 
 if (showDebug) {
   (window as Window & { __MATEO_RUN_TELEMETRY__?: typeof runTelemetryStore }).__MATEO_RUN_TELEMETRY__ =
@@ -424,18 +419,23 @@ document.addEventListener('visibilitychange', () => {
 // with the back gesture, and then it must still have its sound.
 window.addEventListener('pagehide', () => localProgressStore.save(sessionState.snapshot()));
 
-document.getElementById('entry-gallery')?.addEventListener('click', async () => {
-  const { openOriginalGallery } = await import('@/ui/OriginalGallery');
-  openOriginalGallery();
-});
-
-document.getElementById('entry-symbols')?.addEventListener('click', () => {
+/** A page that is downloaded when asked for: its button shows that it is coming. */
+const opensPage = (id: string, load: () => Promise<() => void>) => {
+  const button = document.getElementById(id);
+  button?.addEventListener('click', () => {
+    button.ariaBusy = 'true';
+    importWithRecovery(load)
+      .then((open) => open())
+      // Offline: the welcome screen stays as it is, and the next tap asks again.
+      .catch(() => undefined)
+      .finally(() => (button.ariaBusy = null));
+  });
+};
+opensPage('entry-gallery', () => import('@/ui/OriginalGallery').then((page) => page.openOriginalGallery));
+opensPage('entry-symbols', () => {
   // Inside the tap: the page is made of sounds.
   audioCueBus.unlockFromGesture();
-  importWithRecovery(() => import('@/planet3d/hud/symbolsPage'))
-    .then(({ openSymbolsPage }) => openSymbolsPage())
-    // Offline: the welcome screen stays as it is, and the next tap asks again.
-    .catch(() => undefined);
+  return import('@/planet3d/hud/symbolsPage').then((page) => page.openSymbolsPage);
 });
 
 document.getElementById('entry-other-door')?.addEventListener('click', () => openDoor(doors.quick, 'quick-action'));
