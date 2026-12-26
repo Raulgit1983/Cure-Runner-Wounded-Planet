@@ -1,5 +1,55 @@
 # Continúa aquí — instrucción vigente de Raúl, 2026-12-25
 
+## Relevo de la noche del 25 al 26 de diciembre (leer primero)
+
+Raúl se fue a dormir y dejó a Claude a cargo: «tú encárgate de terminar todo por
+nuestra parte y terminar todo lo que podamos, lo mejor posible siempre»; «no quiero
+escuchar la música sola antes, sino con el juego integrada». Sus frases y las
+decisiones tomadas están en [december-2026/journey3d-brief.md](december-2026/journey3d-brief.md)
+(«Quinto aviso»). Esta nota es el estado a las 02:30 UTC del 26; si la sesión se
+cortó, aquí está lo que falta.
+
+**En la rama `claude/keen-keller-vv7m60` (subido, `c2b572b`):** el viaje 3D entero
+con la reunión de los amigos en la orilla, el encaje en pantallas, el pase de
+rendimiento y el motor nuevo de la banda (paletas de timbre como datos; tres
+borradores A, B y C del primer planeta; un borrador para luna, bosque y Chomper).
+Puertas: `npm run check` limpio, 766 pruebas, `npm run build` pasa. Nadie ha
+escuchado el sonido nuevo: son borradores medidos, no versiones elegidas.
+
+**Lo que estaba en marcha (ramas locales `j3d/*`, no subidas hasta que se unen):**
+
+1. *Arreglos del juego.* Cinco críticos dejaron 71 hallazgos (uno grave: el cartel
+   final se cierra con el mismo toque que aceleró el final). Cuatro áreas los
+   comprueban y corrigen en `j3d/f1` (Chomper y la reunión), `j3d/f2` (la carrera y
+   las notas escritas), `j3d/f3` (paneles, cartel, página de símbolos, puerta desde
+   el 2D) y `j3d/f4` (los tres mundos y los personajes). Falta: unirlas a la rama,
+   pasar las puertas y volver a medir los trozos de cada mundo (límite 25 kB gzip).
+2. *Sonido.* En `j3d/md`: segundo paso del motor (la escena de la respuesta de
+   Astra: quién golpea, quién respira, hueco para la respuesta), después tres
+   orquestadores (A banda de cámara, B caja de música y mecanismo, C orgánico y
+   mecánico = el camino elegido por Astra), igualar el volumen de las tres dentro
+   del juego, revisión y entrega. Las tres bandas se eligen con `?banda=a|b|c` en la
+   dirección, sin control visible. Mapa para el equipo:
+   [december-2026/escucha/contraste-claude.md](december-2026/escucha/contraste-claude.md).
+3. *Después:* llevar la dirección de timbre a la luna, el bosque, Chomper y la
+   canción final (cada mundo con su personalidad, el final las reúne); verificación
+   completa (móvil 390×844, 360×640, tumbado 844×390, movimiento reducido, sin
+   WebGL2, clon limpio); página privada nueva para Raúl con las tres bandas.
+
+**Decisiones que esperan a Raúl:**
+
+- **Subir a `main`.** Está autorizado una vez («Súbela directa») para la versión
+  completa. No se hizo de noche: es la página que Mateo puede abrir y una sorpresa
+  estropeada no se deshace. Espera su palabra.
+- **Qué banda suena por defecto** en el primer planeta (se elige jugando).
+- Sin tocar la pantalla se recoge cerca del 90 % de las notas, y el doble salto
+  nunca hace falta: son parte de cómo es el juego; medido, no cambiado.
+- El final canta siempre las frases A1 a A4; lo que se atrapó en medio de la
+  canción no vuelve. Un crítico propone que vuelva una frase B si se guardó entera.
+
+**No hacer:** sobrescribir la página pública de diciembre (se conserva como versión
+anterior); tocar `src/assets` o `public`; añadir palabras en pantalla sin Raúl.
+
 ## Estado vigente — pase de diciembre, 2026-12-25 (hecho en rama; pendiente de Raúl)
 
 Raúl abrió él mismo una sesión de Claude Code y pidió llevar el juego a su mejor
