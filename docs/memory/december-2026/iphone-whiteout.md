@@ -81,8 +81,12 @@ blanco en vez de crecer con él.
 
 ## Comprobado
 
-Todo en Chromium sin tarjeta gráfica. **Nadie lo ha visto en un iPhone**: el teléfono de
-Raúl es la única prueba real.
+Todo lo de abajo, en Chromium sin tarjeta gráfica: aquí no hay ningún iPhone.
+
+**En el teléfono de Raúl** (iPhone 11 Pro, Safari, desde la página privada de revisión,
+26 de diciembre): «Se ve muy bien». Es su frase entera; no dijo hasta dónde jugó ni
+nombró la sombra, así que el último tramo del primer mundo y la sombra quedan vistos
+por él solo en la medida en que esa frase los cubre.
 
 - Con `pow(negativo) = NaN` en todos los sombreadores y 4x MSAA, partidas enteras:
   antes, 286 156 píxeles perdidos en el primer mundo; después, **cero** en los cuatro

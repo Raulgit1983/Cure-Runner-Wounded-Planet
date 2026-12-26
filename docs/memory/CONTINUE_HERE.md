@@ -9,8 +9,9 @@ arreglo en dos capas, lo comprobado y lo que nadie ha podido comprobar (no hay i
 aquí) están en [december-2026/iphone-whiteout.md](december-2026/iphone-whiteout.md).
 
 - El arreglo está en la rama `claude/keen-keller-vv7m60`. **No está en `main`**: la subida
-  autorizada fue una sola y ya se usó; llevarlo a la dirección del juego necesita otra
-  palabra de Raúl.
+  autorizada fue una sola y ya se usó. Raúl lo probó en su iPhone desde la página privada
+  («Se ve muy bien») y, a la pregunta de si subirlo ya, respondió «Espera a que esté el
+  sonido»: sube junto con el salto y el choque, cuando estén y él lo diga.
 - Regla nueva para todo sombreador de `src/planet3d`: nada sin definir (la vigila
   `render/shaderRules.test.ts`).
 - El mismo día Raúl pidió que **el salto tenga su instrumento** (el gesto de la cuíca, un
