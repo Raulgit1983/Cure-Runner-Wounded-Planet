@@ -52,6 +52,8 @@ const YAW = 0.42;
  * are a little flatter, or from the side they look like balls.
  */
 const GROUP_HEADS = { few: { yaw: YAW, high: 1, deep: 1 }, quick: { yaw: 0.16, high: 0.84, deep: 0.7 } };
+/** The stem of an open head starts higher, on the ring: its corner would show in the hole. */
+const OPEN_FOOT = 0.1;
 /** A beam ends a hair outside its stems, so their sides never flicker into each other. */
 const BEAM_OVER = 0.025;
 /** A rest has no pitch: it always hangs at the same height. */
@@ -250,8 +252,9 @@ export const createNoteField: CreateNoteField = (kit) => {
     part.count += 1;
   };
   /** Stem of head `index`. Its end hides inside the beam. */
-  const putStem = ({ stems, beams }: Engraving, index: number, size: number, lit: number, grey: number) => {
-    const { x, from, to } = stems[index];
+  const putStem = ({ stems, beams }: Engraving, index: number, size: number, lit: number, grey: number, open: boolean) => {
+    const { x, to } = stems[index];
+    const from = stems[index].from + (open ? OPEN_FOOT : 0);
     put('bar', x * size, from * size, STEM.width * size, (to - from - (beams.length ? 0.12 : 0)) * size, lit, grey, 0, 0.5 * size);
   };
   /** Beams of a group, or a lone flag. */
@@ -389,7 +392,7 @@ export const createNoteField: CreateNoteField = (kit) => {
     for (let i = 0; i < engraving.stems.length; i += 1) {
       const note = notes[first + i];
       const lit = Math.max(soundingNow(note, mark.touched[i], here), note.state === 'collected' ? WARM : 0);
-      putStem(engraving, i, size, lit * 0.85, note.state === 'missed' && !caught ? 1 : 0);
+      putStem(engraving, i, size, lit * 0.85, note.state === 'missed' && !caught ? 1 : 0, spec.head === 'open');
     }
     putJoints(mark.symbol, engraving, size, joint, allMissed);
   };
@@ -427,7 +430,7 @@ export const createNoteField: CreateNoteField = (kit) => {
       const { symbol, xs, ys, engraving } = LOOSE[i % LOOSE.length];
       for (let k = 0; k < xs.length; k += 1) {
         put('headFull', xs[k] * size, ys[k] * size, size, size, 0, 0, 0, size);
-        putStem(engraving, k, size, 0, 0);
+        putStem(engraving, k, size, 0, 0, false);
       }
       putJoints(symbol, engraving, size, 0, 0, FULL_FLAG);
     }

@@ -306,6 +306,8 @@ export interface SymbolLook {
   /** Colour of the head that is sounding, and which one; -1 for none. */
   litColour: string;
   lit: number;
+  /** 1 as that head is struck, down to 0 a moment later: it swells with it. */
+  struck?: number;
 }
 /** Draws one symbol with its first head's centre at x, y. */
 export type DrawSymbol = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, look: SymbolLook) => void;
@@ -422,6 +424,12 @@ export interface SharkActor {
   loop: number;
   scale: number;
   readonly position: Vector3;
+  /**
+   * What is written over him, as heights in the picture from -1 to 1 (its top edge):
+   * he flies under `bar`, and under `paper` from `left` on. From the other edges he
+   * keeps clear by himself.
+   */
+  readonly roof: { bar: number; paper: number; left: number };
   update(time: number, seconds: number, heroHeight: number, camera: PerspectiveCamera, calm: boolean): void;
 }
 export type CreateShark = (kit: Kit) => SharkActor | Promise<SharkActor>;

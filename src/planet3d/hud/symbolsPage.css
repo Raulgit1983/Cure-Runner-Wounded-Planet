@@ -77,11 +77,11 @@
 
 .symbols-page__card {
   display: grid;
-  grid-template-columns: 58px 1fr;
+  grid-template-columns: 52px 1fr;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 66px;
-  padding: 6px 5px;
+  padding: 6px 8px;
   border: 1.5px solid #4a5478;
   border-radius: 16px 14px 17px 15px;
   background: rgba(31, 36, 66, 0.9);
@@ -105,7 +105,7 @@
 }
 
 .symbols-page__picture {
-  width: 58px;
+  width: 52px;
   height: 48px;
 }
 
@@ -135,7 +135,8 @@
 /* A phone on its side: the board on the left, the symbols on the right. */
 @media (min-aspect-ratio: 1 / 1) and (max-height: 560px) {
   .symbols-page__content {
-    grid-template: auto 1fr / 1fr 1fr;
+    /* The names need more room than the board: two of them stand side by side. */
+    grid-template: auto 1fr / minmax(0, 5fr) minmax(0, 6fr);
     max-width: 900px;
     gap: 8px 16px;
   }

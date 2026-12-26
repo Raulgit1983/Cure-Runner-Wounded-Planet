@@ -22,8 +22,22 @@
   transform: translate(-50%, 0);
 }
 
-/* On a low screen the path needs the room more than the paper does. */
-@media (max-height: 519px), (orientation: portrait) and (max-height: 599px) {
+/* Somebody jumps up behind it: he is what matters, and he is seen through it. */
+.planet3d__staff[data-shown="on"][data-glass="on"] {
+  opacity: 0.3;
+  transition-duration: 120ms;
+}
+
+/* A phone on its side: in the row of the light, between "Seguidas" and the pause. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .planet3d__staff {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(50%, calc(max(12px, env(safe-area-inset-left)) + 462px));
+  }
+}
+
+/* On the smallest screens the path needs the room more than the paper does. */
+@media (max-height: 520px) and (max-width: 659px), (orientation: portrait) and (max-height: 599px) {
   .planet3d__staff {
     display: none;
   }

@@ -10,6 +10,7 @@ import { createRunBar } from '../hud/runBar';
 import { createNoteField, createStaffHud } from '../notation';
 import { createEffects } from '../play/effects';
 import { createSongMemory } from '../scores/songMemory';
+import { shadeAfterHit } from './afterHit';
 import { ENDING, orbitOf, stretchOf, type Stretch, type Taken } from './ending';
 import { createLastStretch } from './lastStretch';
 import { createLightRing } from './lightRing';
@@ -37,15 +38,19 @@ const HINT_SECONDS = 9;
 /** One tap brings the words sooner, once the light has begun to spread. */
 const HURRY_AFTER = 2;
 const HURRY = 5;
-/** The bar and the staff leave once the last note has been read. */
-const SCREENS_OFF = 0.8;
+/** The bar and the staff leave once the last note has been read: the found object is what matters. */
+const SCREENS_OFF = 0.5;
 /** The found object: where it waits, where he holds it, and where it rests. */
 const FOUND = {
   waits: 1.9,
   seen: 9,
   held: { x: 0.12, y: 2.15, z: 0.3 },
-  rest: { x: 0.95, y: 1.75, z: 0.35 }
+  rest: { x: 0.95, y: 1.75, z: 0.35 },
+  half: 0.8
 };
+/** Of a hero, with room for the tallest horns and for his arms. */
+const HORNS = 1.95;
+const BROAD = 0.85;
 /** Tiburoncín flies this close to him on the last stretch. */
 const SIDE_BY_SIDE = 0.8;
 /**
@@ -54,6 +59,8 @@ const SIDE_BY_SIDE = 0.8;
  * phone he crosses to that side, where there is room.
  */
 const ASIDE = { tall: { right: 0.3, up: 0.75 }, met: { right: 3.05, up: 0.2 }, wide: { right: -1.7, up: 0.1 } };
+/** Air between what is written at the top and him, in pixels. */
+const UNDER_WORDS = 5;
 /**
  * The ground curves away ahead, and it takes some of the climb out of a rising
  * tune. The picture leans against it on a tall phone: 5 of the 8 degrees tried,
@@ -121,13 +128,63 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let phraseIndex = -1;
   /** What the staff shows: heads caught of the phrase being run. */
   const caught = new Set<number>();
+  /** Touched already, but not heard yet: it turns gold on the paper when it sounds. */
+  const toSound: Array<{ phrase: number; index: number; beat: number }> = [];
   let shownPhrase: WrittenPhrase | null = null;
   let shownBar: 0 | 1 = 0;
   const at = new Vector3();
   const lensRight = new Vector3();
   const chest = () => at.set(0, PLANET_RADIUS + stage.hero.motion.height + 0.85, 0.1);
 
+  /** What is written up there, for the shark, who flies below it. It depends on the shape of the screen. */
+  let shape = 0;
+  const overhead = { bar: 1, paper: 1, left: -1, right: 1 };
+  const measure = () => {
+    shape = rig.camera.aspect;
+    const { offsetWidth: width, offsetHeight: height } = layer;
+    const { node: paper } = staff;
+    const ends = (bottom: number) => 1 - (2 * (bottom + UNDER_WORDS)) / height;
+    const strip = layer.querySelector<HTMLElement>('.planet3d__bar');
+    overhead.bar = strip ? ends(strip.offsetTop + strip.offsetHeight) : 1;
+    // Where the paper is not shown at all, it has no height.
+    overhead.paper = paper.offsetHeight ? ends(paper.offsetTop + paper.offsetHeight) : overhead.bar;
+    overhead.left = ((paper.offsetLeft - paper.offsetWidth / 2) / width) * 2 - 1;
+    overhead.right = overhead.left + (paper.offsetWidth / width) * 2;
+  };
+
+  /** Whoever is up there matters more than the paper: it turns to glass while he passes behind it. */
+  let glass = false;
+  const reaches = (height: number) => {
+    const { camera } = rig;
+    at.set(0, height, 0);
+    const half = (BROAD * camera.projectionMatrix.elements[0]) / at.distanceTo(camera.position);
+    const { x, y } = at.project(camera);
+    return y > overhead.paper && x + half > overhead.left && x - half < overhead.right;
+  };
+  const clearPaper = () => {
+    const { motion, scale } = stage.hero;
+    const wanted =
+      staff.node.dataset.shown === 'on' &&
+      (reaches(PLANET_RADIUS + motion.height + HORNS * scale) ||
+        (phase === 'finale' && reaches(found.node.position.y + FOUND.half * scale)));
+    if (wanted === glass) return;
+    glass = wanted;
+    staff.node.dataset.glass = glass ? 'on' : 'off';
+  };
+
   const paint = () => staff.show(written, shownPhrase, shownBar, caught);
+  /** Whatever has begun to sound since the last step turns gold. */
+  const inkHeard = () => {
+    let heard = false;
+    while (toSound.length && toSound[0].beat <= model.beats) {
+      const { phrase, index } = toSound[0];
+      toSound.shift();
+      if (phrase !== phraseIndex) continue;
+      caught.add(index);
+      heard = true;
+    }
+    if (heard) paint();
+  };
 
   /** Height of the little hops of joy, on the beat: two, then a rest. */
   const hop = (still: boolean) => {
@@ -194,10 +251,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
         }
         const sound = soundingOf(note, event.touch);
         if (sound) music?.note({ ...sound, midi: note.midi }, event.inARow);
-        if (note.phrase === phraseIndex) {
-          caught.add(note.index);
-          paint();
-        }
+        toSound.push({ phrase: note.phrase, index: note.index, beat: sound?.beat ?? event.touch });
         if (event.inARow % 10 === 0) cheer = 1.3;
         bar.setLight(model.light);
         bar.setInARow(event.inARow);
@@ -304,6 +358,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     bar.setVisible(true);
     bar.setHint(laps === 0);
     phraseIndex = -1;
+    toSound.length = 0;
     // The first bar is already on paper while the heart counts in.
     shownPhrase = model.course.phrases[0]?.written ?? null;
     shownBar = 0;
@@ -416,6 +471,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     if (phase !== 'waiting') {
       pilot?.steer(model);
       for (const event of model.step(seconds)) react(event);
+      if (toSound.length) inkHeard();
       if (phase === 'running' && model.beats >= stretch.meet) meet();
     }
 
@@ -493,6 +549,14 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     shark.closeness += (beside - shark.closeness) * (1 - Math.exp(-seconds * 3.4));
     const wantsAside = guarding ? 0 : near;
     aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
+    if (phase === 'running' && shape !== rig.camera.aspect) measure();
+    const { roof } = shark;
+    const settles = 1 - Math.exp(-seconds * 4);
+    roof.left = overhead.left;
+    // At the end he waits until they have faded.
+    const read = phase === 'running' || (phase === 'finale' && finaleTime < SCREENS_OFF + 0.3);
+    roof.bar += ((read ? overhead.bar : 1) - roof.bar) * settles;
+    roof.paper += ((read ? (shownPhrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
     if (aside > 0) {
       if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
       // A phone held sideways has room for him; a tall one would cut him off.
@@ -505,8 +569,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
     }
     effects.shield = guarding ? 1 : 0;
-    const solid = model.invulnerable > 0.15 ? 0.86 : 1;
-    hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
+    hero.shade += (shadeAfterHit(model.invulnerable, still) - hero.shade) * (1 - Math.exp(-seconds * 16));
     showFound(seconds, still);
 
     notes.spiral = 0;
@@ -534,6 +597,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     ring.update(ended ? turnedOn : 0, still);
     if (orbit.ready) orbit.update(finaleTime, clock.beats - stretch.theme, rig.camera, still);
     placeFound();
+    clearPaper();
     found.update(uniforms.uTime.value, seconds, rig.camera, still);
     effects.update(seconds, stage.hero.motion.height);
   };
@@ -641,7 +705,9 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       };
     },
     dispose() {
+      stage.hero.shade = 1;
       shark.node.position.set(0, 0, 0);
+      Object.assign(shark.roof, { bar: 1, paper: 1, left: -1 });
       staff.dispose();
       bar.dispose();
     }

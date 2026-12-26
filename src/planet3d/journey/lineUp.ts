@@ -34,7 +34,7 @@ export interface LineUp {
   dispose(): void;
 }
 
-/** Of the circle they stand on, seen from the camera: half width and depth. */
+/** Of the round they stand on, seen from the camera: half width and depth. */
 const CIRCLE = { slim: 1.24, wide: 1.34, deep: 0.7 };
 /** The two behind. On the slimmest phones a little smaller, so that nobody is cut by the edge. */
 const SIDE = { slim: 0.66, scale: 0.72, shade: 0.55 };
@@ -42,8 +42,12 @@ const SIDE = { slim: 0.66, scale: 0.72, shade: 0.55 };
 const SLIM = { from: 0.46, to: 0.56 };
 /** And from a phone held upright to one on its side. */
 const SIDEWAYS = { from: 0.8, to: 1.5 };
-/** Room over his head, world units: he gets close to it and never leaves the picture. */
-const CEILING = { tall: 2.1, wide: 0.98 };
+/**
+ * Room over his head, world units. The higher he is the smaller the next bit of
+ * the climb is drawn, so a third jump stays in the picture and still rises and
+ * falls all the way: a hard limit would leave him hanging under the edge.
+ */
+const HEADROOM = { tall: 1.5, wide: 0.5 };
 const GLIDE_SECONDS = 0.55;
 const LEAVE_SECONDS = 0.85;
 /**
@@ -54,11 +58,24 @@ const LEAVE_SECONDS = 0.85;
 const SHARK = {
   tall: { x: 0, y: 0.7, held: 0.5 },
   wide: { x: -0.74, y: 0.5, held: 0.7 },
-  company: { x: -0.52, y: 0.69, held: 0.8 },
+  company: { tall: { x: -0.57, y: 0.69, held: 0.8 }, wide: { x: -0.79, y: 0.5, held: 0.88 } },
   behind: 2.3
 };
 const MOST_TURN = 0.6;
 const THIRD = (Math.PI * 2) / 3;
+const WIDEST = Math.sin(THIRD);
+
+/**
+ * How far to the side somebody is on the way round. The two at the back stand at
+ * the widest point: on a round circle whoever changes places would pass outside
+ * them, and on a slim phone the edge would cut him.
+ */
+const sideOf = (place: number) => {
+  const turn = Math.atan2(Math.sin(place), Math.cos(place));
+  const away = Math.abs(turn);
+  const share = away <= THIRD ? away / THIRD : (Math.PI - away) / (Math.PI - THIRD);
+  return Math.sign(turn) * WIDEST * smoothstep(0, 1, share);
+};
 
 const UP = new Vector3(0, 1, 0);
 const TOWARDS_US = new Vector3(0, 0, 1);
@@ -111,10 +128,9 @@ export const createLineUp = async (
   const home = new Vector3();
   const wideness = () => smoothstep(SIDEWAYS.from, SIDEWAYS.to, rig.camera.aspect);
   const roominess = () => smoothstep(SLIM.from, SLIM.to, rig.camera.aspect);
-  /** Leaves a real jump nearly as it is, and stops a third one under the edge. */
-  const underCeiling = (height: number) => {
-    const ceiling = mix(CEILING.tall, CEILING.wide, wideness());
-    return height / Math.sqrt(Math.sqrt(1 + (height / ceiling) ** 4));
+  const inPicture = (height: number) => {
+    const headroom = mix(HEADROOM.tall, HEADROOM.wide, wideness());
+    return headroom * Math.log(1 + height / headroom);
   };
 
   const isFront = (member: Member) => member.id === front;
@@ -122,7 +138,7 @@ export const createLineUp = async (
   const stand = (member: Member, size: number) => {
     // Level with the picture, whichever way the camera looks at them.
     right.setFromMatrixColumn(rig.camera.matrixWorld, 0).setY(0).normalize();
-    const across = Math.sin(member.now) * mix(CIRCLE.slim, CIRCLE.wide, roominess()) * size;
+    const across = sideOf(member.now) * mix(CIRCLE.slim, CIRCLE.wide, roominess()) * size;
     const back = (1 - Math.cos(member.now)) * CIRCLE.deep * size;
     up.set(right.x * across + right.z * back, 0, right.z * across - right.x * back);
     up.y = Math.sqrt(PLANET_RADIUS ** 2 - up.lengthSq());
@@ -130,8 +146,8 @@ export const createLineUp = async (
     if (leaving >= 0 && !isFront(member)) up.applyAxisAngle(TOWARDS_US, world.travel - travelled);
     return up;
   };
-  /** 1 in front, 0 at either side. */
-  const nearness = (member: Member) => clamp01((Math.cos(member.now) + 0.5) / 1.5);
+  /** 1 in front, 0 at either side. He grows late: halfway round there is no room for it yet. */
+  const nearness = (member: Member) => clamp01((Math.cos(member.now) + 0.5) / 1.5) ** 2;
 
   return {
     get acting() {
@@ -213,7 +229,9 @@ export const createLineUp = async (
         actor.castShadow = hero.castShadow;
         if (chief) {
           Object.assign(motion, show.motion);
-          motion.height = underCeiling(motion.height);
+          motion.height = inPicture(motion.height);
+          // The camera, the reflection and the great eye follow the one who is seen.
+          if (leaving < 0) hero.motion.height = motion.height;
         } else {
           // His friends share the pose at the end, each in his own way.
           motion.finished = show.motion.finished && glide === 1;
@@ -229,16 +247,16 @@ export const createLineUp = async (
       }
       sharkHere += ((leaving < 0 ? 1 - rig.opening : 0) - sharkHere) * (1 - Math.exp(-seconds * 3.2));
       const sideways = wideness();
-      const upright = company ? SHARK.company : SHARK.tall;
+      const { tall, wide } = company ? SHARK.company : SHARK;
       const { camera } = rig;
-      home.set(mix(upright.x, SHARK.wide.x, sideways), mix(upright.y, SHARK.wide.y, sideways), 0.5).unproject(camera).sub(camera.position);
+      home.set(mix(tall.x, wide.x, sideways), mix(tall.y, wide.y, sideways), 0.5).unproject(camera).sub(camera.position);
       // As far away as the hero, and a little more.
       point.set(0, PLANET_RADIUS + 1, 0);
       home.setLength(point.distanceTo(camera.position) + SHARK.behind).add(camera.position);
       shark.node.position
         .copy(home)
         .sub(shark.position)
-        .multiplyScalar(mix(upright.held, SHARK.wide.held, sideways) * sharkHere);
+        .multiplyScalar(mix(tall.held, wide.held, sideways) * sharkHere);
       gone = leaving >= 0 && share === 1 && !covering && sharkHere < 0.004;
     },
     place(seconds) {

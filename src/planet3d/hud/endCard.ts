@@ -1,7 +1,7 @@
 import { FINISH_CONTINUE_BUTTON_LABEL, HOME_BUTTON_LABEL } from '@/game/content/overlayText';
 import { PANEL_ARM_MS } from '@/game/systems/overlays/panelArming';
 import { planetText } from '../content/planetText';
-import { button, make } from './dom';
+import { button, focusQuietly, make } from './dom';
 
 /** After a world: one line over the lit picture, then the card. */
 export interface EndCard {
@@ -48,7 +48,7 @@ export const createEndCard = (
       body.textContent = content.body;
       node.dataset.end = 'card';
       shownAt = performance.now();
-      forward.focus({ preventScroll: true });
+      focusQuietly(forward);
     },
     hide() {
       node.dataset.end = 'off';

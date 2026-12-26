@@ -27,6 +27,11 @@ export const STEM = {
   width: 0.15,
   /** It starts a little above the centre, where the slanted head is widest. */
   foot: 0.1,
+  /**
+   * On an open head it follows the ring instead, or its corner would show in the
+   * hole. From the side of the hole outwards, measured from the centre of the head.
+   */
+  openFoot: [[0.34, 0.318], [0.43, 0.25], [0.49, 0.1]] as readonly Point[],
   /** Three and a half spaces, measured from the centre of the head. */
   length: 2.45
 };

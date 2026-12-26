@@ -1,11 +1,11 @@
 import './symbolsPage.css';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { getSharedAudioOutput } from '@/game/services/audio/sharedAudioOutput';
-import { createSymbolPlayer } from '../audio/symbolPlayer';
+import { createSymbolPlayer, soundsInBar } from '../audio/symbolPlayer';
 import { planetText } from '../content/planetText';
 import type { SymbolId, SymbolPlayer } from '../contracts';
-import { drawSymbol } from '../notation/drawSymbol';
-import { button, make } from './dom';
+import { drawSymbol, symbolBox } from '../notation/drawSymbol';
+import { button, focusQuietly, make } from './dom';
 import { symbols } from '../game/notation';
 import { blocksOfBar, STEPS_IN_BAR } from './symbolBar';
 
@@ -43,51 +43,18 @@ const LINES = 'rgba(255, 245, 234, 0.26)';
 const SPACE = 0.7;
 /** A quarter of a beat of the player. Only the eye needs it, between two steps. */
 const STEP_MS = 60000 / 88 / 4;
-
-/** A device may have no way to make sound: the bar is counted all the same. */
-const symbolPlayerOf = createSymbolPlayer as (context: BaseAudioContext | null, destination: AudioNode | null) => SymbolPlayer;
-
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-/** Where the ink of a symbol is, in head widths from its first head. Measured once. */
-const boxes = new Map<SymbolId, Box>();
-const inkBox = (symbol: SymbolId): Box => {
-  const known = boxes.get(symbol);
-  if (known) return known;
-  const [size, x, y] = [12, 30, 60];
-  const canvas = document.createElement('canvas');
-  canvas.width = 130;
-  canvas.height = 90;
-  const pen = canvas.getContext('2d', { willReadFrequently: true });
-  const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
-  if (pen) {
-    drawSymbol(pen, symbol, x, y, { size, colour: '#fff', litColour: '#fff', lit: -1 });
-    const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
-    for (let i = 3; i < data.length; i += 4) {
-      if (data[i] < 90) continue;
-      const column = ((i - 3) / 4) % canvas.width;
-      const row = Math.floor((i - 3) / 4 / canvas.width);
-      box.left = Math.min(box.left, (column - x) / size);
-      box.right = Math.max(box.right, (column + 1 - x) / size);
-      box.top = Math.min(box.top, (row - y) / size);
-      box.bottom = Math.max(box.bottom, (row + 1 - y) / size);
-    }
-  }
-  if (box.left > box.right) Object.assign(box, { left: -0.5, right: 0.5, top: -2.4, bottom: 0.4 });
-  boxes.set(symbol, box);
-  return box;
-};
+/** A note swells as it is struck, and is back in its size after about this long. */
+const STRIKE_MS = 110;
+/** How much a lone note grows then. In a group only its head does. */
+const SWELL = 0.12;
 
 /** Draws one symbol with its ink centred at x and its first head at y. */
-const drawAt = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, size: number, lit: number) => {
-  const { left, right } = inkBox(symbol);
+const drawAt = (pen: CanvasRenderingContext2D, symbol: SymbolId, x: number, y: number, size: number, lit: number, struck = 0) => {
+  const { left, right } = symbolBox(symbol);
   // One note lights whole, with its stem and its dot. In a group, only the head that sounds.
   const whole = lit >= 0 && symbols[symbol].heads.length < 2;
-  drawSymbol(pen, symbol, x - ((left + right) / 2) * size, y, { size, colour: whole ? GOLD : CREAM, litColour: GOLD, lit });
+  const grown = whole ? size * (1 + SWELL * struck) : size;
+  drawSymbol(pen, symbol, x - ((left + right) / 2) * size, y, { size: grown, colour: whole ? GOLD : CREAM, litColour: GOLD, lit, struck: whole ? 0 : struck });
 };
 
 /** Sizes the canvas to its box and hands over a pen in CSS pixels. */
@@ -135,6 +102,9 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
   let sounding = -1;
   /** When the last step came, so that the blocks fill smoothly between two of them. */
   let steppedAt = 0;
+  /** When a sound of the bar last began: four negras in a row are four, on the same head. */
+  let struckAt = -Infinity;
+  let sounds = soundsInBar('q');
   let drawing = 0;
   let blocks = blocksOfBar(shown);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -173,11 +143,12 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       pen.lineTo(width - strip.left, middle + line * space);
     }
     pen.stroke();
+    const struck = calm.matches ? 0 : Math.exp((struckAt - performance.now()) / STRIKE_MS);
     if (shown === 'r') {
       // A silence is only heard next to a sound: negra, silence.
-      drawAt(pen, 'q', width / 2 - size * 1.6, middle + space, size, playing && sounding >= 0 ? 0 : -1);
+      drawAt(pen, 'q', width / 2 - size * 1.6, middle + space, size, playing && sounding >= 0 ? 0 : -1, struck);
       drawAt(pen, 'r', width / 2 + size * 1.6, middle, size, playing && sounding < 0 ? 0 : -1);
-    } else drawAt(pen, shown, width / 2, middle + space, size, playing ? sounding : -1);
+    } else drawAt(pen, shown, width / 2, middle + space, size, playing ? sounding : -1, struck);
 
     // The beats: a line at each one, and its number.
     pen.lineWidth = 1.5;
@@ -243,9 +214,9 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       const sheet = penOf(picture);
       if (!sheet) continue;
       const { pen, width, height } = sheet;
-      const { left, right, top, bottom } = inkBox(symbol);
+      const { left, right, top, bottom } = symbolBox(symbol);
       const size = Math.min(13, height / 3.3, (width - 4) / (right - left));
-      drawAt(pen, symbol, width / 2, height / 2 - ((top + bottom) / 2) * size, size, -1);
+      drawAt(pen, symbol, width / 2, height / 2 + ((top + bottom) / 2) * size, size, -1);
     }
     paint();
   };
@@ -255,10 +226,12 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
     audioCueBus.unlockFromGesture();
     if (!player) {
       const output = getSharedAudioOutput();
-      player = symbolPlayerOf(output?.context ?? null, output?.destination ?? null);
+      // A device may have no way to make sound: the bar is counted all the same.
+      player = createSymbolPlayer(output?.context ?? null, output?.destination ?? null);
     }
     shown = symbol;
     blocks = blocksOfBar(symbol);
+    sounds = soundsInBar(symbol);
     step = -1;
     sounding = -1;
     for (const { symbol: id, card } of cards) card.setAttribute('aria-pressed', String(id === symbol));
@@ -267,6 +240,7 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
       step = now;
       sounding = headNow;
       steppedAt = performance.now();
+      if (sounds.some(({ at }) => at * 4 === now)) struckAt = steppedAt;
       if (now >= STEPS_IN_BAR) for (const { card } of cards) card.setAttribute('aria-pressed', 'false');
       if (!drawing) draw();
     });
@@ -299,6 +273,6 @@ export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {
   dialog.showModal();
   observer.observe(board);
   paintAll();
-  cards[0].card.focus({ preventScroll: true });
+  focusQuietly(cards[0].card);
   return { play, close: () => dialog.close() };
 };

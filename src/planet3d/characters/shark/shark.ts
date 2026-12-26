@@ -1,4 +1,4 @@
-import { Group, Texture, Vector3 } from 'three';
+import { Group, Texture, Vector3, type PerspectiveCamera } from 'three';
 import type { CreateShark } from '../../contracts';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { between, clamp01, createRandom, mix, smoothstep } from '../../core/random';
@@ -13,7 +13,7 @@ import { createSharkModel } from './model';
 
 /** High and always behind the notes (z < 0), so gold is drawn over him. */
 const FLIGHT = { x: 2.05, y: 3.12, z: -1.75, radiusX: 1, radiusY: 0.26, radiusZ: 0.95 };
-/** Over the hero's far shoulder. Not on the side the notes come from: they would cross his face. */
+/** Over the hero's far shoulder. */
 const GUARD = { x: 0.3, y: 2.55, z: -1.05 };
 /** How far from the lens his nose may point, in radians. The tail shows behind. */
 const SIDEWAYS = 0.56;
@@ -21,6 +21,18 @@ const SIDEWAYS = 0.56;
 const WATCH = 0.56;
 /** Tail beats per second: at rest, with joy, in reduced motion. */
 const TAIL = { swim: 1.6, joy: 3.2, calm: 0.45 };
+/** Room he takes around his middle, fins and tail included, in his own size. */
+const ROOM = { side: 1.04, up: 0.74 };
+/** Coming close to an edge he slows down over this share of half the picture. */
+const SOFT = 0.12;
+/** Where there is no room to rise he gives way to the side, this share of what he lacks. */
+const GIVES_WAY = 1.1;
+/**
+ * Guarding, he is drawn in front of the notes: one that has just been caught passes
+ * behind him, not over his face. He comes this much nearer along the line to the
+ * lens and as much smaller, so nothing else in the picture changes.
+ */
+const NEARER = 2.4;
 const JOY_SECONDS = 1.15;
 const NIBBLE_SECONDS = 0.62;
 const GLANCE_SECONDS = 1.1;
@@ -40,6 +52,12 @@ const createSpring = (speed: number, damping = 1) => {
       return value;
     }
   };
+};
+
+/** The same place, unless it lies beyond `limit`: he comes near it and never reaches it. */
+const under = (place: number, limit: number) => {
+  const from = limit - SOFT;
+  return place > from ? limit - SOFT * Math.exp((from - place) / SOFT) : place;
 };
 
 /** Time to the next small thing he does by himself: the same every run. */
@@ -79,6 +97,8 @@ export const createShark: CreateShark = (kit) => {
   const right = new Vector3();
   const lap = new Vector3();
   const towardLens = new Vector3();
+  const seen = new Vector3();
+  const roof = { bar: 1, paper: 1, left: -1 };
   const blink = createWhim(11, [2.8, 6], BLINK.shut + BLINK.open);
   const glance = createWhim(29, [4, 7], GLANCE_SECONDS);
   const turn = createSpring(5.5);
@@ -101,6 +121,29 @@ export const createShark: CreateShark = (kit) => {
   let nibble = 0;
   let glad = false;
   let joySide = 1;
+  /** How far he had to give way, 0..1. */
+  let moved = 0;
+
+  /** Nobody cuts him off and nothing is written over him: he turns back before the edge. */
+  const stayInPicture = (camera: PerspectiveCamera) => {
+    const at = seen.copy(root.position).add(node.position);
+    const { elements: lens } = camera.projectionMatrix;
+    const away = -at.applyMatrix4(camera.matrixWorldInverse).z;
+    if (away < 1) return;
+    const wide = lens[0] / away;
+    const high = lens[5] / away;
+    const { x, y } = at.applyMatrix4(camera.projectionMatrix);
+    const half = ROOM.side * scale * wide;
+    const beneath = smoothstep(roof.left - half * 1.8, roof.left - half * 0.8, x);
+    const top = under(y, mix(roof.bar, roof.paper, beneath) - ROOM.up * scale * high);
+    const lack = Math.max(0, y - top) / high;
+    moved = clamp01(lack);
+    const aside = x + lack * GIVES_WAY * wide;
+    const across = Math.sign(aside) * under(Math.abs(aside), Math.max(SOFT, 1 - half));
+    root.position
+      .addScaledVector(right, (across - x) / wide)
+      .addScaledVector(seen.setFromMatrixColumn(camera.matrixWorld, 1), (top - y) / high);
+  };
 
   /** Tail, stalk and fins: one wave that grows from the nose to the tail. */
   const swimBody = (lift: number, beat: number, guarding: number) => {
@@ -153,6 +196,7 @@ export const createShark: CreateShark = (kit) => {
     set loop(value) {
       loop = value;
     },
+    roof,
     get scale() {
       return scale;
     },
@@ -233,12 +277,18 @@ export const createShark: CreateShark = (kit) => {
         root.position.y -= (1 - Math.cos(round)) * wideLoop;
         root.rotateOnWorldAxis(towardLens.setFromMatrixColumn(camera.matrixWorld, 2), -round * joySide);
       }
-      root.scale.setScalar(scale);
+      stayInPicture(camera);
+      const { x, y, z } = root.position;
+      seen.copy(root.position).add(node.position);
+      const far = seen.distanceTo(camera.position);
+      const nearer = far > NEARER * 2 ? (NEARER / far) * closeness * (1 - moved) : 0;
+      root.position.addScaledVector(seen.sub(camera.position), -nearer);
+      root.scale.setScalar(scale * (1 - nearer));
       swimBody(lift, calm ? 0.3 : 1 + cheer * 0.25, closeness);
       act(seconds, calm ? 0 : Math.sin(swim * 0.5));
       toy.pose();
-      const altitude = position.y - PLANET_RADIUS;
-      shadow.update(position.x, position.z, (altitude / scale) * 0.45, 0.65, scale);
+      const altitude = y - PLANET_RADIUS;
+      shadow.update(x, z, (altitude / scale) * 0.45, 0.65, scale);
     }
   };
 };

@@ -115,7 +115,7 @@ body.planet3d-open .app-shell * {
 }
 
 .planet3d__label {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.2;
   letter-spacing: 0.02em;
   color: #d6e6dd;
@@ -193,6 +193,16 @@ body.planet3d-open .app-shell * {
   outline-offset: 3px;
 }
 
+/* On a touch screen, until somebody uses a key. */
+.planet3d .planet3d__quiet:focus-visible,
+.symbols-page .planet3d__quiet:focus-visible {
+  outline: none;
+}
+
+.planet3d__quiet:focus-visible:not([aria-pressed="true"]) {
+  box-shadow: none;
+}
+
 .planet3d__hint {
   position: absolute;
   left: 50%;
@@ -252,9 +262,14 @@ body.planet3d-open .app-shell * {
   right: max(18px, env(safe-area-inset-right));
   bottom: max(20px, env(safe-area-inset-bottom));
   display: grid;
-  justify-items: center;
-  gap: 16px;
+  place-items: center;
   text-align: center;
+}
+
+/* The words stand where the card will come, clear of the world. */
+.planet3d__line,
+.planet3d__card {
+  grid-area: 1 / 1;
 }
 
 .planet3d__line {
@@ -347,7 +362,8 @@ body.planet3d-open .app-shell * {
   gap: 12px;
   width: 100%;
   max-width: 380px;
-  padding: 16px 18px 18px;
+  --card-side: 18px;
+  padding: 16px var(--card-side) 18px;
   border: 1px solid #49625f;
   border-radius: 22px;
   background: rgba(16, 28, 38, 0.92);
@@ -457,6 +473,13 @@ body.planet3d-open .app-shell * {
   display: flex;
   gap: 6px;
   min-width: 0;
+  /* On a low screen the card slides as a whole: this row is never squeezed. */
+  min-height: 44px;
+  /* It slides out under the edge of the card and fades there, in place of a cut. */
+  margin-inline: calc(var(--card-side) * -1);
+  padding-inline: var(--card-side);
+  scroll-padding-inline: var(--card-side);
+  mask-image: linear-gradient(to right, transparent, #000 var(--card-side), #000 calc(100% - var(--card-side)), transparent);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -484,6 +507,7 @@ body.planet3d-open .app-shell * {
 @media (max-aspect-ratio: 1 / 1) and (max-height: 700px) {
   .planet3d__entry-card {
     gap: 8px;
+    --card-side: 14px;
     padding: 11px 14px 14px;
   }
 
@@ -527,11 +551,6 @@ body.planet3d-open .app-shell * {
 .planet3d__idea:focus-visible {
   outline: 3px solid #fff5ea;
   outline-offset: 2px;
-}
-
-.planet3d .planet3d__begin--quiet:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 /* Inside its row, that would be cut. */
@@ -595,12 +614,12 @@ body.planet3d-open .app-shell * {
     left: auto;
     right: max(24px, env(safe-area-inset-right));
     bottom: 50%;
-    width: min(300px, 40vw);
-    gap: 12px;
+    width: min(300px, 44vw);
     transform: translateY(50%);
   }
 
   .planet3d__line {
+    max-width: 9.5em;
     font-size: 24px;
   }
 
@@ -611,11 +630,19 @@ body.planet3d-open .app-shell * {
   }
 
   .planet3d__entry-card {
-    width: min(340px, 46vw);
+    /* The third friend stands up to here, also beside a notch. */
+    width: min(340px, calc(44vw - max(14px, env(safe-area-inset-right))));
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
-    padding: 14px;
-    gap: 9px;
+    --card-side: 14px;
+    padding: 11px 14px;
+    gap: 7px;
+  }
+
+  /* The longest one still leaves room for the row of worlds. */
+  .planet3d__entry-line {
+    font-size: 15px;
+    line-height: 1.3;
   }
 
   .planet3d__entry-name {
@@ -655,9 +682,18 @@ body.planet3d-open .app-shell * {
     padding-right: max(2vw, env(safe-area-inset-right));
   }
 
+  .planet3d__end {
+    left: auto;
+    right: max(2.5vw, env(safe-area-inset-right));
+    bottom: 50%;
+    width: min(360px, 31vw);
+    transform: translateY(50%);
+  }
+
   .planet3d__entry-card {
     width: min(400px, 36vw);
     max-width: none;
+    --card-side: 20px;
     padding: 20px;
   }
 

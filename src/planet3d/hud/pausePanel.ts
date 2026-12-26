@@ -1,6 +1,6 @@
 import { PAUSE_BODY, PAUSE_TITLE } from '@/game/content/overlayText';
 import { planetText } from '../content/planetText';
-import { button, make } from './dom';
+import { button, focusQuietly, make } from './dom';
 
 export interface PausePanel {
   show(): void;
@@ -34,7 +34,7 @@ export const createPausePanel = (
   return {
     show() {
       veil.hidden = false;
-      resume.focus({ preventScroll: true });
+      focusQuietly(resume);
     },
     hide() {
       veil.hidden = true;
