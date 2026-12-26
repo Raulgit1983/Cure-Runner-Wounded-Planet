@@ -18,6 +18,7 @@ import { PLANET_RADIUS } from '../../content/worldConfig';
 import type { Direction, Kit, World } from '../../contracts';
 import { between, clamp01, createRandom, mix, smoothstep } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
+import { standOnTrack } from '../../world/standOnTrack';
 import { createInkHullMaterial, lightingGlsl, wavesGlsl } from '../../render/inkMaterials';
 import { bow, mixInk, ToyBuilder } from '../../render/toy';
 import { createMoodBlender, LIGHT_SLOTS, WAVE_SLOTS } from '../../render/worldUniforms';
@@ -102,7 +103,7 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             float cloud = texture2D(uPatina, at * 0.055).r;
             float land = shore(at, texture2D(uPatina, at * 0.11 + 0.4).g);
             vec3 marks = texture2D(uDetail, vec2(at.x * 0.10, at.y * 0.52)).rgb;
-            vec3 fine = texture2D(uDetail, vec2(at.x * 0.23 + 0.3, at.y * 1.1)).rgb;
+            vec3 fine = uPlain < 0.5 ? texture2D(uDetail, vec2(at.x * 0.23 + 0.3, at.y * 1.1)).rgb : marks;
 
             // Water: nearly black, with long level strokes that drift.
             float swell = texture2D(uDetail, vec2(at.x * 0.06 + uTime * 0.004, at.y * 0.33 + 0.02 * sin(uTime * 0.5 + at.x))).r;
@@ -456,7 +457,6 @@ export const createArena = (kit: Kit): Arena => {
     awake = sum / LIGHTS;
     uniforms.uProgress.value = awake;
   };
-  const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   return {
     shoot: null,
@@ -501,13 +501,7 @@ export const createArena = (kit: Kit): Arena => {
       nextWave = (nextWave + 1) % WAVE_SLOTS;
     },
     placeOnTrack(object, angle, height = 0, lateral = 0) {
-      const pose = trackPose(angle, height, lateral);
-      object.position.fromArray(pose.position);
-      basis.x.fromArray(pose.forward);
-      basis.y.fromArray(pose.up);
-      basis.z.crossVectors(basis.x, basis.y);
-      object.matrix.makeBasis(basis.x, basis.y, basis.z);
-      object.quaternion.setFromRotationMatrix(object.matrix);
+      standOnTrack(object, angle, height, lateral);
     },
     update(seconds) {
       const ease = 1 - Math.exp(-seconds * 2.2);
