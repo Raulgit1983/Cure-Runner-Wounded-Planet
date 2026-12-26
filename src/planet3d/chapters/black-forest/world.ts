@@ -33,8 +33,10 @@ export interface ForestWorld extends World {
 /**
  * Where the great tree that yawns at the end stands, from the last bar line. In
  * the shot of the whole world that is up on the left, facing us; the next great
+ * tree is then the one waiting on the horizon while he arrives. Between the two
+ * there is only sky behind what he finds: no eye tree looks through the ring.
  */
-const GOAL_AHEAD = -0.8;
+const GOAL_AHEAD = -1.13;
 /** Radians ahead at which a great tree notices him: early, so its yawn is whole while its mouth is in the picture. */
 const MEETING = 0.83;
 const WAVE_SPEED = 1.5;
