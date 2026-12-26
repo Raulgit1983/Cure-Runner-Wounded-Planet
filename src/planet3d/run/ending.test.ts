@@ -83,8 +83,12 @@ describe('the words of the end', () => {
     let haste: Haste = 'none';
     let shown = 0;
     let line = 0;
+    let touched = Number.NEGATIVE_INFINITY;
     for (let t = 0; t < 60; t += 1 / 60) {
-      if (taps.some((tap) => tap >= t && tap < t + 1 / 60)) haste = hasteAfterTap(haste, shown);
+      if (taps.some((tap) => tap >= t && tap < t + 1 / 60)) {
+        haste = hasteAfterTap(haste, shown, t - touched);
+        touched = t;
+      }
       shown += paceOfEnding(haste, shown) / 60;
       if (!line && shown >= ENDING.line) line = t;
       if (cardIsDue(haste, shown, t >= songEnds)) return { line, card: t };
@@ -109,6 +113,16 @@ describe('the words of the end', () => {
 
   it('whoever has read them and taps goes on at once', () => {
     expect(watch([10], 21.4).card).toBeCloseTo(10, 1);
+    // Also after drumming: a pause, and then a tap that is meant.
+    expect(watch([...everyTime(0.25).filter((t) => t < 9), 10.5], 21.4).card).toBeCloseTo(10.5, 1);
+  });
+
+  it('whoever goes on drumming to the music hears it to its end', () => {
+    for (const every of [0.15, 0.25, 0.5, 0.9]) {
+      const { line, card } = watch(everyTime(every), 21.4);
+      expect(card).toBeCloseTo(21.4, 1);
+      expect(card - line).toBeGreaterThan(10);
+    }
   });
 
   it('is over when the last bar of the theme is', () => {

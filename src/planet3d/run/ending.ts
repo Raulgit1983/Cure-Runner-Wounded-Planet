@@ -60,13 +60,17 @@ export interface Stretch {
 export type Haste = 'none' | 'words' | 'card';
 /** Until here a tap is still the end of the run: he was jumping. */
 const HURRY_AFTER = 2;
+/** After this long without a touch, in seconds, a tap is meant: it is not a thumb still jumping. */
+const MEANT_AFTER = 1;
 
 /**
  * A tap brings the words sooner. It never takes their time away, and it does
- * not cut the song: for that he has to tap again once he has read them.
+ * not cut the song: for that he has to tap again once he has read them. Whoever
+ * goes on drumming to the music hears it to the end. `rested`: seconds since
+ * the touch before this one.
  */
-export const hasteAfterTap = (haste: Haste, seconds: number): Haste => {
-  if (seconds >= ENDING.card) return 'card';
+export const hasteAfterTap = (haste: Haste, seconds: number, rested: number): Haste => {
+  if (seconds >= ENDING.card) return rested >= MEANT_AFTER ? 'card' : haste;
   return haste === 'none' && seconds > HURRY_AFTER ? 'words' : haste;
 };
 /** How many times faster the ending goes: only on the way to the words. */

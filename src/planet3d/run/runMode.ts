@@ -126,6 +126,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let turnedOn = 0;
   let sung = false;
   let haste: Haste = 'none';
+  /** Seconds since the last touch. */
+  let rested = 0;
   let returning = 0;
   /** 1 after a finale, 0 from the pause panel: the camera never left. */
   let returnFrom = 1;
@@ -470,6 +472,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   const step = (seconds: number) => {
     const { hero } = stage;
     const still = calm();
+    rested += seconds;
     if (returning > 0) {
       returning = Math.max(0, returning - seconds);
       rig.pullBack = (returnFrom * returning) / RETURN_SECONDS;
@@ -685,8 +688,9 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       startRunning();
     },
     press() {
-      if (phase === 'finale') haste = hasteAfterTap(haste, finaleTime);
+      if (phase === 'finale') haste = hasteAfterTap(haste, finaleTime, rested);
       else if (phase === 'running') model.press();
+      rested = 0;
     },
     release() {
       model.release();
