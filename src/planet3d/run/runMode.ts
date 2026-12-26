@@ -37,6 +37,12 @@ const NO_WAY_SECONDS = 0.4;
 /** Reduced motion: one picture melts into the next instead of travelling to it. */
 const MELT_SECONDS = 0.8;
 /** From the entry screen to the running camera, and to full speed. */
+/**
+ * Tiburoncín under something that hangs: how many beats before it reaches the hero
+ * he goes down, and up again once it is past. Then where he swims: beats ahead of
+ * the hero, height over the ground, and how far behind the notes.
+ */
+const DIVE = { from: 3.2, until: -0.25, pace: 4.5, ahead: 1.6, height: 1.05, back: -1 };
 const SET_OFF_SECONDS = 1.3;
 /** In reduced motion the camera waits here until the other two have gone, and then cuts. */
 const FRIENDS_LEAVE = 0.9;
@@ -131,6 +137,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   /** Last thing that hit him or was sent away, for the debug moments. */
   let lastHit: CourseHazard['form'] | 'shielded' | null = null;
   let phraseIndex = -1;
+  /** 0..1: how far Tiburoncín has gone down to show the way. */
+  let dive = 0;
   /** What is on the paper: the bar being run, the next one, or what the world answers. */
   let pages = createPages(model.course, memory);
   /** Touched already, but not heard yet: it turns gold on the paper when it sounds. */
@@ -567,6 +575,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
       shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
     }
+    else showTheWay(seconds);
     // Back from a pause the same bubble says that nothing can hit him yet.
     effects.shield = guarding || (model.grace > 0 && phase === 'running') ? 1 : 0;
     hero.shade += (shadeAfterHit(model.invulnerable, still) - hero.shade) * (1 - Math.exp(-seconds * 16));
@@ -600,6 +609,27 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     clearPaper();
     found.update(uniforms.uTime.value, seconds, rig.camera, still);
     effects.update(seconds, stage.hero.motion.height);
+  };
+
+  /**
+   * Under whatever hangs, Tiburoncín goes first: he dives and swims beneath it a
+   * beat before the hero gets there. The way is below, and nothing has to say so.
+   */
+  const showTheWay = (seconds: number) => {
+    let low = 0;
+    if (phase === 'running' && !model.shield) {
+      for (const { form, beat } of model.course.hazards) {
+        const ahead = beat - model.beats;
+        if (form === 'high' && ahead < DIVE.from && ahead > DIVE.until) low = 1;
+      }
+    }
+    if (low === 0 && dive === 0) return;
+    dive += (low - dive) * (1 - Math.exp(-seconds * DIVE.pace));
+    if (low === 0 && dive < 0.004) dive = 0;
+    const { position } = shark.node;
+    const angle = DIVE.ahead * model.course.beatAngle;
+    const radius = PLANET_RADIUS + DIVE.height;
+    position.set(Math.sin(angle) * radius, Math.cos(angle) * radius, DIVE.back).sub(shark.position).multiplyScalar(dive);
   };
 
   const nextHazard = () => {
