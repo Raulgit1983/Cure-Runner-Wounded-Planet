@@ -122,21 +122,29 @@ const forest = (toy: ToyBuilder) => {
   toy.glow = 0;
 };
 
-/** The far shore: dark still water, a tongue of earth and some reeds. */
+/** The far shore: grey still water, the paler tongue of earth at its top, and the round trees at the left. */
 const shore = (toy: ToyBuilder) => {
-  const land = (p: Vector3) => p.y > 0.5 + 0.3 * p.dot(RIGHT) + 0.1 * Math.sin(p.dot(RIGHT) * 7);
-  toy.block({ a: 1, b: 1, c: 1, n: 2 }, 14, (p) => (land(p) ? new Color('#75624f') : mixInk('#16314a', '#3f6f92', 0.45 + p.y * 0.4 + 0.18 * Math.sin(p.y * 20))));
-  for (const [turn, lean, size] of [[128, 12, 1], [134, -4, 1.25], [141, 10, 0.9], [148, 22, 1.1], [58, -14, 0.8], [52, -2, 1]] as const) {
-    const base = onBall(outline(turn), 0.95);
-    toy.loft({ path: bow(base, base.clone().addScaledVector(up, 0.2 * size), base.clone().addScaledVector(up, 0.42 * size).addScaledVector(RIGHT, lean / 90), 5), profile: taper(0.045, 0.004), sides: 4, paint: (t) => mixInk('#2c5248', '#6fa088', t), depth: LENS });
+  const edge = (x: number) => 0.72 + 0.75 * x + 0.06 * Math.sin(x * 9);
+  toy.block({ a: 1, b: 1, c: 1, n: 2 }, 14, (p) => (p.y > edge(p.dot(RIGHT)) ? new Color('#7fb4bd') : mixInk('#3c5660', '#587984', 0.5 + p.y * 0.5)));
+  // The ink line where the land ends.
+  const bank = Array.from({ length: 12 }, (_, k) => -0.88 + k * 0.105).map((x) => onBall(facing(x, edge(x)), 0.998));
+  toy.loft({ path: bank, profile: () => [0.022, 0.016], sides: 4, paint: '#14242e', depth: LENS });
+  for (const [turn, tall, lean] of [[158, 0.34, 4], [193, 0.22, -4]] as const) {
+    const top = onBall(outline(turn + lean), 1 + tall);
+    toy.loft({ path: bow(onBall(outline(turn), 0.92), onBall(outline(turn), 1 + tall * 0.5), top, 6), profile: taper(0.07, 0.045), sides: 6, paint: '#4d454d', depth: LENS });
+    for (const [across, out, size] of [[-0.6, 0, 0.62], [0.6, 0, 0.58], [0, 0.42, 0.75]] as const) {
+      const at = onBall(outline(turn + lean + across * 13), 1 + tall + out * tall);
+      toy.block({ a: tall * size, b: tall * size * 0.72, c: tall * size, n: 2.3 }, 4, (p) => mixInk('#1c4a50', '#3f8078', 0.5 + (p.y / tall) * 0.8), at, standing(outline(turn + lean)));
+    }
   }
-  toy.glow = 0.8;
-  // Where the moon lies on the water.
-  for (const [x, y, wide] of [[0.18, -0.12, 0.3], [0.05, -0.32, 0.36], [0.2, -0.52, 0.22]] as const) {
-    const at = facing(x, y);
-    toy.block({ a: wide, b: 0.03, c: 0.045, n: 2 }, 4, '#a9cdf0', onBall(at, 0.99), new Matrix4().makeBasis(RIGHT, at, RIGHT.clone().cross(at)));
+  // Grass, small and dark, on the land and along its edge.
+  for (const [x, y] of [[-0.62, 0.52], [-0.5, 0.2], [-0.28, 0.36], [-0.3, 0.8], [0.02, 0.58], [0.3, 0.7], [-0.12, 0.12], [0.52, 0.46]] as const) {
+    const foot = facing(x, y);
+    for (const side of [-1, 0, 1]) {
+      const tip = onBall(foot, 1.05).addScaledVector(up, 0.1).addScaledVector(RIGHT, side * 0.05);
+      toy.loft({ path: [onBall(foot, 0.98), tip], profile: taper(0.024, 0.003), sides: 4, paint: '#1d4048', depth: LENS });
+    }
   }
-  toy.glow = 0;
 };
 
 const build: Readonly<Record<ChapterId, (toy: ToyBuilder) => void>> = {
