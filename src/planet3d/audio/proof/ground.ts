@@ -115,7 +115,7 @@ const groove = (withSpace: boolean): Scene => ({
       if (bar === 3 || bar === 7) drums.swell(breath, at(from + 4), 0.13, BEAT * 2);
       if (bar % 4 < 2 || bar >= 4) for (let beat = 0; beat < 4; beat += 1) pluck(stage, lead, at(from + beat), TUNE[(bar * 4 + beat) % 16], 0.24);
     }
-    pad.close(at(bars * 4), true);
+    pad.close(at(bars * 4), 'rings');
   }
 });
 
@@ -156,7 +156,7 @@ export const scenes: Record<string, Scene> = {
       pad.open(0);
       [0, 0.5, 1].forEach((light, i) => when(i * 5, (now) => pad.brightness(now, light)));
       when(12, (now) => pad.chord(now, CHORDS[1]));
-      when(14, (now) => pad.close(now, false));
+      when(14, (now) => pad.close(now, 'cut'));
     }
   },
   dust: { seconds: 20, build: ({ kit }, out) => createDust(kit, out).level(0, 0.3, 0.3) },

@@ -6,8 +6,8 @@ export const forest: Palette = {
   warm: true,
   space: {
     room: 'workshop',
-    echo: { beats: 0.75, again: 0.2, tone: 1500, wow: 0.0006 },
-    far: { beats: 1.5, again: 0.36, tone: 2000, wow: 0.0006 }
+    echo: { beats: 0.75, again: 0.2, tone: 1500 },
+    far: { beats: 1.5, again: 0.36, tone: 2000 }
   },
   loose: { level: 0.1, late: 7 },
   lead: [
@@ -18,7 +18,7 @@ export const forest: Palette = {
     { plays: 'kalimba', level: 0.04, octave: 1, pan: 0.12, rings: 300, force: 0.4, light: [[0.5, 0], [0.8, 1]], send: { room: 0.15 } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.05, pan: -0.28, force: 0.3, body: { rest: 0.55, settle: 110, attack: 42, trembles: 410 }, send: { room: 0.25 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.05, pan: -0.28, force: 0.3, body: { rest: 0.55, settle: 110, attack: 42, trembles: 410 }, breath: false, send: { room: 0.25 } },
     { plays: 'piano', only: 'alone', level: 0.075, pan: -0.24, force: 0.5, send: { room: 0.25, echo: 0.12 } }
   ],
   bass: [

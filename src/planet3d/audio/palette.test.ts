@@ -121,7 +121,7 @@ describe.each(palettes)('the palette of %s', (_name, palette) => {
         between(layer.body?.attack, 5, 400);
         for (const times of layer.body?.bright ?? []) between(times, 1, 20);
         for (const partial of layer.partials ?? []) between(partial, 0, 2);
-        const { through: [hertz, q] = [1000, 1], peak, shape: [rises, settles, stays, goes] = [10, 100, 0.2, 40], inner } = layer.breath ?? {};
+        const { through: [hertz, q] = [1000, 1], peak, shape: [rises, settles, stays, goes] = [10, 100, 0.2, 40], inner } = layer.breath || {};
         between(hertz, 300, 12000);
         between(q, 0.1, 12);
         between(peak, 0, 0.6);

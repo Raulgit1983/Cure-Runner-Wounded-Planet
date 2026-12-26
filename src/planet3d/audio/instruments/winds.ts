@@ -286,13 +286,11 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
       source.connect(envelope).connect(out);
       return { source, envelope };
     });
-    for (const [index, { source, envelope }] of reed.entries()) kit.run(source, start, end + 0.005, index ? [envelope] : [envelope, ...lid]);
+    for (const [index, { source, envelope }] of reed.entries()) kit.run(source, start, end, index ? [envelope] : [envelope, ...lid]);
     /** The noise is shared and always starts at its beginning: another speed is another breath. */
     const speed = 0.82 + 0.36 * chance(Math.round(start * 1000), note.midi);
-    if (note.air) {
-      breathe(kit, to, note.air, note.level, start, end, speed);
-      return;
-    }
+    if (note.air) breathe(kit, to, note.air, note.level, start, end, speed);
+    if (note.air !== undefined) return;
 
     // The breath is there before the reed answers, when there is still time for it.
     const early = Math.max(0, Math.floor((start - kit.soon(start - INHALE)) / shape.step));
@@ -320,7 +318,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     breath.gain.setValueCurveAtTime(breathing, inhale, (breathing.length - 1) * shape.step);
     beating.connect(breath).connect(to);
 
-    kit.run(air, inhale, end + 0.005, [...bands, beating, breath]);
+    kit.run(air, inhale, end, [...bands, beating, breath]);
   };
   return Object.assign(play, {
     prepare(midis: readonly number[]) {
@@ -446,9 +444,14 @@ export const softBrass = (mute: number): Wind => ({
   vibrato: { after: 0.55, hz: 4.8, cents: 6, loud: 0.03 }
 });
 
-/** `partials`: strength of each, the first being the note, instead of the colour it was born with. */
-type Partials = readonly number[] | undefined;
-const windOf = (wind: Wind) => (kit: InstrumentKit, partials?: Partials) => createWind(kit, partials ? { ...wind, fixed: partials } : wind);
+export interface Reed {
+  /** Strength of each partial, the first being the note, instead of the colour it was born with. */
+  partials?: readonly number[];
+  /** Played softly and far behind: its edge moves as one, not in two halves. One source less in each note. */
+  plain?: boolean;
+}
+const windOf = (wind: Wind) => (kit: InstrumentKit, { partials, plain }: Reed = {}) =>
+  createWind(kit, partials ? { ...wind, fixed: partials } : plain ? { ...wind, glint: 0 } : wind);
 export const createClarinet = windOf(CLARINET);
 export const createBassClarinet = windOf(BASS_CLARINET);
 export const createFlute = windOf(FLUTE);
@@ -477,7 +480,7 @@ const SECOND_REED = 0.32;
  * voice. The second reed is a little sharp and a little brighter, and it is the
  * one the bellows push: the two beat slowly against each other.
  */
-export const createReedOrgan = (kit: InstrumentKit, partials?: Partials): Prepared => {
+export const createReedOrgan = (kit: InstrumentKit, { partials }: Reed = {}): Prepared => {
   const { context } = kit;
   const made = new Map<number, { buffers: AudioBuffer[]; peak: number }>();
   const tablesOf = (midi: number) => {
@@ -527,7 +530,7 @@ export const createReedOrgan = (kit: InstrumentKit, partials?: Partials): Prepar
       source.playbackRate.value = (midiToHz(midi) * 2 ** ((index ? REED_APART : 0) / 1200) * TURN) / context.sampleRate;
       envelope.gain.setValueCurveAtTime(curve, start, seconds);
       source.connect(envelope).connect(out);
-      kit.run(source, start, start + seconds + 0.005, index || out === to ? [envelope] : [envelope, out]);
+      kit.run(source, start, start + seconds, index || out === to ? [envelope] : [envelope, out]);
     });
     if (air) breathe(kit, to, air, level, start, start + seconds, 0.84 + 0.32 * chance((breaths += 1), midi));
   };

@@ -23,7 +23,7 @@ export const planetA: Palette = {
     { plays: 'flute', level: 0.075, octave: 1, pan: 0.12, light: [[0.4, 0], [0.75, 1]], body: { rest: 0.42, settle: 65, attack: 20 }, send: { room: 0.15 } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.04, pan: -0.5, force: 0.25, dark: 1200, eq: [[340, -3, 0.8]], body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, send: { room: 0.2 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.04, pan: -0.5, force: 0.25, dark: 1200, eq: [[340, -3, 0.8]], body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.2 } },
     // Two reeds in two registers. The upper one takes air, and holds.
     {
       plays: 'clarinet', only: 'alone', level: 0.07, pan: -0.3, force: 0.55,

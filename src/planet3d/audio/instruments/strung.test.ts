@@ -291,7 +291,7 @@ describe('the pad', () => {
     const { strings, sounding } = pad();
     strings.chord(1, [52, 55, 62]);
     strings.open(1);
-    strings.close(2, false);
+    strings.close(2, 'cut');
     expect(sounding(2.3)).toBe(0);
     strings.open(3);
     expect(sounding(3.1)).toBe(3);

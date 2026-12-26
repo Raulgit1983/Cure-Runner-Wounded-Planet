@@ -1,7 +1,7 @@
 import type { ChapterId } from '../contracts';
 import { createAnswerRoom, type Answer } from './answerRoom';
 import { createAir, createDust, createPad, createSub, type Bed } from './instruments/electronics';
-import { createInstrumentKit, midiToHz, type Air, type Body, type Instrument, type InstrumentKit, type Prepared } from './instruments/kit';
+import { createInstrumentKit, midiToHz, type Air, type Body, type Closing, type Instrument, type InstrumentKit, type Prepared } from './instruments/kit';
 import { createFeltPiano } from './instruments/keys';
 import {
   createBell,
@@ -15,7 +15,7 @@ import {
 import { createPercussion, type DrumPart, type Percussion, type Table } from './instruments/percussion';
 import { seeded } from './instruments/seeded';
 import { createCello, createHarp, createPizzicato, createStringEnsemble } from './instruments/strings';
-import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass } from './instruments/winds';
+import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass, type Reed } from './instruments/winds';
 import {
   isHeld,
   isStruck,
@@ -121,6 +121,8 @@ export interface VoicesOptions {
   variant?: string;
   /** Takes the slow work of the rooms, to do it in a better moment. Without it, it is done at once. */
   later?: (work: () => void) => void;
+  /** For the proofs: nobody makes room for the answers. */
+  flat?: boolean;
   /** For the proofs: is told every volume that an answer moves, and where it stands otherwise. */
   watch?: (volume: AudioParam, stands: number) => void;
 }
@@ -161,8 +163,15 @@ const bodyOf = (gesture?: Gesture): Body | undefined =>
     ...(gesture.trembles === undefined ? {} : { trembles: gesture.trembles === false ? Number.POSITIVE_INFINITY : gesture.trembles / 1000 }),
     ...(gesture.bright ? { bright: gesture.bright } : {})
   };
-const airOf = ({ through: [hertz, q], peak, shape: [rises, settles, stays, goes] }: Breath): Air =>
-  ({ hertz, q, peak, stays, rises: rises / 1000, settles: settles / 1000, goes: goes / 1000 });
+const airOf = (breath: Breath | false | undefined): Air | false | undefined => {
+  if (!breath) return breath;
+  const { through: [hertz, q], peak, shape: [rises, settles, stays, goes] } = breath;
+  return { hertz, q, peak, stays, rises: rises / 1000, settles: settles / 1000, goes: goes / 1000 };
+};
+/** Below this touch the edge of a wind is a detail that nobody can tell. */
+const SOFT = 0.4;
+const reedOf = ({ partials, force }: { partials?: readonly number[]; force?: HeldLayer['force'] }): Reed =>
+  ({ partials, plain: force !== undefined && Math.max(...[force].flat() as number[]) <= SOFT });
 /** Which tables a hand plays from. */
 const TABLES: Record<HandLayer['plays'], Table> = {
   frameDrum: 'all', drumLow: 'low', drumSkin: 'skin', shaker: 'shake', brush: 'brush', knock: 'knock', swell: 'swell', stumble: 'stumble', bubble: 'shield'
@@ -203,13 +212,13 @@ const createStand = (kit: InstrumentKit) => {
   return {
     hands: handsOf,
     /** Whoever blows or bows has his own breath: a new one for each layer. */
-    held(name: HeldLayer['plays'], partials?: readonly number[]): Prepared {
+    held(name: HeldLayer['plays'], reed: Reed = {}): Prepared {
       switch (name) {
-        case 'clarinet': return createClarinet(kit, partials);
-        case 'bassClarinet': return createBassClarinet(kit, partials);
-        case 'flute': return createFlute(kit, partials);
+        case 'clarinet': return createClarinet(kit, reed);
+        case 'bassClarinet': return createBassClarinet(kit, reed);
+        case 'flute': return createFlute(kit, reed);
         case 'brass': return createSoftBrass(kit);
-        case 'organ': return once(`${name} ${partials ?? ''}`, () => createReedOrgan(kit, partials));
+        case 'organ': return once(`${name} ${reed.partials ?? ''}`, () => createReedOrgan(kit, reed));
         case 'cello': return createCello(kit);
         case 'sub': return createSub(kit);
       }
@@ -234,14 +243,14 @@ const createStand = (kit: InstrumentKit) => {
 type Stand = ReturnType<typeof createStand>;
 
 /** The band of one world. Its players are seated the first time they are asked for something. */
-const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Palette, mix: Mix, watch?: VoicesOptions['watch']) => {
+const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Palette, mix: Mix, { flat = false, watch }: VoicesOptions) => {
   const { context } = kit;
   const next = seeded(0x51c7);
   let beat = 0.5;
   let light = 0;
 
   const strips: Strip[] = [];
-  const room = palette.answer && createAnswerRoom(context, palette.answer);
+  const room = palette.answer && !flat ? createAnswerRoom(context, palette.answer) : null;
   /** `answers`: dB it moves while the world answers. */
   const stripOf = (layer: Parameters<typeof createStrip>[3], part: Part, answers = 0) => {
     const strip = createStrip(kit, space, palette, layer, (mix[part] ?? 1) * volumeOf(palette), light);
@@ -336,9 +345,9 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       return touched ? fingersOf(strip, touched) : strip;
     });
     const body = isHeld(layer) ? bodyOf(layer.body) : undefined;
-    const inner = isHeld(layer) ? (layer.breath?.inner ?? 1) : 1;
-    const breath = isHeld(layer) && layer.breath ? airOf(layer.breath) : undefined;
-    const pitched = isHeld(layer) ? stand.held(layer.plays, layer.partials) : isStruck(layer) ? stand.struck(layer) : null;
+    const inner = isHeld(layer) && layer.breath ? (layer.breath.inner ?? 1) : 1;
+    const breath = isHeld(layer) ? airOf(layer.breath) : undefined;
+    const pitched = isHeld(layer) ? stand.held(layer.plays, reedOf(layer)) : isStruck(layer) ? stand.struck(layer) : null;
     const instrument = pitched ?? (layer.plays === 'tones' ? tones(layer) : layer.plays === 'air' ? air(layer) : null);
     const struck = instrument ? null : hand(layer as HandLayer);
     const rings = isStruck(layer) && layer.rings ? layer.rings / 1000 : Number.POSITIVE_INFINITY;
@@ -392,7 +401,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     light(now: number, light: number): void;
     chord(at: number, midis: readonly number[], seconds: number): void;
     open(at: number): void;
-    close(at: number, ringing: boolean): void;
+    close(at: number, how: Closing): void;
     hush(): void;
     dispose(): void;
     prepare?(midis: readonly number[]): void;
@@ -452,8 +461,9 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
         prepare: (midis) => strings.prepare(higher(midis))
       };
     }
-    const instrument = stand.held(layer.plays);
+    const instrument = stand.held(layer.plays, reedOf(layer));
     const body = bodyOf(layer.body);
+    const air = airOf(layer.breath);
     const voices = layer.voices;
     return {
       light: follow,
@@ -462,7 +472,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
         higher(midis).forEach((midi, index) => {
           if (voices && !voices.includes(index)) return;
           const force = typeof layer.force === 'number' ? layer.force : undefined;
-          instrument(lit, { at, seconds, midi, level: layer.level, force, body });
+          instrument(lit, { at, seconds, midi, level: layer.level, force, body, air });
         });
       },
       open: nothing,
@@ -491,7 +501,8 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       const share = awake ? item.layer.level * shareAt(item.layer.light, light) : 0;
       if (Math.abs(share - item.shown) < item.layer.level * 0.02) continue;
       item.shown = share;
-      item.bed.level(now, share, 2);
+      // A world that is left takes its weather with it.
+      item.bed.level(now, share, awake ? 2 : 0.6);
     }
   };
 
@@ -515,8 +526,8 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       open(at: number) {
         for (const one of standingOf()) one.open(at);
       },
-      close(at: number, ringing: boolean) {
-        for (const one of standing ?? []) one.close(at, ringing);
+      close(at: number, how: Closing) {
+        for (const one of standing ?? []) one.close(at, how);
       },
       /** The tune is in front: the pad takes one step back, and returns when it is over. */
       dip(at: number, seconds: number) {
@@ -587,8 +598,9 @@ type Band = ReturnType<typeof createBand>;
 export const createVoices = (
   context: BaseAudioContext,
   destination: AudioNode,
-  { mix = {}, world = 'wounded-planet', variant, later, watch }: VoicesOptions = {}
+  options: VoicesOptions = {}
 ): Voices => {
+  const { mix = {}, world = 'wounded-planet', variant, later } = options;
   const kit = createInstrumentKit(context);
   const space = createSpace(context, destination, later, paletteOf(world, variant).warm);
   const stand = createStand(kit);
@@ -598,7 +610,7 @@ export const createVoices = (
   const bandOf = (id: ChapterId) => {
     let band = bands.get(id);
     if (!band) {
-      bands.set(id, (band = createBand(kit, space, stand, paletteOf(id, variant), mix, watch)));
+      bands.set(id, (band = createBand(kit, space, stand, paletteOf(id, variant), mix, options)));
       band.tempo(beat);
       band.light(context.currentTime, light);
     }
@@ -650,7 +662,7 @@ export const createVoices = (
       chord(at, midis, seconds) {
         leaving = false;
         if (holding && holding !== band) {
-          holding.pad.close(at, true);
+          holding.pad.close(at, 'leaves');
           band.pad.chord(at, midis, seconds);
           band.pad.open(at);
         } else band.pad.chord(at, midis, seconds);
@@ -661,9 +673,7 @@ export const createVoices = (
       },
       close(at, ringing) {
         const last = holding ?? band;
-        if (leaving && last.cuts) last.pad.close(at, false);
-        // When it has gone it is switched off too.
-        last.pad.close(leaving && last.cuts ? at + 0.3 : at, ringing);
+        last.pad.close(at, !ringing ? 'cut' : leaving && last.cuts ? 'stops' : 'rings');
         leaving = false;
       }
     },

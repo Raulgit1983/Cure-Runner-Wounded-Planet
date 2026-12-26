@@ -103,8 +103,8 @@ export interface Breath {
 export interface HeldLayer extends Common {
   plays: (typeof HELD)[number];
   body?: Gesture;
-  /** For winds and organ. */
-  breath?: Breath;
+  /** For winds and organ. `false`: none at all, for whoever is too far behind for it to be heard. */
+  breath?: Breath | false;
   /** For winds and organ: how strong each partial is, the first being the note, instead of those they were born with. */
   partials?: readonly number[];
 }
@@ -148,6 +148,7 @@ export interface PadLayer extends Pick<Common, 'level' | 'octave' | 'pan' | 'sen
   /** Which voices of the chord it plays, 0 the lowest. Not for the analogue and the strings, which play them all. */
   voices?: readonly number[];
   body?: Gesture;
+  breath?: Breath | false;
   /** Time constants of its entry, and of its end in a written silence, ms. */
   opens?: number;
   closes?: number;

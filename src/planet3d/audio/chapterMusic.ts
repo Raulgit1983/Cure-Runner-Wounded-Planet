@@ -49,7 +49,7 @@ const SLICE_MS = 6;
 /** Being ready for a shield is a smaller piece of news than having found something. */
 const SMALL_NEWS = 0.6;
 
-export interface MusicOptions extends Pick<VoicesOptions, 'mix' | 'variant' | 'watch'> {
+export interface MusicOptions extends Pick<VoicesOptions, 'mix' | 'variant' | 'watch' | 'flat'> {
   /** The band is ready when this returns, however long it takes. For the proofs. */
   atOnce?: boolean;
 }
@@ -60,7 +60,7 @@ export const createChapterMusic = (
   score: WrittenScore,
   context: BaseAudioContext,
   destination: AudioNode,
-  { mix, variant, watch, atOnce = false }: MusicOptions = {}
+  { atOnce = false, ...asked }: MusicOptions = {}
 ): ChapterMusic => {
   // The band brings its own limiter; this only opens and closes the door.
   const master = context.createGain();
@@ -69,7 +69,7 @@ export const createChapterMusic = (
   /** Everything that has to be computed before it can sound. */
   const chores: Array<() => void> = [];
   const voices = createVoices(context, master, {
-    mix, variant, watch, world: score.chapter, ...(atOnce ? {} : { later: (work) => chores.push(work) })
+    ...asked, world: score.chapter, ...(atOnce ? {} : { later: (work) => chores.push(work) })
   });
 
   interface Waiting extends Sounding {

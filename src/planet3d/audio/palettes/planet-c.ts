@@ -26,7 +26,7 @@ export const planetC: Palette = {
     { plays: 'celesta', level: 0.065, octave: 1, pan: 0.12, rings: 400, force: 0.4, light: [[0.45, 0], [0.7, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.04, pan: -0.5, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, send: { room: 0.1 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.04, pan: -0.5, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
       plays: 'clarinet', only: 'alone', level: 0.075, pan: -0.3,
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],

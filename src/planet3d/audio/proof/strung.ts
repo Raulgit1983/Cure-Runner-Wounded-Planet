@@ -1,5 +1,5 @@
 import { createFeltPiano, damperTable, pianoTable } from '../instruments/keys';
-import { createInstrumentKit, type Instrument, type InstrumentKit, type Note, type Prepared } from '../instruments/kit';
+import { createInstrumentKit, type Instrument, type InstrumentKit, type Note, type Prepared, type Closing } from '../instruments/kit';
 import {
   createCello,
   createHarp,
@@ -81,7 +81,7 @@ export interface PadStep {
   midis?: readonly number[];
   how?: 'bow' | 'glide';
   light?: number;
-  close?: boolean;
+  close?: Closing;
   open?: boolean;
 }
 export const renderPad = async (steps: readonly PadStep[], seconds: number, room = false) => {
