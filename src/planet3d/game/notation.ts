@@ -115,21 +115,19 @@ export const phraseBeats = (score: Pick<WrittenScore, 'meter'>) => score.meter *
 
 /** Later than this after its beat, a head is gone. In beats. */
 export const LATE_LIMIT = 0.22;
-/** Up to here it still sounds at once, a little shortened. */
+/** Up to here a long note still sounds at once, a little shortened. */
 const JUST_LATE = 0.06;
 
 /**
  * When and for how long a head sounds if it is touched at `touch`. An early
- * touch waits for the written beat; a late one joins the grid and still ends on
- * time. Null: it is inked, but nothing is left to sound.
+ * touch waits for the written beat. A late one still ends on time: a negra or a
+ * longer note joins the grid, a corchea or a semicorchea sounds at once, or it
+ * would take the place of the next one. Whatever lights up is heard: never for
+ * less than half of its value, the least that can still be told from a click.
  */
-export const soundingOf = (
-  note: { beat: number; beats: number },
-  touch: number
-): { beat: number; beats: number } | null => {
+export const soundingOf = (note: { beat: number; beats: number }, touch: number): { beat: number; beats: number } => {
   const late = touch - note.beat;
   if (late <= 0) return { beat: note.beat, beats: note.beats };
-  const beat = late <= JUST_LATE ? touch : note.beat + 0.25;
-  const beats = note.beat + note.beats - beat;
-  return beats > 1e-6 ? { beat, beats } : null;
+  const beat = late <= JUST_LATE || note.beats < 1 ? touch : note.beat + 0.25;
+  return { beat, beats: Math.max(note.beat + note.beats - beat, note.beats / 2) };
 };

@@ -252,8 +252,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
           taken.push({ phrase, pass: note.phrase, index: note.index, beat: note.beat });
         }
         const sound = soundingOf(note, event.touch);
-        if (sound) music?.note({ ...sound, midi: note.midi }, event.inARow);
-        toSound.push({ phrase: note.phrase, index: note.index, beat: sound?.beat ?? event.touch });
+        music?.note({ ...sound, midi: note.midi }, event.inARow);
+        toSound.push({ phrase: note.phrase, index: note.index, beat: sound.beat });
         if (event.inARow % 10 === 0) cheer = 1.3;
         bar.setLight(model.light);
         bar.setInARow(event.inARow);
