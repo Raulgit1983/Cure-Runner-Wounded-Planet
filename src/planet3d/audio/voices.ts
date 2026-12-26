@@ -32,6 +32,7 @@ import {
   type StruckLayer
 } from './palette';
 import { paletteOf } from './palettes';
+import { closingLightOf, closingPaletteOf, type ClosingPart } from './palettes/closing';
 import { createSpace, type Space } from './space';
 import { createStrip, type Passing, type Strip } from './strip';
 
@@ -106,10 +107,13 @@ export interface Voices {
   tempo(now: number, beatSeconds: number): void;
   /** A written silence: what still rings in the room steps aside. */
   rest(at: number, seconds: number): void;
-  /** Whose instruments play whatever is asked for from now on. */
-  palette(id: ChapterId): void;
+  /**
+   * Whose instruments play whatever is asked for from now on. `part`: in the
+   * song that closes the journey, where a world only passes or all are together.
+   */
+  palette(id: ChapterId, part?: ClosingPart): void;
   /** Small pieces of work, to be done before the run: no instrument has to be made in the middle of it. */
-  prepare(id: ChapterId, pitches: Pitches): Array<() => void>;
+  prepare(id: ChapterId, pitches: Pitches, part?: ClosingPart): Array<() => void>;
   /** Everything that sounds ends at `at`. */
   hush(at: number): void;
   dispose(): void;
@@ -604,13 +608,18 @@ export const createVoices = (
   const kit = createInstrumentKit(context);
   const space = createSpace(context, destination, later, paletteOf(world, variant).warm);
   const stand = createStand(kit);
-  const bands = new Map<ChapterId, Band>();
+  const bands = new Map<string, Band>();
   let beat = 0.5;
   let light = 0;
-  const bandOf = (id: ChapterId) => {
-    let band = bands.get(id);
+  /** In the last song every world has a small band, and a light of its own. */
+  const bandOf = (id: ChapterId, part?: ClosingPart) => {
+    const name = part ? `${id} ${part}` : id;
+    let band = bands.get(name);
     if (!band) {
-      bands.set(id, (band = createBand(kit, space, stand, paletteOf(id, variant), mix, options)));
+      const made = createBand(kit, space, stand, part ? closingPaletteOf(id, part, variant) : paletteOf(id, variant), mix, options);
+      const most = part ? closingLightOf(id, part) : 1;
+      band = most === 1 ? made : { ...made, light: (now, value) => made.light(now, value * most) };
+      bands.set(name, band);
       band.tempo(beat);
       band.light(context.currentTime, light);
     }
@@ -687,10 +696,10 @@ export const createVoices = (
       band.tempo(beatSeconds);
     },
     rest: space.rest,
-    palette(id) {
+    palette(id, part) {
       const now = context.currentTime;
       const before = band;
-      band = bandOf(id);
+      band = bandOf(id, part);
       if (band === before) return;
       band.tempo(beat);
       band.light(now, light);
@@ -698,11 +707,11 @@ export const createVoices = (
       before.stands(now, false);
       band.stands(now, true);
     },
-    prepare(id, pitches) {
+    prepare(id, pitches, part) {
       return [
-        ...bandOf(id).prepare(pitches),
+        ...bandOf(id, part).prepare(pitches),
         () => {
-          if (bandOf(id) === band) band.stands(context.currentTime, true);
+          if (bandOf(id, part) === band) band.stands(context.currentTime, true);
         }
       ];
     },
