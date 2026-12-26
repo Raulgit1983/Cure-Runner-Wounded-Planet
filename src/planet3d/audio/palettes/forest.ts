@@ -1,43 +1,83 @@
 import type { Palette } from '../palette';
 
-/** The forest: wood that is struck and a low reed in the dark, dry, close. A first draft. */
+/**
+ * The forest: wood, reed and skin, near and dry. The player is a bar of wood on
+ * a hollow log, and a low clarinet holds what the wood has begun. When the world
+ * answers, a bass clarinet breathes, an octave under him, with its keys. Until
+ * the light comes there is nothing above the wood; then seeds, a brush and a
+ * smaller bar an octave higher wake up.
+ */
 export const forest: Palette = {
-  volume: 0.68,
-  warm: true,
+  volume: 0.75,
   space: {
-    room: 'workshop',
-    echo: { beats: 0.75, again: 0.2, tone: 1500 },
-    far: { beats: 1.5, again: 0.36, tone: 2000 }
+    room: 'walls',
+    // Hardly used: this is the driest of the worlds.
+    echo: { beats: 0.75, again: 0.15, tone: 1500 },
+    far: { beats: 1.5, again: 0.25, tone: 1800 }
   },
   loose: { level: 0.1, late: 7 },
+
   lead: [
-    { plays: 'marimba', level: 0.22, force: 0.55, eq: [[340, -4, 0.7], [1300, 4, 0.7]], send: { room: 0.15, echo: 0.1, when: 'long' } },
-    { plays: 'bassClarinet', level: 0.2, force: [0.5, 0.75], eq: [[340, -4, 0.7], [1300, 4, 0.7]], body: { rest: 0.36, settle: 55 }, send: { room: 0.15 } },
-    // The key of the reed: it says where each small note begins.
-    { plays: 'air', level: 0.26, air: [2200, 1.1, 0.055, 2, 25] },
-    { plays: 'kalimba', level: 0.04, octave: 1, pan: 0.12, rings: 300, force: 0.4, light: [[0.5, 0], [0.8, 1]], send: { room: 0.15 } }
+    { plays: 'woodBar', level: 0.34, force: [0.45, 0.85], dark: [4000, 10000], eq: [[330, -4, 0.7], [1500, 2, 0.7]], send: { room: 0.1 } },
+    { plays: 'clarinet', level: 0.24, force: [0.4, 0.65], dark: [1100, 4000], eq: [[340, -6, 0.7], [1300, 3, 0.7]], body: { rest: 0.42, settle: 48, attack: 14 }, send: { room: 0.1 } },
+    // The key of the reed says where each small note begins.
+    { plays: 'air', level: 0.36, air: [2200, 1.1, 0.14, 2, 25] },
+    { plays: 'woodBar', level: 0.07, octave: 1, pan: 0.12, force: 0.5, light: [[0.6, 0], [0.85, 1]], send: { room: 0.1 } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.05, pan: -0.28, force: 0.3, body: { rest: 0.55, settle: 110, attack: 42, trembles: 410 }, breath: false, send: { room: 0.25 } },
-    { plays: 'piano', only: 'alone', level: 0.075, pan: -0.24, force: 0.5, send: { room: 0.25, echo: 0.12 } }
+    { plays: 'bassClarinet', only: 'shadow', level: 0.045, pan: -0.4, force: 0.25, dark: 800, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
+    {
+      plays: 'bassClarinet', only: 'alone', octave: -1, level: 0.08, pan: -0.25,
+      partials: [1, 0.03, 0.55, 0.03, 0.34, 0.02, 0.16, 0.015, 0.08], eq: [[150, -7, 0.6]],
+      body: { rest: 0.55, settle: 150, attack: 62, trembles: 500, bright: [14, 8] },
+      breath: { through: [2100, 0.8], peak: 0.16, shape: [14, 140, 0.22, 50] }, send: { room: 0.12 }
+    },
+    // Bowed wood an octave above it, later to speak: the drone gets up and sings.
+    { plays: 'cello', only: 'alone', level: 0.075, pan: 0.4, force: 0.45, dark: [1500, 2600], light: [[0.2, 0.7], [0.7, 1]], body: { rest: 0.75, settle: 200, attack: 95, trembles: 500 }, send: { room: 0.12 } },
+    // The pad of a key closes a hole: a small thud and a touch of air.
+    { plays: 'tones', only: 'alone', hertz: 610, level: 0.06, pan: -0.25, tones: [[1, 0.3, 1.5, 26], [1.62, 0.16, 1, 16]] }
   ],
   bass: [
-    { plays: 'pizzicato', level: 0.16, rings: 900, force: 0.55, send: { room: 0.12 } },
-    { plays: 'sub', level: 0.12, body: { rest: 0.35, settle: 185 } }
+    { plays: 'bassClarinet', level: 0.15, force: 0.4, dark: 520, body: { rest: 0.32, settle: 185, attack: 20 }, send: { room: 0.04 } },
+    { plays: 'pizzicato', level: 0.16, rings: 420, force: 0.5, dark: 900, send: { room: 0.05 } }
   ],
-  figure: [{ plays: 'kalimba', level: 0.05, rings: 420, pan: -0.36, swings: true, force: 0.35, send: { room: 0.2, echo: 0.2 } }],
-  bell: [{ plays: 'vibraphone', level: 0.06, rings: 1700, pan: 0.32, force: 0.4, send: { room: 0.2, far: 0.3 } }],
+  figure: [
+    { plays: 'slitBlock', level: 0.06, octave: 1, pan: 0.7, swings: true, force: 0.5, send: { room: 0.1 }, answers: 5 }
+  ],
+  bell: [{ plays: 'kalimba', level: 0.07, rings: 420, pan: 0.5, force: 0.4, send: { room: 0.1, far: 0.15 } }],
   pad: [
-    { plays: 'strings', level: 0.38, light: [[0, 0.6], [1, 1]], opens: 145, closes: 20, tone: [420, 2000, 1.3], eq: [[350, -5, 0.8], [900, -6, 0.6]], send: { room: 0.2 } },
-    { plays: 'cello', voices: [0], level: 0.05, pan: -0.14, force: 0.35, body: { rest: 0.75, settle: 250, attack: 140 }, send: { room: 0.2 } }
+    // Hollow: the first and the third voice only, a bow that breathes once in every bar.
+    { plays: 'cello', voices: [0], level: 0.085, pan: -0.35, force: 0.3, dark: 700, eq: [[350, -4, 0.8]], body: { rest: 0.7, settle: 300, attack: 220, swell: 0.5 }, send: { room: 0.1 } },
+    { plays: 'cello', voices: [2], level: 0.07, pan: 0.6, force: 0.3, dark: 700, eq: [[350, -4, 0.8]], body: { rest: 0.7, settle: 300, attack: 300, swell: 0.5 }, send: { room: 0.1 } },
+    { plays: 'strings', level: 0.5, light: [[0.2, 0], [0.8, 1]], opens: 145, closes: 20, tone: [320, 1400, 1.3], eq: [[350, -7, 0.8], [900, -8, 0.6]], send: { room: 0.12 } }
   ],
   dips: { by: 1.5, back: 240 },
-  heart: [{ plays: 'frameDrum', level: 0.55, dark: 500, eq: [[330, -4, 0.9]], send: { room: 0.1 } }],
-  shake: [{ plays: 'shaker', level: 0.13, pan: 0.5, send: { room: 0.15 } }],
-  knock: [{ plays: 'knock', level: 0.12, pan: -0.2, send: { room: 0.25 } }],
-  swell: [{ plays: 'swell', level: 0.12, send: { room: 0.2 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.15 } }],
-  shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.2 } }],
-  found: [{ plays: 'vibraphone', level: 0.09, rings: 1500, pan: 0.2, force: 0.5, send: { room: 0.2, far: 0.28 } }],
-  beds: [{ plays: 'forest', level: 0.03, sings: 50, send: { room: 0.2 } }]
+  answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
+
+  heart: [
+    { plays: 'drumLow', level: 0.19, answers: -9 },
+    { plays: 'drumSkin', level: 0.48, dark: 520, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.05 } }
+  ],
+  shake: [
+    // Something small that lives in the wood, and ticks.
+    { plays: 'tones', hertz: 1720, level: 0.05, pan: 0.6, tones: [[1, 0.6, 1, 16], [1.53, 0.4, 0.8, 10]], light: [[0.45, 1], [0.8, 0.4]] },
+    { plays: 'shaker', level: 0.2, pan: 0.5, dark: [4200, 14000], light: [[0.45, 0], [0.8, 1]], send: { room: 0.08 } }
+  ],
+  knock: [
+    { plays: 'knock', level: 0.19, pan: -0.35, send: { room: 0.1 } },
+    { plays: 'brush', level: 0.15, pan: 0.4, light: [[0.4, 0], [0.8, 1]], send: { room: 0.08 } }
+  ],
+  swell: [{ plays: 'swell', level: 0.18, dark: [1200, 9000], send: { room: 0.1 } }],
+  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.08 } }],
+  found: [{ plays: 'kalimba', level: 0.1, rings: 700, pan: 0.2, force: 0.5, send: { room: 0.1, far: 0.2 } }],
+  // The wood stops; the forest goes on breathing, in a big room for the only time.
+  exit: {
+    layer: {
+      plays: 'bassClarinet', octave: -1, level: 0.1, pan: -0.1, force: 0.3, dark: 1200,
+      body: { rest: 0.6, settle: 700, attack: 260, trembles: 900 }, breath: { through: [1700, 0.8], peak: 0.12, shape: [120, 500, 0.4, 200] }, send: { hall: 0.3 }
+    },
+    after: 1500, cuts: true
+  },
+  beds: []
 };
