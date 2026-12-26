@@ -1,0 +1,24 @@
+import { ShaderMaterial, Texture, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { createDisposer } from '../render/disposer';
+import { createGroundShadow } from './groundShadow';
+
+describe('a shadow on the ground', () => {
+  const shadow = createGroundShadow(
+    { width: 1, canvas: 2, footline: 0.1, across: new Vector3(1, 0, 0), away: new Vector3(0, 0, -1) },
+    new Texture(),
+    createDisposer()
+  );
+  const strengthAt = (height: number) => {
+    shadow.update(0, 0, height);
+    return [shadow.blob, shadow.cast].map(({ material }) => (material as ShaderMaterial).uniforms.uStrength.value as number);
+  };
+
+  it('is never darker than ink, not even for someone below the ground', () => {
+    for (const height of [-6, -1, 0, 0.5, 4]) for (const strength of strengthAt(height)) expect(strength).toBeLessThanOrEqual(1);
+  });
+
+  it('fades as he rises', () => {
+    expect(strengthAt(2)[0]).toBeLessThan(strengthAt(0)[0]);
+  });
+});

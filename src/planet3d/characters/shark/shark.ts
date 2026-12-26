@@ -287,7 +287,8 @@ export const createShark: CreateShark = (kit) => {
       swimBody(lift, calm ? 0.3 : 1 + cheer * 0.25, closeness);
       act(seconds, calm ? 0 : Math.sin(swim * 0.5));
       toy.pose();
-      const altitude = y - PLANET_RADIUS;
+      // Over the ground under him, which curves away from the hero.
+      const altitude = y - Math.sqrt(Math.max(0, PLANET_RADIUS ** 2 - x * x - z * z));
       shadow.update(x, z, (altitude / scale) * 0.45, 0.65, scale);
     }
   };
