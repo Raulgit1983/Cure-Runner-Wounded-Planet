@@ -24,11 +24,11 @@ export const comb: Bar = {
   ring: { ratio: 1, level: 1, partials: [1, 0.03], twin: 0.05, seconds: 3.4, attack: 0.002 },
   modes: [
     // Two of them begin the other way round: the same colour, and more than a decibel less of a peak.
-    { ratio: 2, level: -0.34, seconds: 0.32 },
-    { ratio: 3, level: 0.13, seconds: 0.2 },
-    { ratio: 4, level: 0.12, seconds: 0.22 },
-    { ratio: 5.4, level: -0.5, seconds: 0.13 },
-    { ratio: 5.44, level: 0.1, seconds: 0.1 },
+    { ratio: 2, level: -0.34, seconds: 0.36 },
+    { ratio: 3, level: 0.15, seconds: 0.3 },
+    { ratio: 4, level: 0.14, seconds: 0.28 },
+    { ratio: 5.4, level: -0.46, seconds: 0.21 },
+    { ratio: 5.44, level: 0.1, seconds: 0.18 },
     { ratio: 15.2, level: 0.36, seconds: 0.05 }
   ],
   contact: 0.0005,
