@@ -21,9 +21,10 @@ const MOUTH: Point[] = [
   [0.4, -0.33], [0.34, -0.37], [0.25, -0.355], [0.15, -0.315], [0.05, -0.3], [-0.05, -0.31], [-0.15, -0.345],
   [-0.24, -0.38], [-0.32, -0.39], [-0.39, -0.35], [-0.43, -0.27]
 ];
-/** Runs along the lower edge of the mouth. */
+/** Runs along the lower edge of the mouth, from one corner to the other. */
 const LIP: Point[] = [
-  [-0.31, -0.408], [-0.24, -0.4], [-0.15, -0.366], [-0.05, -0.331], [0.05, -0.32], [0.15, -0.335], [0.25, -0.38], [0.31, -0.395]
+  [-0.425, -0.3], [-0.39, -0.362], [-0.32, -0.406], [-0.24, -0.4], [-0.15, -0.366], [-0.05, -0.333], [0.05, -0.322], [0.15, -0.337], [0.25, -0.376],
+  [0.335, -0.388], [0.395, -0.35], [0.425, -0.285]
 ];
 const FANG_LEFT = drawn([[-0.43, -0.125], [-0.36, -0.065], [-0.28, -0.045], [-0.222, -0.065], [-0.222, -0.2], [-0.218, -0.36], [-0.218, -0.36], [-0.32, -0.255]], 0.11);
 const FANG_RIGHT = drawn([[0.255, -0.09], [0.32, -0.058], [0.38, -0.065], [0.383, -0.115], [0.345, -0.21], [0.297, -0.31], [0.297, -0.31], [0.268, -0.19]], 0.11);
@@ -95,7 +96,11 @@ export const createDevi = (): HeroModel => {
     { lift: 0.022, border: 0.02, rings: 3 }
   );
   toy.glow = 0;
-  toy.stroke(body, drawn(LIP, 0.05, false), (t) => 0.006 + 0.02 * Math.sin(Math.PI * t) ** 0.5, '#ff9a72', 0.042);
+  // The lip is a fold of his own red, with its line under it.
+  const lip = drawn(LIP, 0.065, false);
+  const full = (t: number) => 0.004 + 0.022 * Math.sin(Math.PI * t) ** 0.8;
+  toy.stroke(body, lip.map(([x, y]): Point => [x, y - 0.006]), (t) => full(t) + 0.008, undefined, 0.038);
+  toy.stroke(body, lip, full, '#fb6a4f', 0.044);
   toy.sticker(body, FANG_LEFT, shaded({ x: -0.29, y: -0.17 }, 0.2), { lift: 0.05 });
   toy.sticker(body, FANG_RIGHT, shaded({ x: 0.33, y: -0.14 }, 0.16), { lift: 0.045, border: 0.015 });
 
