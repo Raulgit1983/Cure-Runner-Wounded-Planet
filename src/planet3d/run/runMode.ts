@@ -46,9 +46,10 @@ const DIVE = { from: 3.4, until: -0.25, pace: 4, beyond: 1.35, near: 1.6, far: 3
 /**
  * A silence is written on the path too, pale as he is: from this many beats ahead
  * until it reaches the hero he keeps to the other side, this far to the right of
- * the hero as the lens sees it, and it comes in under a clear sky.
+ * the hero as the lens sees it, and it comes in under a clear sky. A tall phone
+ * has less room at that side and more above: there he also rises a little.
  */
-const HUSH = { from: 2.6, until: 0, pace: 4, right: -1.9 };
+const HUSH = { from: 2.6, until: 0, pace: 4, right: -1.9, up: 0.35 };
 /** His loop of joy takes this many beats: it is not begun just before he goes down. */
 const LOOP_BEATS = 2;
 /** From the entry screen to the running camera, and to full speed. */
@@ -669,6 +670,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const right = at.copy(position).add(node.position).setY(position.y + node.position.y - PLANET_RADIUS).dot(lensRight);
     const lack = Math.min(0, HUSH.right - right);
     node.position.addScaledVector(lensRight, lack * smoothstep(0, 1, hush));
+    if (rig.camera.aspect < 1) node.position.y += HUSH.up * smoothstep(0, 1, hush);
   };
 
   const nextHazard = () => {
