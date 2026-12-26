@@ -351,7 +351,8 @@ export interface ChapterMusic {
   note(sound: Sounding, inARow: number): void;
   /** Entry `index` of the form is about to start: answers and kept phrases. */
   phrase(index: number, start: number): void;
-  cue(kind: 'stumble' | 'shield-ready' | 'shielded' | 'found'): void;
+  /** `count`, for a jump: 1 from the ground, 2 and 3 in the air. */
+  cue(kind: 'jump' | 'stumble' | 'shield-ready' | 'shielded' | 'found', count?: number): void;
   /** The home theme starts on `start`. */
   finale(start: number, notes: readonly EndingNote[]): void;
   /** Silence within a tenth of a second; `frame` brings the sound back. */

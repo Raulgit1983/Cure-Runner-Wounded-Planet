@@ -73,7 +73,8 @@ export const planetB: Palette = {
   knock: [{ plays: 'lever', level: 0.17, pan: -0.35, send: { room: 0.12 } }],
   // Somebody winds the key, twice round, before each part.
   swell: [{ plays: 'key', level: 0.18, pan: 0.2, dark: 5200, send: { room: 0.1 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  jump: [{ plays: 'cry', level: 0.056, pan: -0.12, voice: [0.6, 0.5, 0.8, 0.5, 0.7, 0.4, 0.4, 0.2], bend: [2, 3.5], mouth: [620, 1050, 0.6], air: 1.7, lasts: 200, dark: 4500, send: { room: 0.12 } }],
+  stumble: [{ plays: 'fall', level: 0.2, pan: 0.12, falls: [['lever', 0, 1], ['tick', 60, 0.8], ['tick', 105, 0.7], ['tick', 160, 0.55], ['tick', 235, 0.4], ['tick', 330, 0.28]], send: { room: 0.12 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.06, echo: 0.2 } }],
   found: [
     { plays: 'glockenspiel', level: 0.05, rings: 1500, pan: 0.2, force: 0.4, send: { hall: 0.12, far: 0.3 } },

@@ -28,7 +28,7 @@ export const STRUCK = [
  * The last three are a mechanism: its tick and tock, a lever that falls, and the key that winds it, for a `swell`.
  */
 export const HANDS = [
-  'frameDrum', 'drumLow', 'drumSkin', 'shaker', 'brush', 'knock', 'swell', 'stumble', 'bubble', 'tick', 'lever', 'key'
+  'frameDrum', 'drumLow', 'drumSkin', 'shaker', 'brush', 'knock', 'swell', 'bubble', 'tick', 'lever', 'key', 'splash'
 ] as const;
 
 /** Pairs of light and share, from dark to lit; straight lines between them. */
@@ -148,7 +148,26 @@ export interface AirLayer extends Common {
 export interface HandLayer extends Common {
   plays: (typeof HANDS)[number];
 }
-export type Layer = HeldLayer | StruckLayer | TonesLayer | AirLayer | HandLayer;
+/** The cry of a jump, shaped like a U: it falls to its note, turns there, and goes up as he does. */
+export interface CryLayer extends Common {
+  plays: 'cry';
+  /** What is rubbed or blown: the strength of each partial. */
+  voice: readonly number[];
+  /** Semitones above its note, at the beginning and at the end. */
+  bend: readonly [first: number, last: number];
+  /** The mouth it comes out of: two places in Hz, and the share of the second. */
+  mouth: readonly [low: number, high: number, share: number];
+  /** The air that escapes with it, as a share. */
+  air: number;
+  /** ms. */
+  lasts: number;
+}
+/** Several strokes of the hands, falling one after another: who, ms after the first, share of the level. */
+export interface FallLayer extends Common {
+  plays: 'fall';
+  falls: ReadonlyArray<readonly [who: Exclude<(typeof HANDS)[number], 'swell' | 'key'>, at: number, share: number]>;
+}
+export type Layer = CryLayer | FallLayer | HeldLayer | StruckLayer | TonesLayer | AirLayer | HandLayer;
 
 /** What holds the chords. */
 export interface PadLayer extends Pick<Common, 'level' | 'octave' | 'pan' | 'send' | 'light' | 'dark' | 'thin' | 'eq' | 'force' | 'answers'> {
@@ -232,6 +251,8 @@ export interface Palette {
   knock: readonly Layer[];
   /** The breath before a new part. */
   swell: readonly Layer[];
+  /** Every jump, as low as it can be and still be there. */
+  jump: readonly Layer[];
   /** A trip, a bubble that takes a knock, and good news: three notes going up. */
   stumble: readonly Layer[];
   shield: readonly Layer[];
@@ -240,7 +261,7 @@ export interface Palette {
   beds: readonly Bed[];
 }
 
-export type Role = 'lead' | 'memory' | 'bass' | 'figure' | 'bell' | 'heart' | 'shake' | 'knock' | 'swell' | 'stumble' | 'shield' | 'found';
+export type Role = 'lead' | 'memory' | 'bass' | 'figure' | 'bell' | 'heart' | 'shake' | 'knock' | 'swell' | 'jump' | 'stumble' | 'shield' | 'found';
 /** The volume of the band as a factor. */
 export const volumeOf = ({ volume, trim = 0 }: Pick<Palette, 'volume' | 'trim'>) => volume * 10 ** (trim / 20);
 

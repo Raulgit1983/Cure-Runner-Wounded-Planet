@@ -52,8 +52,8 @@ export interface Performance {
   finaleAt: number;
   /** Where the clock of the song is: a stumble slows it down for a moment. */
   readonly beats?: number;
-  /** What happened to whoever was playing. */
-  story: { heads: number; caught: number; stumbles: number; shields: number; laps: number };
+  /** What happened to whoever was playing; of jumps and hits, when. */
+  story: { heads: number; caught: number; stumbles: number; shields: number; laps: number; jumps: number[]; hits: number[] };
 }
 type Music = ReturnType<typeof createChapterMusic>;
 
@@ -86,7 +86,7 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
   let lead: Written[] = [];
   let sung: Written[] = [];
   let stretches: Stretch[] = [];
-  const story = { heads: 0, caught: 0, stumbles: 0, shields: 0, laps: 1 };
+  const story = { heads: 0, caught: 0, stumbles: 0, shields: 0, laps: 1, jumps: [] as number[], hits: [] as number[] };
   let beats = 0;
   let time = 0;
   const secondsOf = (beat: number) => time + ((beat - beats) * 60) / score.bpm;
@@ -171,8 +171,13 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
           music.note({ ...sound, midi: note.midi }, event.inARow);
           lead.push({ ...sound, midi: note.midi, from: secondsOf(sound.beat), value: note.value });
         }
+        if (event.type === 'jump') {
+          story.jumps.push(time);
+          music.cue('jump', event.count);
+        }
         if (event.type === 'hit') {
           story.stumbles += 1;
+          story.hits.push(time);
           music.cue('stumble');
         }
         if (event.type === 'shield-ready' || event.type === 'shielded') music.cue(event.type);
@@ -246,7 +251,7 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
   const chance = seeded(seed);
   const child = player === 'child';
   let tries = { cycle: -1, note: true, attack: true };
-  const story = { heads: 0, caught: 0, stumbles: 0, shields: 0, laps: 1 };
+  const story = { heads: 0, caught: 0, stumbles: 0, shields: 0, laps: 1, jumps: [] as number[], hits: [] as number[] };
   const lead: Written[] = [];
   let sung: Written[] = [];
   const stretches: Stretch[] = [];
@@ -302,7 +307,10 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
       if (child && tries.cycle !== before.cycle) {
         tries = { cycle: before.cycle, note: (1 + chance()) / 2 < TRIES.note, attack: (1 + chance()) / 2 < TRIES.attack };
       }
-      if (bot(before) && (!child || tries[before.phase === 'recovery' ? 'note' : 'attack'])) encounter.jump();
+      if (bot(before) && (!child || tries[before.phase === 'recovery' ? 'note' : 'attack']) && encounter.jump()) {
+        story.jumps.push(time);
+        music.cue('jump', encounter.snapshot().jumpsUsed);
+      }
       encounter.advance(FIXED_STEP);
       const now = look();
       if (now.phase !== 'won') beats = 8 + songBeat(now);
@@ -315,6 +323,7 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
       }
       if (now.lives < before.lives) {
         story.stumbles += 1;
+        story.hits.push(time);
         music.cue('stumble');
       }
       if (now.notes > before.notes) {
@@ -485,6 +494,12 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
   const context = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   withoutSome(context, options);
   const sounding = countSources(context);
+  let bytes = 0;
+  const { createBuffer } = context;
+  context.createBuffer = (channels, length, rate) => {
+    bytes += 4 * channels * length;
+    return createBuffer.call(context, channels, length, rate);
+  };
   /** How far the limiter at the way out was pressed, in dB, picture by picture. */
   const held: number[] = [];
   const limiters: DynamicsCompressorNode[] = [];
@@ -544,6 +559,8 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
     /** Nothing may be left hanging when it is over. */
     after: {
       volumes: volumes.length,
+      /** Megabytes of everything that was computed. */
+      tables: bytes / 1e6,
       away: volumes.filter(({ stands, left }) => Math.abs(left / stands - 1) > 0.001).length,
       ...sounding(seconds),
       held: { most: Math.max(...held), share: held.filter((decibels) => decibels > 0.5).length / held.length }

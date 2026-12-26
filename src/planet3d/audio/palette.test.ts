@@ -12,7 +12,7 @@ const palettes: Array<[string, Palette]> = [
   ['chomper', paletteOf('chomper')]
 ];
 const ROLES: readonly Role[] = [
-  'lead', 'memory', 'bass', 'figure', 'bell', 'heart', 'shake', 'knock', 'swell', 'stumble', 'shield', 'found'
+  'lead', 'memory', 'bass', 'figure', 'bell', 'heart', 'shake', 'knock', 'swell', 'jump', 'stumble', 'shield', 'found'
 ];
 const pitched = (layer: { plays: string }) => isHeld(layer) || isStruck(layer) || layer.plays === 'tones';
 const near = (layer: { pan?: number }, most: number) => Math.abs(layer.pan ?? 0) <= most;
@@ -25,7 +25,7 @@ describe.each(palettes)('the palette of %s', (name, palette) => {
   const everything = [...layers.map(([, layer]) => layer), ...palette.pad, ...palette.beds];
 
   it('names only players that exist, and gives every role somebody', () => {
-    const known = [...HELD, ...STRUCK, ...HANDS, 'tones', 'air'] as readonly string[];
+    const known = [...HELD, ...STRUCK, ...HANDS, 'tones', 'air', 'cry', 'fall'] as readonly string[];
     for (const role of ROLES) expect(palette[role].length, role).toBeGreaterThan(0);
     for (const [role, { plays }] of layers) expect(known, role).toContain(plays);
     for (const { plays } of palette.pad) expect([...HELD, 'analogue', 'strings'] as readonly string[]).toContain(plays);

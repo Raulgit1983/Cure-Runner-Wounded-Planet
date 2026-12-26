@@ -33,7 +33,7 @@ export const safeMusic = (band: ChapterMusic, report?: (error: unknown) => void)
     begin: guard((start, memory) => band.begin(start, memory)),
     note: guard((sound, inARow) => band.note(sound, inARow)),
     phrase: guard((index, start) => band.phrase(index, start)),
-    cue: guard((kind) => band.cue(kind)),
+    cue: guard((...asked) => band.cue(...asked)),
     finale: guard((start, notes) => band.finale(start, notes)),
     // Silence and the way out are asked for even of a band that failed.
     quiet: () => (broken ? hush() : guard(() => band.quiet())()),

@@ -73,7 +73,8 @@ export const forest: Palette = {
     { plays: 'brush', level: 0.17, pan: 0.4, light: [[0.4, 0], [0.8, 1]], send: { room: 0.08 } }
   ],
   swell: [{ plays: 'swell', level: 0.18, dark: [1200, 9000], send: { room: 0.1 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  jump: [{ plays: 'cry', level: 0.11, pan: -0.12, voice: [1, 0.5, 0.6, 0.65, 0.7, 0.6, 0.5, 0.35, 0.2], bend: [6, 7], mouth: [600, 950, 0.9], air: 2.4, lasts: 190, dark: 5000, send: { room: 0.12 } }],
+  stumble: [{ plays: 'fall', level: 0.28, pan: 0.12, falls: [['drumSkin', 0, 1], ['knock', 80, 0.6], ['drumSkin', 150, 0.6], ['knock', 210, 0.35], ['shaker', 210, 0.6], ['shaker', 300, 0.35]], send: { room: 0.12 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.08 } }],
   found: [{ plays: 'kalimba', level: 0.1, rings: 700, pan: 0.2, force: 0.5, send: { room: 0.1, far: 0.2 } }],
   // The wood stops; the forest goes on breathing, in a big room for the only time.

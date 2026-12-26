@@ -109,7 +109,7 @@ export class FakeNode {
 
 /** Something the music asked its band for. */
 export interface Asked {
-  role: 'lead' | 'memory' | 'heart' | 'bass' | 'figure' | 'bell' | 'cue' | 'brush' | 'pad' | 'palette' | 'rest' | 'answer' | 'exit';
+  role: 'lead' | 'memory' | 'heart' | 'bass' | 'figure' | 'bell' | 'cue' | 'jump' | 'brush' | 'pad' | 'palette' | 'rest' | 'answer' | 'exit';
   at: number;
   seconds?: number;
   midi?: number;
@@ -225,6 +225,7 @@ export const recordVoices = (voices: Voices, context: FakeContext): Voices => {
     figure: listen(voices.figure, (at, midi) => ({ role: 'figure', at, midi })),
     bell: listen(voices.bell, (at, midi, level, far) => ({ role: 'bell', at, midi, level, far })),
     cue: listen(voices.cue, (at, kind, midi, level) => ({ role: 'cue', at, kind, midi, level })),
+    jump: listen(voices.jump, (at, midi, first, level) => ({ role: 'jump', at, midi, first, level })),
     rest: listen(voices.rest, (at, seconds) => ({ role: 'rest', at, seconds })),
     brush: listen(voices.brush, (at, kind, level) => ({ role: 'brush', at, kind, level })),
     answer: listen(voices.answer, (at, kind) => ({ role: 'answer', at, kind })),

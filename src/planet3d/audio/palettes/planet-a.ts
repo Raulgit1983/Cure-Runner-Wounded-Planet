@@ -82,7 +82,8 @@ export const planetA: Palette = {
     { plays: 'brush', level: 0.12, pan: 0.4, send: { room: 0.1 } }
   ],
   swell: [{ plays: 'swell', level: 0.18, send: { room: 0.1 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  jump: [{ plays: 'cry', level: 0.1, pan: -0.12, voice: [0.5, 0.12, 1, 0.1, 0.8, 0.08, 0.5, 0.05, 0.25], bend: [4, 5], mouth: [600, 950, 0.6], air: 2.2, lasts: 220, dark: 6000, send: { room: 0.12 } }],
+  stumble: [{ plays: 'fall', level: 0.36, pan: 0.12, falls: [['drumSkin', 0, 0.6], ['shaker', 0, 1], ['shaker', 70, 0.75], ['shaker', 125, 0.6], ['shaker', 215, 0.5], ['shaker', 270, 0.35], ['shaker', 370, 0.22]], send: { room: 0.12 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.1 } }],
   found: [
     { plays: 'vibraphone', level: 0.09, rings: 1500, pan: 0.2, force: 0.5, send: { room: 0.15, far: 0.25 } },

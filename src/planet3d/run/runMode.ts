@@ -1,5 +1,4 @@
 import { Vector3 } from 'three';
-import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import type { ChapterMode, CourseHazard, Direction, ModeHost, ModeState, SongMemory } from '../contracts';
 import { PLANET_RADIUS } from '../content/worldConfig';
 import { clamp01, mix, smoothstep } from '../core/random';
@@ -256,9 +255,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const music = host.audible() ? host.music() : null;
     switch (event.type) {
       case 'jump':
-        if (music) {
-          audioCueBus.emit({ type: 'jump_player', intensity: event.count >= 3 ? 1.56 : event.count === 2 ? 1.4 : 1 });
-        }
+        music?.cue('jump', event.count);
         if (event.count === 1) effects.dust(model.jumper.floor, 0.45);
         else effects.dust(model.jumper.height - 0.1, 0.35);
         bar.setHint(false);

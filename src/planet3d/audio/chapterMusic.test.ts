@@ -334,7 +334,7 @@ describe('a band that is ready', () => {
       music.phrase(index, 8 + index * 2 * score.meter);
       frame(8 + (index + 1) * 2 * score.meter - 0.1, index / score.form.length);
     });
-    for (const kind of ['stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
+    for (const kind of ['jump', 'stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
     const finale = Math.ceil(beat / 4 + 1) * 4;
     music.finale(finale, memory.ending());
     frame(finale + 48, 1);

@@ -80,7 +80,8 @@ export const planetC: Palette = {
     { plays: 'brush', level: 0.17, pan: 0.4, light: [[0.4, 0], [0.8, 1]], send: { room: 0.1 } }
   ],
   swell: [{ plays: 'swell', level: 0.2, send: { room: 0.1 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  jump: [{ plays: 'cry', level: 0.07, pan: -0.12, voice: [0.2, 0.6, 1, 0.6, 0.3, 0.1], bend: [7, 7], mouth: [640, 1100, 0.6], air: 1, lasts: 210, send: { room: 0.12 } }],
+  stumble: [{ plays: 'fall', level: 0.18, pan: 0.12, falls: [['drumSkin', 0, 1], ['knock', 75, 0.6], ['knock', 140, 0.45], ['splash', 205, 0.7]], send: { room: 0.12 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.08, echo: 0.15 } }],
   found: [
     { plays: 'celesta', level: 0.08, rings: 1500, pan: 0.2, force: 0.5, send: { room: 0.12, far: 0.28 } },

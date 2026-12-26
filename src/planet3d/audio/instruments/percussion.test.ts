@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { paletteOf, planets } from '../palettes';
 import type { InstrumentKit } from './kit';
 import {
   brushTable,
@@ -10,7 +11,8 @@ import {
   shakerTable,
   shieldTable,
   SKIN_HERTZ,
-  stumbleTable,
+  cryTable,
+  splashTable,
   swellTable
 } from './percussion';
 import { alike, seeded } from './seeded';
@@ -50,7 +52,15 @@ const share = (table: Float32Array, low: number, high: number) => {
 const energy = (table: Float32Array) => table.reduce((sum, value) => sum + value * value, 0);
 const loudestAt = (table: Float32Array) => table.reduce((best, value, i) => (Math.abs(value) > Math.abs(table[best]) ? i : best), 0) / RATE;
 
+const cries = Object.entries({
+  ...planets, moon: paletteOf('moonlight-mountain'), forest: paletteOf('black-forest'), chomper: paletteOf('chomper')
+}).map(([name, { jump: [spec] }]) => {
+  if (spec.plays !== 'cry') throw new Error('Nobody cries.');
+  return [name, spec] as const;
+});
+
 const all: Record<string, () => Float32Array> = {
+  ...Object.fromEntries(cries.flatMap(([name, spec]) => [0, 1, 2].map((sister) => [`the cry of ${name}, ${sister}`, () => cryTable(RATE, spec, sister)]))),
   'a soft heart': () => heartTable(RATE, 0.35),
   'a firm heart': () => heartTable(RATE, 1),
   'a shaker': () => shakerTable(RATE, 0),
@@ -58,7 +68,7 @@ const all: Record<string, () => Float32Array> = {
   'a knock': () => knockTable(RATE, 0),
   'a breath': () => swellTable(RATE, 0.54)[0],
   'the other side of the breath': () => swellTable(RATE, 0.54)[1],
-  'a stumble': () => stumbleTable(RATE),
+  'a splash': () => splashTable(RATE),
   'a shield': () => shieldTable(RATE)
 };
 
@@ -68,6 +78,7 @@ describe.each(Object.entries(all))('%s', (_name, make) => {
     const most = table.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
     expect(most).toBeLessThanOrEqual(1);
     expect(most).toBeGreaterThan(0.7);
+    expect(table.every(Number.isFinite)).toBe(true);
     expect(Math.abs(table[0])).toBeLessThan(1e-3);
     expect(Math.abs(table[table.length - 1])).toBeLessThan(1e-3);
   });
@@ -154,14 +165,6 @@ describe('the breath', () => {
 });
 
 describe('the accidents', () => {
-  it('trips softly: three hops, each softer, nothing low to be afraid of', () => {
-    const table = stumbleTable(RATE);
-    const part = (from: number, to: number) => energy(table.subarray(from * RATE, to * RATE));
-    expect(part(0, 0.05)).toBeGreaterThan(part(0.125, 0.175));
-    expect(part(0.125, 0.175)).toBeGreaterThan(part(0.215, 0.265));
-    expect(share(table, 20, 130)).toBeLessThan(0.05);
-    expect(share(table, 1500, 16000)).toBeLessThan(0.02);
-  });
   it('makes the bubble out of D and A', () => {
     const table = shieldTable(RATE);
     const late = [Math.round(0.15 * RATE), Math.round(0.6 * RATE)] as const;
@@ -215,5 +218,46 @@ describe('the hands', () => {
     const values = Array.from({ length: 20000 }, next);
     expect(Math.max(...values.map(Math.abs))).toBeLessThanOrEqual(1);
     expect(Math.abs(values.reduce((sum, value) => sum + value, 0) / values.length)).toBeLessThan(0.02);
+  });
+});
+
+describe('the cry of a jump', () => {
+  it.each(cries)('of %s', (_name, spec) => {
+    for (const sister of [0, 1, 2]) {
+      const table = cryTable(RATE, spec, sister);
+      expect(table.length / RATE).toBeLessThanOrEqual(0.25);
+      // Half of it is there within 12 ms, and most of what it says is where the tune has room.
+      let top = 0;
+      for (let i = 0; i < 0.012 * RATE; i += 1) top = Math.max(top, Math.abs(table[i]));
+      expect(top).toBeGreaterThan(0.45);
+      expect(share(table, 500, 2000)).toBeGreaterThan(0.6);
+      expect(share(table, 20, 330)).toBeLessThan(0.12);
+    }
+    // Its sisters are made as loud as it is, and none passes 1 for that.
+    const three = () => alike([0, 1, 2].map((sister) => cryTable(RATE, spec, sister)));
+    for (const table of three()) for (const value of table) if (!(Math.abs(value) <= 1)) throw new Error(`${value}`);
+    expect(three()).toEqual(three());
+    // Never long enough on one pitch to be a note: under a semicorchea of any song.
+    const [first, last] = spec.bend;
+    const stays = (spec.lasts * (0.42 * Math.sqrt(0.5 / first) + 0.58 * Math.sqrt(0.5 / last)));
+    expect(stays).toBeLessThan(95);
+  });
+
+  // The gesture Raúl asked for, read from the table itself: with one partial and
+  // no air, the time between its crossings of zero is its pitch.
+  it.each(cries)('falls to its note and rises again, like a U: %s', (_name, spec) => {
+    const plain = cryTable(RATE, { ...spec, voice: [1], air: 0 }, 0);
+    const period = (from: number, to: number) => {
+      const at: number[] = [];
+      for (let i = Math.floor(from * plain.length) + 1; i < to * plain.length; i += 1) {
+        if (plain[i - 1] < 0 !== plain[i] < 0) at.push(i - plain[i] / (plain[i] - plain[i - 1]));
+      }
+      if (at.length < 4) throw new Error(`Too few turns between ${from} and ${to}.`);
+      return (at[at.length - 1] - at[0]) / (at.length - 1);
+    };
+    const [begins, turns, ends] = [period(0.03, 0.17), period(0.35, 0.49), period(0.76, 0.9)];
+    // A shorter period is a higher pitch: 3 % is half a semitone.
+    expect(turns).toBeGreaterThan(begins * 1.03);
+    expect(turns).toBeGreaterThan(ends * 1.03);
   });
 });

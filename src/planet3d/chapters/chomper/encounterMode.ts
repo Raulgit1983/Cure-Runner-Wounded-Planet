@@ -3,7 +3,6 @@ import {
   chomperInstruction,
   chomperStatus
 } from '@/game/content/chomperText';
-import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { CHOMPER_RULES as R, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import type { ChapterMode, CourseNote, CourseView, ModeHost, ModeState } from '../../contracts';
 import { mix, smoothstep } from '../../core/random';
@@ -360,7 +359,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const jump = () => {
     if (!encounter.jump()) return;
     const { jumpsUsed } = encounter.snapshot();
-    if (host.audible()) audioCueBus.emit({ type: 'jump_player', intensity: jumpsUsed > 1 ? 1.4 : 1 });
+    if (host.audible()) host.music()?.cue('jump', jumpsUsed);
     effects.dust(stage.hero.motion.height, 0.45);
   };
 

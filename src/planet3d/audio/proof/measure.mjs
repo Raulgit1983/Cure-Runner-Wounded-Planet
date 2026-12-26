@@ -13,6 +13,8 @@
  *   PHONE=1  what is left on a small speaker
  *   CHILD=1  the same song as a child plays it: misses, stumbles, begins again
  *   QUICK=1  only the song, its answers and its phrases
+ *   MOVES=1  nothing but one line for whoever plays perfectly and, with CHILD=1, one for the child:
+ *            loudness, peak, sources, tables, and how his jumps and hits stand against the tune
  * With OUT, everything is also written to NAME-<chapter>.json; `astra` in it has
  * the names and the units of the engineer's own tables.
  */
@@ -21,10 +23,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { against, BANDS, beatIn, cut, fallOf, gestureOf, loudnessOf, programOf, readWav, round, spectrumOf } from './listen.mjs';
+import { against, BANDS, beatIn, cut, fallOf, gestureOf, loudnessOf, movesOf, programOf, readWav, round, spectrumOf } from './listen.mjs';
 
 const { chromium } = createRequire(`${process.env.PLAYWRIGHT ?? process.cwd()}/`)('playwright');
-const { VARIANT: variant, PARTS: wantParts, PHONE: wantPhone, CHILD: wantChild, QUICK: quick } = process.env;
+const { VARIANT: variant, PARTS: wantParts, PHONE: wantPhone, CHILD: wantChild, QUICK: quick, MOVES: onlyMoves } = process.env;
 const name = process.env.NAME ?? variant ?? 'song';
 const ids = process.argv.slice(2);
 const chapters = ids.length ? ids : ['wounded-planet', 'moonlight-mountain', 'black-forest', 'chomper'];
@@ -99,7 +101,26 @@ const windowsOf = (path, whole, { from, to }) => {
 const rowOf = ({ absolute, LUFS, TP, HP300 }) => [...absolute, LUFS, TP, HP300];
 const HEAD = '  20-60 60-250 250-500 500-2k 2-5k 5-16k   LUFS     TP  HP300';
 
+/** What he does with his body, against the tune. Always in the mix; here it is also taken apart. */
+const movesIn = async (id, player, { path, after, story, notes }) => {
+  const stem = async (name, options) => readWav((await render(id, `${player}-${name}`, { player, straight: true, ...options })).path);
+  const moves = movesOf({
+    tune: await stem('lead', { only: 'lead' }), band: await stem('band', { without: 'lead' }),
+    jumps: await stem('jump', { only: 'jump' }), hits: await stem('cue', { only: 'cue' })
+  }, notes, story);
+  const { lufs, peak } = loudnessOf(path);
+  const result = { ...moves, lufs, peak, sources: after.most, tables: round(after.tables, 2) };
+  console.log(`  ${player} ${id}${variant ? ` ${variant}` : ''}: ${JSON.stringify(result)}`);
+  return result;
+};
+
 for (const id of chapters) {
+  if (onlyMoves) {
+    const report = {};
+    for (const player of wantChild ? ['perfect', 'child'] : ['perfect']) report[player] = await movesIn(id, player, await render(id, `${player}-mix`, { player }));
+    if (process.env.OUT) writeFileSync(join(out, `${name}-${id}-moves.json`), JSON.stringify(report, null, 1));
+    continue;
+  }
   const mix = await render(id, 'mix', {});
   const heard = readWav(mix.path);
   const whole = programOf(mix.path, heard);
@@ -200,6 +221,7 @@ for (const id of chapters) {
         console.log(`  ${who.padEnd(6)} crosses a fifth of its peak at ${fifth} ms and four fifths at ${four}: rise ${rise}, back to a fifth ${Number.isFinite(d14) ? `${d14} ms later` : 'never'} (${notes} notes)`);
       }
     }
+    report.moves = await movesIn(id, 'perfect', mix);
     report.notes = tune.notes;
     report.finaleAt = mix.finaleAt;
     if (wantParts) {
@@ -241,6 +263,7 @@ for (const id of chapters) {
     console.log(`  a child: ${story.caught} of ${story.heads} heads, ${story.stumbles} stumbles, ${story.shields} shielded, ${story.laps} laps, ${round(child.seconds)} s`);
     console.log(`    ${song.LUFS} LUFS (perfect ${whole.LUFS}), true peak ${song.TP} dB (perfect ${whole.TP}), sharpest corner ${report.child.corner} (perfect ${report.child.perfect})`);
     console.log(`    answers ${child.stretches.filter(({ answering }) => answering).map(({ open }) => (open ? 'open' : 'sung')).join(', ')}; at most ${after.most} sources at ${round(after.when)} s, ${after.stay} stay`);
+    report.child.moves = await movesIn(id, 'child', child);
     console.log(`    at the end ${after.away} of ${after.volumes} volumes away from where they stand, ${after.late} old sounds still there, ${last.rms} dBFS`);
   }
   if (process.env.OUT) {

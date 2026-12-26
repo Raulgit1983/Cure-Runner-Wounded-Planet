@@ -153,6 +153,50 @@ export const against = (part, tune) => {
   return both ? { level: round(db(one / other)), seconds: round(both * 0.05) } : null;
 };
 
+/** Only what the tune needs to be told from the rest: two filters of 12 dB an octave at each edge. */
+const between500And4k = ({ left, right, rate }) => {
+  const passes = [[500, true], [4000, false]].flatMap(([hertz, high]) => [0.541, 1.307].map((q) => {
+    const turn = (2 * Math.PI * hertz) / rate;
+    const [c, width] = [Math.cos(turn), Math.sin(turn) / (2 * q)];
+    const side = (high ? 1 + c : 1 - c) / 2 / (1 + width);
+    return [side, (high ? -2 : 2) * side, (-2 * c) / (1 + width), (1 - width) / (1 + width)];
+  }));
+  const sift = (side) => passes.reduce((sound, [b0, b1, a1, a2]) => {
+    let [x1, x2, y1, y2] = [0, 0, 0, 0];
+    return sound.map((x) => {
+      const y = b0 * (x + x2) + b1 * x1 - a1 * y1 - a2 * y2;
+      [x2, x1, y2, y1] = [x1, x, y1, y];
+      return y;
+    });
+  }, side);
+  return { rate, left: sift(left), right: sift(right) };
+};
+/**
+ * The jumps and the hits of whoever played, between 500 Hz and 4 kHz. `over`:
+ * the tune against everything else in windows of 50 ms while it sounds, median;
+ * `beside`: the same in the fifth of a second after each jump. `jump` and `hit`:
+ * the first 0.2 s of the one and the first half second of the other against the
+ * first 0.2 s of a note, medians, and the loudest of each.
+ */
+export const movesOf = ({ tune, band, jumps, hits }, notes, { jumps: jumpsAt, hits: hitsAt }) => {
+  const [t, b, j, h] = [tune, band, jumps, hits].map((sound) => sound && ledger(between500And4k(sound)));
+  const { rate } = tune;
+  const over = (from) => db(between(t, rate, from, 0.05) / Math.max(1e-10, between(b, rate, from, 0.05)));
+  const sings = (from) => between(t, rate, from, 0.05) > 1e-6;
+  const windows = Array.from({ length: Math.floor(tune.left.length / rate / 0.05) }, (_, i) => i * 0.05).filter(sings);
+  const near = jumpsAt.flatMap((at) => [0, 0.05, 0.1, 0.15].map((after) => at + after)).filter(sings);
+  const note = median(notes.map(({ from }) => db(between(t, rate, from, 0.2))));
+  const against = (sums, moments, seconds) => {
+    if (!sums || !moments.length) return null;
+    const all = moments.map((at) => db(between(sums, rate, at, seconds)) - note);
+    return [round(median(all)), round(Math.max(...all))];
+  };
+  return {
+    over: round(median(windows.map(over))), beside: round(median(near.map(over))),
+    jump: against(j, jumpsAt, 0.2), hit: against(h, hitsAt, 0.5), jumps: jumpsAt.length, hits: hitsAt.length
+  };
+};
+
 /** What folding both sides into one speaker costs, in decibels, and how alike they are. */
 export const foldOf = ({ left, right }) => {
   let [l, r, m, x] = [0, 0, 0, 0];

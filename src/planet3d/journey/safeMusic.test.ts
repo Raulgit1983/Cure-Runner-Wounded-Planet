@@ -28,6 +28,7 @@ describe('a band that cannot stop the world', () => {
     music.note(sound, 2);
     music.phrase(1, 16);
     music.cue('found');
+    music.cue('jump', 3);
     music.finale(40, []);
     music.quiet();
     music.dispose();
@@ -36,6 +37,7 @@ describe('a band that cannot stop the world', () => {
     expect(inner.note).toHaveBeenCalledWith(sound, 2);
     expect(inner.phrase).toHaveBeenCalledWith(1, 16);
     expect(inner.cue).toHaveBeenCalledWith('found');
+    expect(inner.cue).toHaveBeenCalledWith('jump', 3);
     expect(inner.finale).toHaveBeenCalledWith(40, []);
     expect(inner.quiet).toHaveBeenCalledTimes(1);
     expect(inner.dispose).toHaveBeenCalledTimes(1);

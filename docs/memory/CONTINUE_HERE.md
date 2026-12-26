@@ -20,7 +20,11 @@ aquí) están en [december-2026/iphone-whiteout.md](december-2026/iphone-whiteou
 - El mismo día Raúl pidió que **el salto tenga su instrumento** (el gesto de la cuíca, un
   grito en forma de «U» con aire, hecho por la banda de cada mundo) y que **el choque sea
   un elemento percutivo** de esa banda (semillas como un chequeré, un platillo, un break).
-  Estado en [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md).
+  Está construido, medido y revisado en la rama `claude/keen-keller-vv7m60` y en la página
+  privada de revisión; **no está en `main`**. Nadie lo ha oído: lo juzga Raúl jugando, y
+  subirlo necesita su palabra. Qué toca cada banda, las medidas y cómo bajarlo si cansa:
+  [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md), «El salto y el
+  choque».
 
 ## Estado al 26 de diciembre de 2026 — el viaje 3D completo
 
@@ -52,7 +56,8 @@ en pantalla lo dice: sin nada suena la A (madera y cañas, la más clara de leer
 `?banda=b` al final de la dirección toca la B (caja de música); `?banda=c`, la C (barras,
 tonos electrónicos y una flauta). Cualquier otro valor toca la A. **La elección es de
 Raúl.** Cuando elija, quitar las otras dos devuelve sitio al trozo de sonido compartido,
-que está a 35,62 kB de un límite de 36.
+que está a 36,98 kB de un límite de 38 desde que el salto y el choque tienen su sonido
+(antes, 35,62 de 36).
 
 **Comprobado antes de subir (26 de diciembre, commit de la subida).**
 

@@ -52,6 +52,8 @@ const SLICE_MS = 6;
 const CUT = 0.18;
 /** Being ready for a shield is a smaller piece of news than having found something. */
 const SMALL_NEWS = 0.6;
+/** A jump while the world answers, or where a silence is written. */
+const TIPTOE = 0.6;
 
 export interface MusicOptions extends Pick<VoicesOptions, 'mix' | 'variant' | 'watch' | 'flat'> {
   /** The band is ready when this returns, however long it takes. For the proofs. */
@@ -114,6 +116,10 @@ export const createChapterMusic = (
   let players = 0;
   let joinedAt = -1;
   let light = 0;
+  /** Jumps from the ground in this run: two on one voice of the chord, two on the next. */
+  let jumps = 0;
+  /** Where the last one turned: in the air he goes on from there. */
+  let leapt = 0;
   /** Whose instruments are playing: the closing song passes through all four worlds. */
   let wearing: string = score.chapter;
   /** The last note he sang: a pause in the middle of it does not take it away. */
@@ -182,7 +188,7 @@ export const createChapterMusic = (
     answer = null;
     singing = null;
     padChord = joinedAt = -1;
-    players = 0;
+    players = jumps = 0;
     wear(score.chapter);
   };
   /** After a pause: what is left of the note that was cut, if it is worth hearing. */
@@ -398,8 +404,19 @@ export const createChapterMusic = (
         sing(score.phrases[id], start, -12, UNDER);
       }
     },
-    cue(kind) {
+    cue(kind, count = 1) {
       const now = context.currentTime;
+      if (kind === 'jump') {
+        if (count < 2) jumps += 1;
+        // The chord he jumps into, not the one that is ending.
+        const place = placeOf(beatsNow + 0.15);
+        const { pad } = place ? voicingOf(place.score, chordAt(place.score, place.phrase, place.at).degree) : voicingOf(score, 0);
+        const higher = [...pad, ...pad.map((midi) => midi + 12)].find((midi) => midi > leapt + 1);
+        leapt = count > 1 && higher ? higher : pad[(jumps >> 1) % 2];
+        const hushed = place && (place.answering || isRest(place.phrase, place.at));
+        voices.jump(now, leapt, count < 2, hushed ? TIPTOE : 1);
+        return;
+      }
       if (kind === 'stumble') {
         voices.cue(now, 'stumble');
         return;

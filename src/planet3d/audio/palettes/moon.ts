@@ -72,7 +72,8 @@ export const moon: Palette = {
   ],
   knock: [{ plays: 'brush', level: 0.08, pan: -0.4, send: { room: 0.08 } }],
   swell: [{ plays: 'swell', level: 0.11, send: { room: 0.1, echo: 0.1 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  jump: [{ plays: 'cry', level: 0.065, pan: -0.12, voice: [0.15, 0.2, 0.6, 0.2, 1, 0.15, 0.3], bend: [3, 5], mouth: [700, 1200, 0.8], air: 1.8, lasts: 250, dark: 6000, send: { room: 0.12 } }],
+  stumble: [{ plays: 'fall', level: 0.15, pan: 0.12, falls: [['splash', 0, 1], ['brush', 0, 0.6], ['brush', 190, 0.3]], dark: 9000, send: { room: 0.12 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.06, echo: 0.2 } }],
   found: [{ plays: 'glass', level: 0.065, rings: 1100, pan: 0.2, force: 0.5, send: { hall: 0.12, far: 0.3 } }],
   // The band has stopped, and a big glass is still sounding on the far side of the mountain.

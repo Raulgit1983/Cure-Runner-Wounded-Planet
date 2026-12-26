@@ -43,8 +43,8 @@ import { createStrip, type Passing, type Strip } from './strip';
  * the palette of the world who plays that and how (`palettes/`), and hands each
  * note to its instruments. Nothing about the song or the colours is decided here.
  */
-export type Part = 'lead' | 'memory' | 'bass' | 'figure' | 'bell' | 'pad' | 'heart' | 'brush' | 'cue' | 'bed';
-export const PARTS: readonly Part[] = ['lead', 'memory', 'bass', 'figure', 'bell', 'pad', 'heart', 'brush', 'cue', 'bed'];
+export type Part = 'lead' | 'memory' | 'bass' | 'figure' | 'bell' | 'pad' | 'heart' | 'brush' | 'jump' | 'cue' | 'bed';
+export const PARTS: readonly Part[] = ['lead', 'memory', 'bass', 'figure', 'bell', 'pad', 'heart', 'brush', 'jump', 'cue', 'bed'];
 /** How much of each part is let through. For the proofs, which listen to them one by one. */
 export type Mix = Partial<Record<Part, number>>;
 export type Brush = 'shake' | 'knock' | 'swell';
@@ -89,6 +89,8 @@ export interface Voices {
   heart(at: number, level: number): void;
   /** A swell ends at `at`: ask for it two beats before. */
   brush(at: number, kind: Brush, level: number): void;
+  /** `ground`: he leaves it now; otherwise he is already in the air. */
+  jump(at: number, midi: number, ground: boolean, level: number): void;
   cue(at: number, kind: Cue, midi?: number, level?: number): void;
   /**
    * The world answers alone from `at` on, or it is over: the band makes room as
@@ -158,7 +160,7 @@ const FREE = 4;
 type Seat = Role | 'exit';
 const partOf: Record<Seat, Part> = {
   exit: 'bell', lead: 'lead', memory: 'memory', bass: 'bass', figure: 'figure', bell: 'bell', heart: 'heart',
-  shake: 'brush', knock: 'brush', swell: 'brush', stumble: 'cue', shield: 'cue', found: 'cue'
+  shake: 'brush', knock: 'brush', swell: 'brush', jump: 'jump', stumble: 'cue', shield: 'cue', found: 'cue'
 };
 const bodyOf = (gesture?: Gesture): Body | undefined =>
   gesture && {
@@ -181,7 +183,7 @@ const reedOf = ({ partials, force }: { partials?: readonly number[]; force?: Hel
 /** Which tables a hand plays from. */
 const TABLES: Record<HandLayer['plays'], Table | Work> = {
   tick: 'tick', lever: 'lever', key: 'key',
-  frameDrum: 'all', drumLow: 'low', drumSkin: 'skin', shaker: 'shake', brush: 'brush', knock: 'knock', swell: 'swell', stumble: 'stumble', bubble: 'shield'
+  frameDrum: 'all', drumLow: 'low', drumSkin: 'skin', shaker: 'shake', brush: 'brush', knock: 'knock', swell: 'swell', bubble: 'shield', splash: 'splash'
 };
 
 /** What a role is asked for, before any layer has made it its own. */
@@ -349,14 +351,14 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       }
     };
   };
-  const hand = ({ plays }: HandLayer) => (to: AudioNode, at: number, level: number, { grows = 1, level: firm }: Call) => {
+  const hand = ({ plays }: Pick<HandLayer, 'plays'>) => (to: AudioNode, at: number, level: number, { grows = 1, level: firm }: Call) => {
     if (plays === 'tick' || plays === 'lever') return stand.works()[plays](to, at, level);
     if (plays === 'key') return stand.works().key(to, at, level, grows);
     const hands = stand.hands();
     const drum: DrumPart | null = plays === 'frameDrum' ? 'all' : plays === 'drumLow' ? 'low' : plays === 'drumSkin' ? 'skin' : null;
     if (drum) hands.heart(to, at, level, firm, drum);
     else if (plays === 'swell') hands.swell(to, at, level, grows);
-    else if (plays === 'stumble') hands.stumble(to, at, level);
+    else if (plays === 'splash') hands.splash(to, at, level);
     else if (plays === 'bubble') hands.shield(to, at, level);
     else if (plays === 'shaker') hands.shake(to, at, level);
     else if (plays === 'brush') hands.brush(to, at, level);
@@ -375,9 +377,14 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     const breath = isHeld(layer) ? airOf(layer.breath) : undefined;
     const pitched = isHeld(layer) ? stand.held(layer.plays, reedOf(layer)) : isStruck(layer) ? stand.struck(layer) : null;
     const instrument = pitched ?? (layer.plays === 'tones' ? tones(layer) : layer.plays === 'air' ? air(layer) : null);
-    const struck = instrument ? null : hand(layer as HandLayer);
-    const rings = isStruck(layer) && layer.rings ? layer.rings / 1000 : Number.POSITIVE_INFINITY;
     const up = 12 * (layer.octave ?? 0);
+    const cry = layer.plays === 'cry' ? stand.hands().cry(layer) : null;
+    const struck: ReturnType<typeof hand> | null = instrument ? null
+      : cry ? (to, at, level, { midi, first = false }) => cry.play(to, at, level, midi + up, first)
+      : layer.plays === 'fall' ? (to, at, level, call) => {
+        for (const [who, after, part] of layer.falls) hand({ plays: who })(to, at + after / 1000, level * part, call);
+      } : hand(layer as HandLayer);
+    const rings = isStruck(layer) && layer.rings ? layer.rings / 1000 : Number.POSITIVE_INFINITY;
     const { force } = layer;
     let turn = 0;
 
@@ -410,7 +417,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     };
     return {
       play,
-      prepare: (midi) => pitched?.prepare?.([midi + up])
+      prepare: (midi) => (cry ? cry.prepare() : pitched?.prepare?.([midi + up]))
     };
   };
 
@@ -582,8 +589,9 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     prepare(pitches: Pitches): Array<() => void> {
       const work: Array<() => void> = [];
       const { heart, shake, knock, swell, stumble, shield } = palette;
+      const table = ({ plays }: { plays: string }) => TABLES[plays as HandLayer['plays']];
       const roles: Array<[Seat, readonly number[]]> = [
-        ['lead', pitches.lead], ['memory', []], ['bass', pitches.bass], ['figure', pitches.figure],
+        ['jump', [PLAIN]], ['lead', pitches.lead], ['memory', []], ['bass', pitches.bass], ['figure', pitches.figure],
         ['bell', pitches.bell], ['found', pitches.bell], ['exit', pitches.exit ?? []], ['heart', []], ['shake', []], ['knock', []],
         ['swell', []], ['stumble', []], ['shield', []]
       ];
@@ -597,7 +605,8 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
           for (const midi of role === 'memory' ? remembered : midis) work.push(() => seatsOf(role)[index].prepare(midi));
         });
       }
-      const played = new Set([heart, shake, knock, swell, stumble, shield].flat().map(({ plays }) => TABLES[plays as HandLayer['plays']]));
+      const played = new Set([heart, shake, knock, swell, stumble, shield].flat()
+        .flatMap((layer) => (layer.plays === 'fall' ? layer.falls.map(([plays]) => table({ plays })) : table(layer))));
       for (const table of played) if (table) work.push(() => stand.table(table));
       work.push(() => {
         standingOf();
@@ -660,6 +669,7 @@ export const createVoices = (
     lead(note) {
       band.play('lead', { ...sung(note, 1), tune: true });
       band.pad.dip(note.at, note.seconds);
+      stand.hands().yields(note.at);
     },
     memory(note, share) {
       band.play('memory', { ...sung(note, share), alone: share >= ALONE });
@@ -679,7 +689,12 @@ export const createVoices = (
     brush(at, kind, level) {
       band.play(kind, { at, seconds: beat, midi: PLAIN, level, grows: BREATH * beat, steady: kind === 'swell' });
     },
+    jump(at, midi, ground, level) {
+      // Like the tune, it asks nobody's chance: whoever jumps more has the same band.
+      band.play('jump', { at, seconds: FREE, midi, level, first: ground, tune: true, steady: true });
+    },
     cue(at, kind, midi = PLAIN, level = 1) {
+      if (kind === 'stumble') stand.hands().stifle(at);
       band.play(kind, { at, seconds: FREE, midi, level, far: kind === 'found', steady: true });
     },
     answer(at, answer) {

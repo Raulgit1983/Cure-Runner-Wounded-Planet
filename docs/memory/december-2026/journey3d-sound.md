@@ -68,7 +68,9 @@ All under `src/planet3d/audio/`:
   renders each song faster than real time and prints loudness, peaks, tune
   against band, the fall of the player's note, sources and tables. `CHILD=1`
   renders it as a child plays (misses, stumbles, begins again), `PHONE=1` what a
-  small speaker keeps.
+  small speaker keeps. The jumps and the hits of whoever plays are in every
+  render; `MOVES=1` prints only one line for each player, with how they stand
+  against the tune.
 
 Limits the engine keeps: under about 48 sources at once, tables of at most
 12 MB per world, nothing made in the middle of a run, no worklet, no wasm, no
@@ -92,11 +94,106 @@ tune 6 to 14 dB over the band between 500 Hz and 4 kHz.
 
 Bold is over the limit that was wanted. None of them clips.
 
-Sizes, gzip as the build prints them on the joined branch: shared sound chunk
-35.62 kB of 36; planet 21.97, moon 24.40, forest 24.91, Chomper 22.86 of 25
-each; first chunk of the page 16.02. **There is almost no room left in the
-shared chunk, nor in the forest's.** When Raúl has chosen a planet band, taking out the other two gives
+Sizes, gzip as the build prints them, with the jump and the hit in: shared sound
+chunk 36.98 kB of 38 (it was 35.62 of 36; see "El salto y el choque"); planet
+22.04, moon 24.57, forest 24.98, Chomper 22.97 of 25 each; first chunk of the page
+16.02. **There is about 1 kB left in the shared chunk and nothing in the forest's.** When Raúl has chosen a planet band, taking out the other two gives
 room again.
+
+## El salto y el choque
+
+Pedido por Raúl después de jugar en su teléfono: «el salto debería tener su
+instrumento, así como cada vez que choque puede ser un elemento percutivo, un
+brake o un splash de platillos o unas semillas que caen como un chequeré». Para el
+salto señaló la cuíca: «hace como una suerte de grito a la vez que un escape de
+aire, como una U». Y puso la condición: «que se adapte como al tema y a los
+instrumentos, a la banda, a la paleta de instrumentos que está sonando». Son ideas
+suyas para orientar, no una receta.
+
+Antes, el salto pedía en 3D el sonido del juego 2D, tan bajo que casi seguro no se
+oía. Ya no lo pide. El juego 2D conserva el suyo.
+
+| Mundo | Al saltar | Al chocar |
+|---|---|---|
+| Planeta A | una caña que grita | chequeré: la palma en la calabaza y semillas que caen |
+| Planeta B | el fuelle apretado una vez; es el que menos se dobla | el resorte resbala: palanca y cinco tics que se van abriendo |
+| Planeta C | un tono electrónico limpio, el que más se dobla | un break de piel y madera que acaba en un platillo pequeño |
+| Luna | el borde de un vaso frotado, con aire | un splash fino y escobillas |
+| Bosque | piel y tronco, lo más cercano a la cuíca | un break de piel y madera, y unas pocas semillas |
+| Chomper | caña grave y trompa, lo más oscuro | una ola suave: piel, escobilla, semillas |
+| Canción final y reunión | nada | nada |
+
+**El grito** (`cry`, en `percussion.ts`) dura entre 0,16 y 0,33 s desde el suelo y
+entre 0,08 y 0,19 s en el aire: baja
+hasta su nota, gira y vuelve a subir, por una boca que se abre entre 540 y
+1200 Hz, con aire que escapa en cada roce. Gira en una voz del acorde que suena en
+ese momento, la misma que sostiene el colchón. En el aire solo sube, siempre más
+alto que el salto anterior. No se queda en una altura el tiempo de una nota. Sale
+en cuanto se toca, nunca espera al pulso.
+
+**El choque** (`fall`) es una lista de golpes de manos que la banda ya tenía; lo
+único nuevo es el platillo (`splash`). Todos empiezan antes de 0,4 s. Sustituye a
+los tres saltitos de madera que antes eran iguales en todos los mundos.
+
+**Modales.** Nunca suenan dos gritos: el nuevo cierra el anterior en unos 12 ms.
+Primero la nota, luego el choque, luego el salto: junto a una nota de la melodía
+(o hasta 0,1 s después de que empiece) el grito baja 6 dB, y un choque lo calla.
+Si se salta muchas veces seguidas baja hasta el 60 % y se recupera al parar.
+También baja al 60 % mientras el mundo contesta o donde hay un silencio escrito.
+Saltar no gasta el azar de la banda: con 0 o con 200 saltos, lo demás suena igual.
+
+**Medido** el 2026-12-26, antes → después, con `MOVES=1 CHILD=1`. «Melodía sobre
+banda» es la mediana entre 500 Hz y 4 kHz con saltos y choques dentro; es una
+medida nueva y no se compara con la columna de la tabla de arriba. Salto (0,2 s) y
+choque (0,5 s) van en dB contra una nota de la melodía, en la misma zona.
+
+| | LUFS | pico dBTP | fuentes | tablas MB | melodía sobre banda | salto | choque |
+|---|---|---|---|---|---|---|---|
+| A, perfecto | −19,4 → −19,4 | −4,1 → −4,1 | 45 → 45 | 10,00 → 9,99 | 8,5 → 8,5 | −15,2 | – |
+| A, niño | −20,6 → −20,6 | −3,3 → −3,6 | 47 → 47 | igual | 8,7 → 8,5 | −17,6 | −14,4 → −19,3 |
+| B, perfecto | −19,5 → −19,5 | −1,8 → −1,8 | 42 → 42 | 7,75 → 7,73 | 7,9 → 7,9 | −18,4 | – |
+| B, niño | −20,6 → −20,6 | −2,2 → −2,2 | 42 → 42 | igual | 8,8 → 8,5 | −20,7 | −10,5 → −12,1 |
+| C, perfecto | −19,5 → −19,5 | −1,8 → −1,8 | 46 → 46 | 8,56 → 8,65 | 8,8 → 8,6 | −16,6 | – |
+| C, niño | −20,4 → −20,4 | −1,7 → −1,7 | 46 → 46 | igual | 12,0 → 11,1 | −18,7 | −13,0 → −16,1 |
+| Luna, perfecto | −19,6 → −19,6 | −3,2 → −3,2 | 39 → 39 | 9,14 → 9,25 | 11,4 → 11,2 | −15,5 | – |
+| Luna, niño | −20,5 → −20,6 | −3,9 → −3,9 | 39 → 39 | igual | 14,0 → 12,9 | −19,5 | −12,2 → −16,1 |
+| Bosque, perfecto | −19,5 → −19,5 | −3,5 → −3,5 | 46 → 46 | 6,62 → 6,60 | 12,1 → 12,0 | −16,9 | – |
+| Bosque, niño | −20,7 → −20,7 | −4,1 → −4,1 | 46 → 46 | igual | 13,2 → 12,7 | −20,6 | −15,3 → −16,6 |
+| Chomper, perfecto | −19,6 → −19,6 | −3,4 → −3,4 | 42 → 42 | 11,09 → 11,09 | 8,9 → 8,9 | −14,6 | – |
+| Chomper, niño | −19,9 → −20,0 | −3,5 → −3,5 | 41 → 41 | igual | 8,8 → 8,8 | −14,4 | −13,5 → −15,6 |
+
+El niño salta entre 119 y 134 veces en cada mundo de carrera; quien juega perfecto,
+de 13 a 19. En el instante de cada salto la melodía queda más justa: en la partida
+perfecta baja de 8,5 a 6,2 dB sobre la banda en la luna, el caso más ajustado. En la
+banda B bajaba de 9,2 a 4,8, por debajo de los 6 dB que se piden; por eso su grito
+quedó 3 dB más bajo que en el diseño (`level` 0,056) y ahora mide 7,1 (7,4 con el
+niño). Las filas de B de la tabla ya llevan ese nivel. Con otros niños por mundo el
+pico sube como mucho 0,1 dB en alguna partida (una del bosque, −3,3 → −3,2; una de la
+luna, 0,03 dB) y nunca en B ni en C. Uno de los del planeta A llega a 49 fuentes a la
+vez, igual que antes del cambio.
+
+**Lo que dos revisores midieron y leyeron por su cuenta.** Los números de arriba
+salieron iguales con sus propios filtros. Sus avisos, para el oído de Raúl: en el
+planeta A y en la luna el choque puede quedar escondido en el altavoz de un teléfono
+(está 3 dB más lejos de lo demás que el tropiezo de antes); si no se nota, subir
+`level` de `stumble` 3 dB en esos dos y volver a medir. En la luna el grito es el más
+cercano a la melodía. Lo demás fueron pruebas que faltaban (que el grito suene en la
+altura pedida, que en el aire sea otro grito, que el choque caiga golpe a golpe, que
+se cierre sin clic, que la tabla dibuje de verdad una U) y están añadidas; y las
+tablas del salto se preparan ahora las primeras, porque saltar es lo primero que hace
+un niño.
+
+**Peso.** El trozo compartido del sonido pasa de 35,62 a 36,98 kB y su límite de 36
+a 38, porque ya no cabía nada y esto es un instrumento nuevo con su paleta en los
+seis mundos. Los trozos de los mundos no crecen.
+
+**Nadie lo ha oído.** Que parezca una cuíca, que no canse y que el choque no suene a
+castigo son conjeturas que decide Raúl jugando. Tampoco se ha probado en un teléfono.
+
+**Si cansa o molesta:** primero bajar `level` en `jump` (o en `stumble`) de la paleta
+de ese mundo, unos 3 dB, es decir, multiplicar por 0,7. Si lo que sobra es el gesto,
+reducir `bend`. Para que se esconda más al repetirse, bajar `LEAST` en
+`percussion.ts`.
 
 ## What the two reviewers found, and what became of it
 
@@ -149,6 +246,8 @@ Se juzga jugando; estas son las preguntas que solo tu oído puede contestar.
 - **Canción final.** Pasan los cuatro mundos, dos compases cada uno, y después
   todos acompañan la melodía del planeta. Al callar la banda queda el borde de
   un vaso: ¿es un final o sobra?
+- **Salto y choque.** Cuando saltas muchas veces seguidas, ¿el gritito te acompaña o
+  te cansa? Al chocar, ¿algún mundo te suena a castigo o fuera de su banda?
 - En el altavoz del teléfono, según las medidas, se pierden algunos tiempos del
   tambor en las respuestas y la melodía de la luna pierde cuerpo.
 

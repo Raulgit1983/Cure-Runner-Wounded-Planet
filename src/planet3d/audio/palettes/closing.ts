@@ -75,7 +75,7 @@ const SEATS = { lead: 4, memory: 1, bass: 2, figure: 1, bell: 1, heart: 2, shake
 /** ms: what a visitor strikes does not stand in the way of the next one. */
 const RINGS = 900;
 /** Nobody is asked for these when the encounter is over. */
-const NOBODY = { stumble: [], shield: [], found: [], beds: [] } as const;
+const NOBODY = { jump: [], stumble: [], shield: [], found: [], beds: [] } as const;
 
 /** Of all who blow, only the tune is close enough for its breath to be heard. */
 const first = (layers: readonly Layer[], seats: number, close = 0): Layer[] =>

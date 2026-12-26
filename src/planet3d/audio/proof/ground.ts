@@ -133,7 +133,7 @@ export const scenes: Record<string, Scene> = {
   brush: { seconds: 4.3, build: ({ drums }, out) => { for (let i = 0; i < 10; i += 1) drums.brush(out, 0.1 + i * 0.4, 0.3); } },
   knock: { seconds: 4.3, build: ({ drums }, out) => { for (let i = 0; i < 10; i += 1) drums.knock(out, 0.1 + i * 0.4, 0.3); } },
   swell: { seconds: 5, build: ({ drums }, out) => { drums.swell(out, 1, 0.3, BEAT); drums.swell(out, 3, 0.3, BEAT * 2); drums.swell(out, 4.5, 0.3, 0.4); } },
-  stumble: { seconds: 1, build: ({ drums }, out) => drums.stumble(out, 0.1, 0.3) },
+  splash: { seconds: 1, build: ({ drums }, out) => drums.splash(out, 0.1, 0.3) },
   shield: { seconds: 1.4, build: dry(0.3) },
   sub: { seconds: 7, build: ({ kit }, out) => [28, 31, 36, 41, 47].forEach((midi, i) => createSub(kit)(out, { at: 0.1 + i * 1.3, seconds: i === 4 ? 0.25 : 1, midi, level: 0.3 })) },
   // For the ear: the white keys from E to E, then the four chords of the first planet.
