@@ -37,7 +37,7 @@ export const forest: Palette = {
       body: { rest: 0.55, settle: 150, attack: 62, trembles: 500, bright: [14, 8] },
       breath: { through: [2100, 0.8], peak: 0.16, shape: [14, 140, 0.22, 50] }, send: { room: 0.12 }
     },
-    // Bowed wood an octave above it, later to speak: the drone gets up and sings.
+    // A bowed string an octave above it, later to speak.
     { plays: 'cello', only: 'alone', level: 0.073, pan: 0.4, force: 0.45, dark: [2000, 3200], light: [[0.2, 0.7], [0.7, 1]], body: { rest: 0.75, settle: 200, attack: 95, trembles: 500 }, send: { room: 0.12 } },
     // The pad of a key closes a hole: a small thud and a touch of air.
     { plays: 'tones', only: 'alone', hertz: 610, level: 0.06, pan: -0.25, tones: [[1, 0.3, 1.5, 26], [1.62, 0.16, 1, 16]] }
