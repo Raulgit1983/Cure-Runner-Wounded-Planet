@@ -26,11 +26,12 @@ interface Visit {
   without?: ReadonlyArray<'figure' | 'bell' | 'shake' | 'knock'>;
 }
 export const VISITS: Readonly<Record<ChapterId, Visit>> = {
-  'wounded-planet': { light: 0.35, trim: 0, bells: -4, without: ['shake', 'knock'] },
+  // Lit enough for whoever joins its tune an octave above: the reed alone, in the dark, is too near the forest's.
+  'wounded-planet': { light: 0.72, trim: -0.8, bells: -4, without: ['shake', 'knock'] },
   // Its highest glass is kept for the last part.
-  'moonlight-mountain': { light: 0.45, trim: 0.5, bells: -2 },
-  'black-forest': { light: 0.7, trim: 0.3, bells: -6 },
-  chomper: { light: 1, trim: -1.3, bells: 0 }
+  'moonlight-mountain': { light: 0.45, trim: -0.3, bells: -2 },
+  'black-forest': { light: 0.7, trim: -0.5, bells: -6 },
+  chomper: { light: 1, trim: -2.9, bells: 0 }
 };
 /** dB for one of the three bands of the planet alone, on the way and at home: what is struck is taller than it sounds. */
 const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart, number>>>> = {
@@ -44,8 +45,8 @@ const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart, number>>>> = {
  */
 export const HOME: { light: number; trim: number; guests: Readonly<Record<'memory' | 'figure' | 'bell', readonly [world: ChapterId, dB: number]>> } = {
   light: 1,
-  trim: 0.4,
-  guests: { memory: ['chomper', 0], figure: ['black-forest', 0], bell: ['moonlight-mountain', -8] }
+  trim: -0.4,
+  guests: { memory: ['chomper', -0.8], figure: ['black-forest', 0], bell: ['moonlight-mountain', -11] }
 };
 
 /** What holds the chords on the way, for every world alike: it costs no tables. A bow joins it for the last part. */
@@ -56,10 +57,13 @@ const ARRIVAL: readonly PadLayer[] = [
   { ...ROAD[0], level: 0.2, tone: [240, 950, 1.3] },
   { plays: 'cello', voices: [0], level: 0.055, pan: -0.25, force: 0.3, dark: 900, body: { rest: 0.75, settle: 250, attack: 140 }, send: { room: 0.1 } }
 ];
-/** Everybody stops with the last note, and a bar of glass is still moving, very high, in a big room. */
+/** Everybody stops with the last note, and the rim of a glass, which had grown under it, is still turning in a big room. */
 const EXIT: Exit = {
-  layer: { plays: 'vibraphone', level: 0.13, octave: 1, rings: 4000, pan: 0.1, force: 0.35, motor: [3.1, 0.25], send: { hall: 0.3 } },
-  after: 1200,
+  layer: {
+    plays: 'organ', level: 0.03, octave: 1, pan: 0.1, partials: [1, 0.05], breath: false,
+    body: { rest: 0.4, settle: 1400, attack: 1500, trembles: false }, send: { hall: 0.4 }
+  },
+  after: 1800,
   cuts: true
 };
 
