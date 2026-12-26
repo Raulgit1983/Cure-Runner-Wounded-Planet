@@ -22,7 +22,8 @@ import { PARTS, type Mix, type Part } from '../voices';
 export const RATE = 44100;
 const PICTURES = 30;
 /** The first beat is one bar in; the clock of the proof starts with the run. */
-const TAIL_SECONDS = 4;
+/** Beats after the last note: the heart goes on, and its last beat is not cut while it still rings. */
+const TAIL_BEATS = 7.9;
 
 export interface Written extends Sounding {
   /** Seconds from the start of the sound file where it should begin. */
@@ -48,6 +49,8 @@ export interface Performance {
   memory: Written[];
   stretches: Stretch[];
   finaleAt: number;
+  /** Where the clock of the song is: a stumble slows it down for a moment. */
+  readonly beats?: number;
   /** What happened to whoever was playing. */
   story: { heads: number; caught: number; stumbles: number; shields: number; laps: number };
 }
@@ -69,7 +72,7 @@ const STARTS_OVER = { entry: 6, beat: 3.3 };
 /** The game takes this long to be ready for a new lap. */
 const RETURNING = 0.4;
 
-const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Performance => {
+export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Performance => {
   const score = songs[id];
   let memory = createSongMemory(score);
   let model = createRunModel({ score, lights });
@@ -96,6 +99,8 @@ const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Perfo
   };
   /** As the menu does it: silence, a new run from where the ground stands, and in a moment it begins. */
   const startOver = () => {
+    // The pause, and then the button in it: that run is over, and nothing of it is taken up again.
+    music.quiet();
     music.quiet();
     story.laps += 1;
     model = createRunModel({ score, lights, startBeats: beats });
@@ -137,6 +142,9 @@ const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Perfo
     },
     story,
     finaleAt: Number.POSITIVE_INFINITY,
+    get beats() {
+      return beats;
+    },
     step() {
       if (!begun) begin();
       time += FIXED_STEP;
@@ -186,7 +194,7 @@ const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Perfo
           music.cue('found');
           self.finaleAt = secondsOf(start);
           const last = ending[ending.length - 1];
-          self.seconds = secondsOf(start + last.beat + last.beats) + TAIL_SECONDS;
+          self.seconds = secondsOf(start + last.beat + last.beats + TAIL_BEATS);
           for (const { from, phrase, score: world } of endingOf(score)) {
             const to = secondsOf(start + from + phraseBeats(world));
             stretches.push({ name: 'end', from: secondsOf(start + from), to, answering: false, open: false });
@@ -252,7 +260,7 @@ const encounterOf = (music: Music): Performance => {
         music.finale(start, ending);
         self.finaleAt = secondsOf(start);
         const last = ending[ending.length - 1];
-        self.seconds = secondsOf(start + last.beat + last.beats) + TAIL_SECONDS;
+        self.seconds = secondsOf(start + last.beat + last.beats + TAIL_BEATS);
         for (const note of ending) {
           lead.push({ ...note, beat: start + note.beat, from: secondsOf(start + note.beat), value: valueOf(note.beats) });
         }

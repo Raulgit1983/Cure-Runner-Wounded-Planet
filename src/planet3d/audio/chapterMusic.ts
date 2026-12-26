@@ -113,6 +113,11 @@ export const createChapterMusic = (
   /** The last note he sang: a pause in the middle of it does not take it away. */
   let singing: Waiting | null = null;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
+  /**
+   * A stumble slows the clock down for less than a second. A value asked for in
+   * that moment is still what the song says it is: it does not grow with it.
+   */
+  const lasting = (beats: number) => beats * Math.min(beatSeconds, 60 / score.bpm);
 
   // The world's own notes first; then the first phrase of each world that visits the ending.
   const home = parts[parts.length - 1];
@@ -145,7 +150,7 @@ export const createChapterMusic = (
     const heads = place?.phrase.notes ?? [];
     const begins = place !== null && place.at < heads[0].at + 0.01;
     const ends = place !== null && place.at > heads[heads.length - 1].at - 0.01;
-    const sung = { at: at(beat), seconds: beats * beatSeconds, midi, accent, begins, ends };
+    const sung = { at: at(beat), seconds: lasting(beats), midi, accent, begins, ends };
     if (voice === 'lead') {
       singing = note;
       voices.lead(sung);
@@ -253,10 +258,10 @@ export const createChapterMusic = (
 
     // Whatever rings is damped where a silence is written.
     const silence = Math.min(...phrase.rests.filter((rest) => rest > inside)) - inside;
-    const most = Number.isFinite(silence) ? silence * beatSeconds : undefined;
+    const most = Number.isFinite(silence) ? lasting(silence) : undefined;
     for (const stroke of strokesAt(place, players, light)) {
       if (stroke.role === 'heart') voices.heart(start, stroke.level);
-      else if (stroke.role === 'bass') voices.bass(start, stroke.beats * beatSeconds, stroke.midi, inside % written.meter === 0);
+      else if (stroke.role === 'bass') voices.bass(start, lasting(stroke.beats), stroke.midi, inside % written.meter === 0);
       else if (stroke.role === 'figure') voices.figure(start, stroke.midi, most);
       else if (stroke.role === 'bell') voices.bell(start, stroke.midi, 0.8, stroke.far, most);
       else voices.brush(start, stroke.role, stroke.level);
@@ -268,14 +273,14 @@ export const createChapterMusic = (
         // One silence after another is one long silence.
         let beats = 1;
         while (isRest(phrase, inside + beats)) beats += 1;
-        if (!inside || !isRest(phrase, inside - 1)) voices.rest(start, beats * beatSeconds);
+        if (!inside || !isRest(phrase, inside - 1)) voices.rest(start, lasting(beats));
       }
     } else if (plays(written, players, 'pad')) {
       const chord = chordAt(written, phrase, inside);
       const chordStart = beat - (inside - chord.from);
       if (padChord !== chordStart) {
         const left = Math.min(chord.to - inside, untilRest(written, phrase, inside));
-        voices.pad.chord(start, voicingOf(written, chord.degree).pad, left * beatSeconds);
+        voices.pad.chord(start, voicingOf(written, chord.degree).pad, lasting(left));
       }
       padChord = chordStart;
       if (!padOpen) voices.pad.open(start);

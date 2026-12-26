@@ -10,6 +10,7 @@ import { fourSongs } from '../scores/fourSongs';
 import { pitchesOf } from './arrangement';
 import { createChapterMusic, ENGINE_DELAY } from './chapterMusic';
 import { FakeContext, loudness, type Asked } from './fakeContext';
+import { runOf } from './proof/render';
 
 // The real band plays; what it is asked for is written down beside it.
 vi.mock('./voices', async (original) => {
@@ -116,7 +117,8 @@ describe.each(runs)('the sound of %s %s', (id, variant) => {
       expect(Math.max(...starts)).toBeLessThan(from + 0.001);
       const peak = Math.max(...[0.01, 0.02, 0.04, 0.06].map((after) => heard(sound, from + after)));
       const last = heard(sound, to - Math.min(0.045, (to - from) * 0.13));
-      expect(last).toBeGreaterThan(peak * 0.1);
+      // The written end has to be heard: the last moment of a value is what a child counts.
+      expect(last).toBeGreaterThan(peak * (variant ? 0.13 : 0.1));
       if (to - from > 0.9) {
         expect(heard(sound, from + 0.4)).toBeLessThan(peak * 0.7);
         expect(last).toBeGreaterThan(heard(sound, from + (to - from) * 0.7) * 0.8);
@@ -234,7 +236,80 @@ describe('three bands for one planet', () => {
     expect(a.length).toBeGreaterThan(1000);
     expect(b).toEqual(a);
     expect(c).toEqual(a);
+    // Tune, answers, chords, figure, bells and ending: C, D, E, G and A.
+    const sounding = a.flatMap(({ midi, midis = [] }) => (midi === undefined ? midis : [midi]));
+    expect(new Set(sounding.map((midi) => midi % 12))).toEqual(new Set([0, 2, 4, 7, 9]));
   }, 30000);
+});
+
+describe.each(['a', 'b', 'c'])('the planet as a child plays it, with band %s', (variant) => {
+  // He misses a third, trips, and begins again in the middle of a phrase.
+  const score = songs['wounded-planet'];
+  const context = new FakeContext();
+  const music = createChapterMusic(score, context.asContext, context.out, { variant });
+  const song = runOf('wounded-planet', music, 'child');
+  /** When the clock of the song passed every beat, slow moments and all. */
+  const clock: Array<{ time: number; beats: number }> = [];
+  for (let picture = 0; !(picture / 30 > song.seconds); picture += 1) {
+    if (picture) for (let step = 0; step < 2; step += 1) song.step();
+    context.goTo(picture / 30);
+    song.frame(picture / 30);
+    clock.push({ time: picture / 30, beats: song.beats ?? 0 });
+  }
+  music.dispose();
+  /** A beat passes once in each run; he begins again only once and the beats go on from there. */
+  const passes = (beat: number) => {
+    const next = clock.findIndex(({ beats }) => beats >= beat);
+    const [a, b] = [clock[next - 1], clock[next]];
+    return a.time + ((b.time - a.time) * (beat - a.beats)) / (b.beats - a.beats) - ENGINE_DELAY;
+  };
+  const lead = inOrder(all(context, 'lead'));
+  const { lead: taken, story, stretches } = song;
+
+  it('has something of everything', () => {
+    expect(story.laps).toBe(2);
+    expect(story.stumbles).toBeGreaterThan(0);
+    expect(story.caught).toBeLessThan(story.heads * 0.8);
+    expect(clock.some(({ beats }, index) => index > 0 && beats - clock[index - 1].beats < score.bpm / 60 / 30 - 0.01)).toBe(true);
+  });
+
+  it('sounds what he caught and nothing else, each note until its written end and no longer', () => {
+    expect(lead.map(({ midi }) => midi)).toEqual(taken.map(({ midi }) => midi));
+    lead.forEach(({ at, seconds = 0, sources }, index) => {
+      const { beat, beats } = taken[index];
+      expect(Math.abs(at - passes(beat))).toBeLessThan(0.03);
+      const end = passes(beat + beats);
+      expect(at + seconds, `the note on beat ${beat}`).toBeLessThan(end + 0.06);
+      // What he trips over while it sounds could not be known.
+      expect(at + seconds).toBeGreaterThan(end - 0.3);
+      for (const source of sources) expect(source.endsAt).toBeLessThan(at + seconds + 0.08);
+    });
+    // So where he missed one there is silence in the tune, or the end of the note before.
+    const starts = taken.map(({ beat }) => beat);
+    expect(new Set(starts).size).toBe(starts.length);
+  });
+
+  it('answers with one whole phrase he kept, or leaves the place open', () => {
+    const answers = stretches.filter(({ answering }) => answering);
+    expect(answers.length).toBeGreaterThan(1);
+    expect(answers.some(({ open }) => !open)).toBe(true);
+    const phrases = Object.values(score.phrases).map(({ notes }) => notes.map((one) => midiOf(score, one.step)).join(' '));
+    const sung = all(context, 'memory').filter(({ level = 0 }) => level > 2.5);
+    let count = 0;
+    for (const { from, to, open } of answers) {
+      const inside = inOrder(sung.filter(({ at }) => at > from - 0.1 && at < to - 0.1)).map(({ midi }) => midi);
+      count += inside.length;
+      if (open) expect(inside).toEqual([]);
+      else expect(phrases).toContain(inside.join(' '));
+    }
+    expect(count).toBe(sung.length);
+  });
+
+  it('has every value that began in time gone when its phrase says silence, bass and pad too', () => {
+    const slowest = 60 / score.bpm;
+    for (const { seconds = 0 } of all(context, 'bass')) expect(seconds).toBeLessThan(4 * slowest + 1e-6);
+    for (const { kind, seconds = 0 } of all(context, 'pad')) if (kind === 'chord') expect(seconds).toBeLessThan(8 * slowest + 1e-6);
+  });
 });
 
 describe('a band that is ready', () => {

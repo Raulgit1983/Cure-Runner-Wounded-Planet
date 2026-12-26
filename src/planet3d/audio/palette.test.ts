@@ -17,7 +17,7 @@ const ROLES: readonly Role[] = [
 const pitched = (layer: { plays: string }) => isHeld(layer) || isStruck(layer) || layer.plays === 'tones';
 const near = (layer: { pan?: number }, most: number) => Math.abs(layer.pan ?? 0) <= most;
 
-describe.each(palettes)('the palette of %s', (_name, palette) => {
+describe.each(palettes)('the palette of %s', (name, palette) => {
   const layers = [
     ...ROLES.flatMap((role) => palette[role].map((layer): [Role, Layer] => [role, layer])),
     ...(palette.exit ? [['found', palette.exit.layer] as [Role, Layer]] : [])
@@ -59,6 +59,26 @@ describe.each(palettes)('the palette of %s', (_name, palette) => {
       expect(layer.keys).toBeUndefined();
       expect(near(layer, 0.15)).toBe(true);
       expect(layer.octave ?? 0).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('writes nothing that is not on the page: no strike, no pitch of its own', () => {
+    // An echo after every note of the tune is a value nobody wrote. After a phrase it is a place.
+    const allowed = name.startsWith('planet') ? ['end'] : ['end', 'long'];
+    for (const { send = {} } of palette.lead) if (send.echo || send.far) expect(allowed).toContain(send.when);
+    for (const [role, layer] of layers) {
+      // A second step behind the beat belongs to the hands of the works; the only one with a pitch is known by name.
+      if (layer.after && role !== 'shake') expect([role, layer.plays, layer.octave, layer.answers]).toEqual(['figure', 'tones', 1, -24]);
+      // Whatever rings long enough to have a pitch is the note or its octaves, a hair apart at most.
+      if (layer.plays !== 'tones' || layer.hertz) continue;
+      for (const [ratio, , , end] of layer.tones) if (end > 100) expect(Math.min(...[1, 2, 4].map((whole) => Math.abs(ratio / whole - 1))), `${role}: ${ratio}`).toBeLessThan(0.01);
+    }
+    // And the octaves of the tune stay under it, in every light.
+    const own = palette.lead.filter(({ octave = 0 }) => octave === 0);
+    const above = palette.lead.filter(({ octave = 0 }) => octave > 0);
+    for (const light of [0, 0.3, 0.6, 1]) {
+      const loudest = (group: readonly Layer[]) => Math.max(0, ...group.map((layer) => layer.level * shareAt(layer.light, light)));
+      expect(loudest(above)).toBeLessThan(loudest(own) / 2);
     }
   });
 

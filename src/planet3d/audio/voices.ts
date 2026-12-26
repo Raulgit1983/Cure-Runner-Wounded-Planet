@@ -15,6 +15,7 @@ import {
 import { createPercussion, type DrumPart, type Percussion, type Table } from './instruments/percussion';
 import { seeded } from './instruments/seeded';
 import { createCello, createHarp, createPizzicato, createStringEnsemble } from './instruments/strings';
+import { createComb, createPin, createWorks, type Work, type Works } from './instruments/works';
 import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass, type Reed } from './instruments/winds';
 import {
   isHeld,
@@ -173,7 +174,8 @@ const SOFT = 0.4;
 const reedOf = ({ partials, force }: { partials?: readonly number[]; force?: HeldLayer['force'] }): Reed =>
   ({ partials, plain: force !== undefined && Math.max(...[force].flat() as number[]) <= SOFT });
 /** Which tables a hand plays from. */
-const TABLES: Record<HandLayer['plays'], Table> = {
+const TABLES: Record<HandLayer['plays'], Table | Work> = {
+  tick: 'tick', lever: 'lever', key: 'key',
   frameDrum: 'all', drumLow: 'low', drumSkin: 'skin', shaker: 'shake', brush: 'brush', knock: 'knock', swell: 'swell', stumble: 'stumble', bubble: 'shield'
 };
 
@@ -209,8 +211,16 @@ const createStand = (kit: InstrumentKit) => {
   };
   let hands: Percussion | null = null;
   const handsOf = () => (hands ??= createPercussion(kit));
+  let works: Works | null = null;
+  const worksOf = () => (works ??= createWorks(kit));
   return {
     hands: handsOf,
+    works: worksOf,
+    /** Computes one of the tables of either. */
+    table(name: Table | Work) {
+      if (name === 'tick' || name === 'lever' || name === 'key') worksOf().steps[name]();
+      else handsOf().steps[name]();
+    },
     /** Whoever blows or bows has his own breath: a new one for each layer. */
     held(name: HeldLayer['plays'], reed: Reed = {}): Prepared {
       switch (name) {
@@ -236,6 +246,8 @@ const createStand = (kit: InstrumentKit) => {
         case 'pizzicato': return once(plays, () => createPizzicato(kit));
         case 'harp': return once(plays, () => createHarp(kit));
         case 'piano': return once(plays, () => createFeltPiano(kit));
+        case 'comb': return once(plays, () => createComb(kit));
+        case 'pin': return once(plays, () => createPin(kit));
       }
     }
   };
@@ -285,25 +297,29 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     }
   };
   /** A puff of the one noise everybody shares. */
-  const air = ({ air: [hertz, q, gain, attack, end] }: Extract<Layer, { plays: 'air' }>): Instrument => (to, { at, seconds, level }) => {
-    const start = kit.soon(at);
-    const lasts = Math.max(0.012, Math.min(end / 1000, seconds * LONGEST_PUFF));
-    const source = context.createBufferSource();
-    const band = context.createBiquadFilter();
-    const envelope = context.createGain();
-    source.buffer = kit.noise;
-    source.loop = true;
-    // The noise always starts at its beginning: another speed is another breath.
-    source.playbackRate.value = 1 + 0.18 * next();
-    band.type = 'bandpass';
-    band.frequency.value = hertz;
-    band.Q.value = q;
-    const top = level * gain;
-    envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(top, start + Math.min(attack / 1000, lasts * 0.5));
-    envelope.gain.exponentialRampToValueAtTime(top * GONE, start + lasts);
-    source.connect(band).connect(envelope).connect(to);
-    kit.run(source, start, start + lasts + 0.01, [band, envelope]);
+  const air = ({ air: [hertz, q, gain, attack, end] }: Extract<Layer, { plays: 'air' }>): Instrument => {
+    // Its own chance: a tune with air in it, caught or missed, does not move the hands of the band.
+    const breaths = seeded(Math.round(hertz));
+    return (to, { at, seconds, level }) => {
+      const start = kit.soon(at);
+      const lasts = Math.max(0.012, Math.min(end / 1000, seconds * LONGEST_PUFF));
+      const source = context.createBufferSource();
+      const band = context.createBiquadFilter();
+      const envelope = context.createGain();
+      source.buffer = kit.noise;
+      source.loop = true;
+      // The noise always starts at its beginning: another speed is another breath.
+      source.playbackRate.value = 1 + 0.18 * breaths();
+      band.type = 'bandpass';
+      band.frequency.value = hertz;
+      band.Q.value = q;
+      const top = level * gain;
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(top, start + Math.min(attack / 1000, lasts * 0.5));
+      envelope.gain.exponentialRampToValueAtTime(top * GONE, start + lasts);
+      source.connect(band).connect(envelope).connect(to);
+      kit.run(source, start, start + lasts + 0.01, [band, envelope]);
+    };
   };
   /**
    * A finger on what still rings: the note goes through a volume of its own.
@@ -326,6 +342,8 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     };
   };
   const hand = ({ plays }: HandLayer) => (to: AudioNode, at: number, level: number, { grows = 1, level: firm }: Call) => {
+    if (plays === 'tick' || plays === 'lever') return stand.works()[plays](to, at, level);
+    if (plays === 'key') return stand.works().key(to, at, level, grows);
     const hands = stand.hands();
     const drum: DrumPart | null = plays === 'frameDrum' ? 'all' : plays === 'drumLow' ? 'low' : plays === 'drumSkin' ? 'skin' : null;
     if (drum) hands.heart(to, at, level, firm, drum);
@@ -572,7 +590,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
         });
       }
       const played = new Set([heart, shake, knock, swell, stumble, shield].flat().map(({ plays }) => TABLES[plays as HandLayer['plays']]));
-      for (const table of played) if (table) work.push(stand.hands().steps[table]);
+      for (const table of played) if (table) work.push(() => stand.table(table));
       work.push(() => {
         standingOf();
       });

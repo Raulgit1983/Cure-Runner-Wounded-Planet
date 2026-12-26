@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateSymbolPlayer, SymbolId } from '../contracts';
 import { symbols } from '../game/notation';
-import { FakeContext } from './fakeContext';
+import { FakeContext, loudness } from './fakeContext';
 import { createSymbolPlayer, headsInBar, soundsInBar } from './symbolPlayer';
 
 vi.mock('./voices', async (original) => {
@@ -30,7 +30,7 @@ describe('the bar of the symbols page', () => {
   });
 });
 
-describe('playing a symbol', () => {
+describe.each(['', 'a', 'b', 'c'])('playing a symbol, ?banda=%s', (variant) => {
   let context: FakeContext;
   let from = 0;
   /** Lets both clocks run, a few milliseconds at a time. */
@@ -41,11 +41,13 @@ describe('playing a symbol', () => {
     }
   };
   beforeEach(() => {
+    vi.stubGlobal('location', { search: variant && `?banda=${variant}` });
     vi.useFakeTimers();
     context = new FakeContext();
     from = context.currentTime - performance.now() / 1000;
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
   const play = (symbol: SymbolId) => {
@@ -70,7 +72,23 @@ describe('playing a symbol', () => {
       const zero = lead[0].at;
       for (const { step, at } of seen) expect(Math.abs(at - (zero + step * STEP))).toBeLessThan(0.006);
       expect(lead).toHaveLength(soundsInBar(symbol).length);
-      soundsInBar(symbol).forEach(({ at }, index) => expect(lead[index].at).toBeCloseTo(zero + at * 4 * STEP, 6));
+      soundsInBar(symbol).forEach(({ at, beats }, index) => {
+        expect(lead[index].at).toBeCloseTo(zero + at * 4 * STEP, 6);
+        expect(lead[index].seconds).toBeCloseTo((beats * 60) / 88, 6);
+      });
+    }
+  });
+
+  it('holds a long value until it is over', () => {
+    for (const [symbol, beats] of [['h', 2], ['w', 4]] as const) {
+      context = new FakeContext();
+      from = -performance.now() / 1000;
+      play(symbol);
+      const [{ at, sources }] = leadOf(context);
+      const heard = (beat: number) => Math.max(...sources.map((source) => loudness(source, at + (beat * 60) / 88)));
+      const strike = Math.max(...[0.01, 0.02, 0.04, 0.06].map((beat) => heard(beat)));
+      expect(heard(beats * 0.8)).toBeGreaterThan(strike * 0.14);
+      expect(heard(beats)).toBeLessThan(strike * 0.05);
     }
   });
 
