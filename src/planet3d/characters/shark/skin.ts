@@ -80,6 +80,8 @@ export type Border = (p: Vector3) => number;
  */
 export const paintBody = (builder: ToyBuilder, cells: number, borders: readonly Border[], colours: readonly string[]) => {
   const paints = colours.map((colour) => new Color(colour));
+  /** What he has white gives off a little light, or the pencil turns it grey. */
+  const bright = paints.map(({ r, g, b }) => (Math.min(r, g, b) > 0.85 ? 1 : 0));
   const known = new Map<string, number>();
   const put = (toward: Vector3, paint: number) => {
     const key = `${paint}|${toward.toArray().map((v) => Math.round(v * 1e4)).join()}`;
@@ -87,7 +89,9 @@ export const paintBody = (builder: ToyBuilder, cells: number, borders: readonly 
     if (id === undefined) {
       const at = skinAt(toward);
       // Pencil strokes run round him from the nose to the tail.
+      builder.glow = bright[paint];
       id = builder.vertex(at, facingAt(toward), paints[paint], [at.z, Math.atan2(at.x, at.y) * 0.4]);
+      builder.glow = 0;
       known.set(key, id);
     }
     return id;
