@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHOMPER_RULES as R, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
-import { GRACE_SECONDS } from '../../game/runModel';
+import { GRACE_SECONDS as WORLD_GRACE_SECONDS } from '../../game/runModel';
 import { createCueBot } from './bot';
-import { createFight, type Fight } from './fight';
+import { createFight, GRACE_SECONDS, type Fight } from './fight';
 
 const STEP = 1 / 60;
 const play = (fight: Fight, until: (s: ChomperSnapshot) => boolean, bot = true) => {
@@ -60,6 +60,10 @@ describe('back from a pause', () => {
     }
     return { time, end: fight.snapshot(), guarded: fight.guarded };
   };
+
+  it('lasts as long as in the worlds', () => {
+    expect(GRACE_SECONDS).toBe(WORLD_GRACE_SECONDS);
+  });
 
   it('nothing hits him in the first moment, wherever in a danger he stopped', () => {
     for (const cycle of [0, 1, 2]) {

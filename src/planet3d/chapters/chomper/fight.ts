@@ -1,5 +1,4 @@
 import { CHOMPER_RULES as R, ChomperEncounter, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
-import { GRACE_SECONDS } from '../../game/runModel';
 
 /**
  * One try at the encounter: the 2D game's rules as they are, and the notes that
@@ -11,6 +10,8 @@ export type Fight = Pick<ChomperEncounter, 'start' | 'jump' | 'advance' | 'setPa
   readonly guarded: boolean;
 };
 
+/** As long as in the worlds (a test holds the two together); their rules are not loaded here. */
+export const GRACE_SECONDS = 1.5;
 /** As in the rules: a phone that slept does not live a whole attack in one step. */
 const LONGEST_STEP = 0.1;
 
