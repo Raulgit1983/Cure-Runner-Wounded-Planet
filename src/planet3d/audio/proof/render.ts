@@ -204,47 +204,108 @@ const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD): Perfo
   return self;
 };
 
+/** This one lets a third of the notes go by, does not see every wave, runs out of breath in the middle and begins again. */
+const TRIES = { note: 0.62, attack: 0.72 };
+const CHILD_AT_THE_SHORE = 395950;
+/** As long as somebody needs to press the button after he has lost. */
+const PRESSES = 1.5;
+/** Chomper rises for this long before his first warning, and the song already counts. */
+const SETS_OFF = 1.3;
+
 /** Chomper: the bot plays the rules of the encounter, then the four songs. */
-const encounterOf = (music: Music): Performance => {
+const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): Performance => {
   const score = songs.chomper;
   const { M } = score.phrases;
-  const memory = createSongMemory(score);
-  const encounter = new ChomperEncounter();
-  const bot = createCueBot();
+  let memory = createSongMemory(score);
+  let encounter = new ChomperEncounter();
+  let bot = createCueBot();
+  const chance = seeded(seed);
+  const child = player === 'child';
+  let tries = { cycle: -1, note: true, attack: true };
+  const story = { heads: 0, caught: 0, stumbles: 0, shields: 0, laps: 1 };
   const lead: Written[] = [];
+  let sung: Written[] = [];
+  const stretches: Stretch[] = [];
   let beats = 8;
   let time = 0;
+  let waits = 0;
+  let begun = false;
+  let round = -1;
   /** The rules count in whole steps, so the beat is read from them each time. */
   const secondsOf = (beat: number) => time + ((beat - beats) * 60) / score.bpm;
+  const written = (beat: number, { beats: length, value, step }: (typeof M.notes)[number]): Written =>
+    ({ beat, beats: length, midi: midiOf(score, step), from: secondsOf(beat), value });
   const self: Performance = {
     seconds: Number.POSITIVE_INFINITY,
     lead,
-    memory: [],
-    stretches: [],
-    story: { heads: 0, caught: 0, stumbles: 0, shields: 0, laps: 1 },
+    get memory() {
+      return sung;
+    },
+    stretches,
+    story,
     finaleAt: Number.POSITIVE_INFINITY,
     step() {
-      const before = encounter.snapshot();
-      if (before.phase === 'ready') {
-        encounter.start();
+      if (!begun) {
+        begun = true;
         music.begin(8, memory);
+        if (!child) encounter.start();
+        else {
+          waits = SETS_OFF;
+          beats = 8 + songBeat({ phase: 'warning', phaseElapsed: -SETS_OFF, cycle: 0 });
+        }
       }
       time += FIXED_STEP;
+      const before = encounter.snapshot();
       if (before.phase === 'won') {
         beats += (FIXED_STEP * score.bpm) / 60;
         return;
       }
-      if (bot(encounter.snapshot())) encounter.jump();
+      if (before.phase === 'lost') {
+        if ((waits -= FIXED_STEP) > 0) return;
+        encounter = new ChomperEncounter();
+        bot = createCueBot();
+        memory = createSongMemory(score);
+        tries.cycle = round = -1;
+        story.laps += 1;
+        begun = false;
+        return;
+      }
+      if (before.phase === 'ready') {
+        beats += (FIXED_STEP * score.bpm) / 60;
+        if ((waits -= FIXED_STEP) <= 0) encounter.start();
+        return;
+      }
+      if (child && tries.cycle !== before.cycle) {
+        tries = { cycle: before.cycle, note: (1 + chance()) / 2 < TRIES.note, attack: (1 + chance()) / 2 < TRIES.attack };
+      }
+      if (bot(before) && (!child || tries[before.phase === 'recovery' ? 'note' : 'attack'])) encounter.jump();
       encounter.advance(FIXED_STEP);
       const now = encounter.snapshot();
       if (now.phase !== 'won') beats = 8 + songBeat(now);
+      if (Math.floor((beats - 8) / 8) > round) {
+        round += 1;
+        story.heads += 1;
+        const start = 8 + round * 8;
+        stretches.push({ name: `M${now.notes}`, from: secondsOf(start), to: secondsOf(start + 8), answering: false, open: false });
+        for (const note of M.notes.slice(0, now.notes)) sung.push(written(start + note.at, note));
+      }
+      if (now.lives < before.lives) {
+        story.stumbles += 1;
+        music.cue('stumble');
+      }
       if (now.notes > before.notes) {
         const note = M.notes[now.notes - 1];
         memory.caught(M, now.notes - 1);
+        story.caught += 1;
         const beat = Math.ceil(beats * 4) / 4;
-        const midi = midiOf(score, note.step);
-        music.note({ beat, beats: note.beats, midi }, now.notes);
-        lead.push({ beat, beats: note.beats, midi, from: secondsOf(beat), value: note.value });
+        music.note({ beat, beats: note.beats, midi: midiOf(score, note.step) }, now.notes);
+        lead.push(written(beat, note));
+        // The song lets him speak.
+        sung = sung.filter(({ from }) => from < time);
+      }
+      if (now.phase === 'lost') {
+        music.quiet();
+        waits = PRESSES;
       }
       if (now.phase === 'won') {
         const start = Math.ceil(beats / 4 + 0.5) * 4;
@@ -253,12 +314,17 @@ const encounterOf = (music: Music): Performance => {
         self.finaleAt = secondsOf(start);
         const last = ending[ending.length - 1];
         self.seconds = secondsOf(start + last.beat + last.beats) + TAIL_SECONDS;
+        for (const { from, score: world } of endingOf(score)) {
+          const to = secondsOf(start + from + phraseBeats(world));
+          stretches.push({ name: `end ${world.chapter}`, from: secondsOf(start + from), to, answering: false, open: false });
+        }
         for (const note of ending) {
           lead.push({ ...note, beat: start + note.beat, from: secondsOf(start + note.beat), value: valueOf(note.beats) });
         }
       }
     },
     frame(at) {
+      if (encounter.snapshot().phase === 'lost') return;
       music.frame({ time: at, beats, tempo: score.bpm, light: encounter.snapshot().notes / CHOMPER_RULES.notesToWin });
     }
   };
@@ -274,6 +340,8 @@ export interface RenderOptions {
   /** Which band plays on the first planet: a, b or c. */
   variant?: string;
   player?: Player;
+  /** Which child, when it is not the usual one. */
+  seed?: number;
   /** What a phone speaker keeps: nothing below 350 Hz. */
   phone?: boolean;
   /** Without the limiter at the way out, so that the parts keep their own shape. */
@@ -336,7 +404,9 @@ const countSources = (context: BaseAudioContext) => {
     }
     const stay = all.filter(({ to }) => to === Number.POSITIVE_INFINITY).length;
     // The heart goes on after a song: its last beats are not something left behind.
-    return { most, when, stay, late: all.filter(({ from, to }) => from < seconds - 1.5 && to > seconds && Number.isFinite(to)).length };
+    /** How many there are every fiftieth of a second. */
+    const over = Array.from({ length: Math.floor(seconds * 50) }, (_, index) => all.reduce((sum, { from, to }) => sum + (from <= index / 50 && to > index / 50 ? 1 : 0), 0));
+    return { most, when, stay, over, late: all.filter(({ from, to }) => from < seconds - 1.5 && to > seconds && Number.isFinite(to)).length };
   };
 };
 
@@ -348,13 +418,13 @@ export const rehearse = (id: ChapterId, seed: number) => {
     begin: (_start: number, given: SongMemory) => (memory = given),
     phrase: (index: number) => songs[id].form[index] === 'R' && memory?.takeAnswer()
   } as unknown as Music;
-  const song = runOf(id, deaf, 'child', seed);
+  const song = id === 'chomper' ? encounterOf({ ...deaf, frame() {} }, 'child', seed) : runOf(id, deaf, 'child', seed);
   while (!Number.isFinite(song.seconds)) song.step();
   return { ...song.story, answers: song.stretches.filter(({ answering }) => answering).map(({ open }) => (open ? 'open' : 'sung')) };
 };
 
 export const render = async (id: ChapterId, options: RenderOptions = {}) => {
-  const { only, without, variant, flat = false, player = 'perfect', phone = false } = options;
+  const { only, without, variant, flat = false, player = 'perfect', phone = false, seed } = options;
   const mix: Mix = {};
   if (only) for (const part of PARTS) mix[part] = part === only ? 1 : 0;
   for (const part of [without ?? []].flat()) mix[part] = 0;
@@ -373,7 +443,7 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
       }
     };
     const music = createChapterMusic(songs[id], context, to, { mix, atOnce, watch, flat, ...(variant ? { variant } : {}) });
-    return { music, song: id === 'chomper' ? encounterOf(music) : runOf(id, music, player) };
+    return { music, song: id === 'chomper' ? encounterOf(music, player, seed) : runOf(id, music, player, seed) };
   };
   // Once on paper, to know how long it lasts.
   const paper = new OfflineAudioContext(1, 1, RATE);
