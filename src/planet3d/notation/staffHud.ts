@@ -1,4 +1,5 @@
 import type { StaffHud, WrittenPhrase, WrittenScore } from '../contracts';
+import { roundedBox } from '../core/roundedBox';
 import { midiOf, symbols } from '../game/notation';
 import { CLEF, CLEF_BALL } from './clef';
 import { inkDot, inkHead, inkJoints, inkRest, inkStem } from './drawSymbol';
@@ -61,7 +62,7 @@ export const createStaffHud = (): AnsweringStaff => {
     sheet.clearRect(0, 0, WIDTH, HEIGHT);
     sheet.fillStyle = PAPER;
     sheet.beginPath();
-    sheet.roundRect(0, 0, WIDTH, HEIGHT, 14);
+    roundedBox(sheet, 0, 0, WIDTH, HEIGHT, 14);
     sheet.fill();
     sheet.fillStyle = LINES;
     for (let line = 0; line < 5; line += 1) sheet.fillRect(EDGE.left, TOP_LINE + line * SPACE - 0.5, EDGE.right - EDGE.left, 1);

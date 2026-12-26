@@ -1,3 +1,4 @@
+import { roundedBox } from '../core/roundedBox';
 import './symbolsPage.css';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { getSharedAudioOutput } from '@/game/services/audio/sharedAudioOutput';
@@ -100,7 +101,7 @@ const drawClef = (pen: CanvasRenderingContext2D, x: number, y: number, space: nu
 
 const block = (pen: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
   pen.beginPath();
-  pen.roundRect(x, y, width, height, Math.min(7, width / 2.4));
+  roundedBox(pen, x, y, width, height, Math.min(7, width / 2.4));
 };
 
 export const openSymbolsPage = (onClose?: () => void): SymbolsPage | null => {

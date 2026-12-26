@@ -610,7 +610,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     hazards.update(model.course, seconds, retreat, ground, still);
     lastStretch.update(
       phase === 'waiting' ? -Infinity : stage.hero.motion.beats,
-      world.travel, seconds, ended ? smoothstep(0.1, 0.8, finaleTime) : 0, rig.camera, still
+      world.travel, seconds, ended ? smoothstep(0.1, 0.8, finaleTime) : 0, rig.camera, still, model.course.hazards
     );
     ring.update(ended ? turnedOn : 0, still);
     if (orbit.ready) orbit.update(finaleTime, clock.beats - stretch.theme, rig.camera, still);

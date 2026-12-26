@@ -11,7 +11,7 @@ import { createToy, ToyBuilder, type Block, type Paint, type Toy } from '../../r
  */
 export const BACKS: Readonly<Record<'devi' | 'lovu' | 'divu', { body: Block; paint: Paint }>> = {
   devi: { body: { a: 0.525, b: 0.5, c: 0.47, n: 3.2, crown: 1.65 }, paint: washed('#c93a2b', '#f9543c', '#ff8a68', (p) => 0.55 + p.y * 0.95 + p.x * 0.3) },
-  lovu: { body: { a: 0.53, b: 0.5, c: 0.45, n: 3.3, crown: 1.8 }, paint: washed('#ea4f20', '#ffa51a', '#ffc645', (p) => 0.6 + p.x * 0.72 + p.y * 0.62) },
+  lovu: { body: { a: 0.53, b: 0.5, c: 0.45, n: 3.3, crown: 1.8 }, paint: washed('#e0482c', '#ffa51a', '#ffc645', (p) => 0.42 + p.x * 0.66 + p.y * 0.82) },
   divu: { body: { a: 0.57, b: 0.5, c: 0.51, n: 2.15 }, paint: washed('#6b1f62', '#d4306b', '#fb6a7e', (p) => 0.56 + p.y * 0.75 + p.x * 0.5) }
 };
 const INSIDE = 0.985;

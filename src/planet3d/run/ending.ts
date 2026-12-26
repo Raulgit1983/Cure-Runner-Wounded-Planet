@@ -81,7 +81,9 @@ export const cardIsDue = (haste: Haste, seconds: number, songIsOver: boolean) =>
 
 export const stretchOf = (course: Pick<Course, 'phrases' | 'start' | 'end' | 'score'>): Stretch => {
   const last = course.phrases[course.phrases.length - 1];
-  const note = last?.written?.notes.at(-1);
+  const written = last?.written?.notes;
+  // `at(-1)` does not exist before Safari 15.4.
+  const note = written?.[written.length - 1];
   const meet = note ? last.start + note.at : course.end - course.score.meter;
   const theme = course.end + course.score.meter;
   return {

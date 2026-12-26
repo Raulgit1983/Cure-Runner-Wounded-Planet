@@ -82,13 +82,13 @@ const mountain = (toy: ToyBuilder) => {
     },
     sides: 9,
     cut: true,
-    paint: (t, theta) => mixInk('#58787f', '#c2dcda', 0.2 + t * 0.35 + 0.45 * Math.abs(Math.sin(theta * 3.7 + t * 23))),
+    paint: (t, theta) => mixInk('#36406a', '#8791c4', 0.2 + t * 0.35 + 0.45 * Math.abs(Math.sin(theta * 3.7 + t * 23))),
     depth: LENS
   });
   // Behind the hero as he stands: away from the lens, higher than him.
   const behind = (x: number, y: number, depth: number) => RIGHT.clone().multiplyScalar(x).addScaledVector(up, y).addScaledVector(LENS, -depth);
   const peak = (at: Vector3, tip: Vector3, wide: number) =>
-    toy.loft({ path: [at, at.clone().lerp(tip, 0.45), tip], profile: taper(wide), sides: 5, cut: true, paint: (t, theta) => mixInk('#2f4a50', '#9fb9ba', t * 0.7 + 0.25 * Math.sin(theta * 2)), depth: LENS });
+    toy.loft({ path: [at, at.clone().lerp(tip, 0.45), tip], profile: taper(wide), sides: 5, cut: true, paint: (t, theta) => mixInk('#262d58', '#6470ac', t * 0.7 + 0.25 * Math.sin(theta * 2)), depth: LENS });
   peak(behind(0.5, 0.3, 0.6), behind(0.55, 2.05, 0.7), 0.62);
   peak(behind(-0.42, 0.3, 0.65), behind(-0.5, 1.62, 0.7), 0.52);
   const random = createRandom(41);
@@ -98,12 +98,12 @@ const mountain = (toy: ToyBuilder) => {
     const root = onBall(outline(turn, between(random, 0, 0.3)), 0.9);
     const tip = root.clone().addScaledVector(lean, 0.42 * size);
     toy.glow = 0.7;
-    toy.loft({ path: [root, root.clone().lerp(tip, 0.72), tip], profile: (t) => (t < 0.9 ? [0.085 * size, 0.085 * size] : [0, 0]), sides: 5, cut: true, paint: (t) => mixInk('#7fb3b8', '#dff4ec', t), depth: LENS });
+    toy.loft({ path: [root, root.clone().lerp(tip, 0.72), tip], profile: (t) => (t < 0.9 ? [0.085 * size, 0.085 * size] : [0, 0]), sides: 5, cut: true, paint: (t) => mixInk('#8f9bd0', '#dcf2ee', t), depth: LENS });
     toy.glow = 0;
   }
 };
 
-/** The Black Forest: round crowns, a pale road, mushrooms with a little light. */
+/** The Black Forest: round crowns, a pale road, little low trees with some light under them. */
 const forest = (toy: ToyBuilder) => {
   toy.block({ a: 1, b: 1, c: 1, n: 2 }, 12, (p) => (Math.abs(p.dot(RIGHT) + 0.28) < 0.12 ? new Color('#86aa98') : mixInk('#1d3f42', '#3a6f64', 0.5 + p.y * 0.5)));
   const random = createRandom(7);
@@ -114,10 +114,10 @@ const forest = (toy: ToyBuilder) => {
     toy.loft({ path: [onBall(at, 0.93), onBall(at, reach)], profile: taper(0.075, 0.055), sides: 5, paint: '#6a4a3a', depth: LENS });
     toy.block({ a: 0.25 * size, b: 0.15 * size, c: 0.25 * size, n: 2.3 }, 4, (p) => mixInk('#1f5a55', '#46988a', 0.5 + p.y * 3), onBall(at, reach + 0.05), standing(at));
   }
-  toy.glow = 1;
+  toy.glow = 0.35;
   for (const [x, y, size] of [[0.35, 0.3, 1.2], [0.6, -0.1, 0.9], [0.18, -0.3, 1], [0.5, -0.55, 1.15], [-0.62, 0.15, 0.9], [-0.6, -0.4, 1.1], [0.02, 0.62, 0.8]] as const) {
     const at = facing(x, y);
-    toy.block({ a: 0.12 * size, b: 0.07 * size, c: 0.12 * size, n: 2 }, 3, '#7fe0b4', onBall(at, 1.03), standing(at));
+    toy.block({ a: 0.1 * size, b: 0.06 * size, c: 0.07 * size, n: 2 }, 3, '#3f8a7c', onBall(at, 1.03), standing(at));
   }
   toy.glow = 0;
 };

@@ -40,7 +40,9 @@ export const createLightRing = ({ uniforms, disposer }: Kit): LightRing => {
             float gold = smoothstep(0.03, 0.07, behind) * smoothstep(0.20, 0.08, behind);
             float glow = step(0.0, behind) * exp(-behind * 3.4) * 0.42;
             float cover = clamp(line * 0.95 + gold * 0.72 + glow, 0.0, 1.0) * (1.0 - marks * 0.25) * uPower;
-            vec3 colour = mix(vec3(1.0, 0.74, 0.30), vec3(1.16, 1.08, 0.86), clamp(line + glow * 0.8, 0.0, 1.0));
+            // Gold only in its own band: spread thin over a dark world, gold turns to mud.
+            vec3 colour = mix(vec3(0.62, 0.98, 0.90), vec3(1.0, 0.74, 0.30), gold);
+            colour = mix(colour, vec3(1.16, 1.08, 0.86), clamp(line + glow * smoothstep(0.35, 0.05, behind) * 1.6, 0.0, 1.0));
             gl_FragColor = vec4(colour * cover, cover * 0.85);
           }`
       })

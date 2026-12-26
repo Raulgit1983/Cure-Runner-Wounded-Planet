@@ -29,9 +29,10 @@ export interface LastStretch {
   lay(stretch: Stretch, beatAngle: number): void;
   /**
    * `beats`: the hero's place on the course. `gone` 0..1: he has arrived, and
-   * the column gives itself to the ring that leaves his feet.
+   * the column gives itself to the ring that leaves his feet. `dangers`: what can
+   * hurt; within a beat of it no light stands, or it would look like something to catch.
    */
-  update(beats: number, travel: number, seconds: number, gone: number, camera: PerspectiveCamera, calm: boolean): void;
+  update(beats: number, travel: number, seconds: number, gone: number, camera: PerspectiveCamera, calm: boolean, dangers: readonly { beat: number }[]): void;
 }
 
 /** The ground curves away about here: the foot of the column stays behind it. */
@@ -51,6 +52,11 @@ const POST_WIDTH = 0.5;
 const COLUMN = { width: [0.5, 1.5], height: [7, 15] } as const;
 /** A light on the side of the path, if the world has one near that beat. */
 const NEAR = Math.cos(0.42);
+
+const besideDanger = (dangers: readonly { beat: number }[], beat: number) => {
+  for (const danger of dangers) if (Math.abs(danger.beat - beat) <= 1) return true;
+  return false;
+};
 
 export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): LastStretch => {
   const power = { value: 0 };
@@ -250,7 +256,7 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
       ground.visible = posts.visible = false;
       column.visible = false;
     },
-    update(beats, travel, seconds, gone, camera, calm) {
+    update(beats, travel, seconds, gone, camera, calm, dangers) {
       const seen = smoothstep(stretch.seen, stretch.seen + 6, beats) * (1 - smoothstep(0.55, 1, gone));
       column.visible = seen > 0.01;
       if (column.visible) {
@@ -282,7 +288,7 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
       for (let i = 0; i < next; i += 1) {
         // Behind him they go out again, unhurried.
         const behind = beats - (stretch.lights + i);
-        const wanted = gone > 0 ? 0 : 1 - smoothstep(1, 4, behind);
+        const wanted = gone > 0 || besideDanger(dangers, stretch.lights + i) ? 0 : 1 - smoothstep(1, 4, behind);
         const now = light.getX(i) + (wanted - light.getX(i)) * rise;
         light.setX(i, now);
         for (let row = 0; row < POSTS.length; row += 1) lit.setX(row * steps + i, now);
