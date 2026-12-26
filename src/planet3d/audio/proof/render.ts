@@ -216,9 +216,16 @@ const SETS_OFF = 1.3;
 const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): Performance => {
   const score = songs.chomper;
   const { M } = score.phrases;
-  let memory = createSongMemory(score);
+  const memory = createSongMemory(score);
   let encounter = new ChomperEncounter();
   let bot = createCueBot();
+  /** What Chomper gave back before the energy ran out stays his: the next try begins where the song was. */
+  let kept = 0;
+  const look = () => {
+    const now = encounter.snapshot();
+    const notes = now.notes + kept;
+    return { ...now, notes, phase: notes >= CHOMPER_RULES.notesToWin ? ('won' as const) : now.phase };
+  };
   const chance = seeded(seed);
   const child = player === 'child';
   let tries = { cycle: -1, note: true, attack: true };
@@ -255,16 +262,16 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
         }
       }
       time += FIXED_STEP;
-      const before = encounter.snapshot();
+      const before = look();
       if (before.phase === 'won') {
         beats += (FIXED_STEP * score.bpm) / 60;
         return;
       }
       if (before.phase === 'lost') {
         if ((waits -= FIXED_STEP) > 0) return;
+        kept = before.notes;
         encounter = new ChomperEncounter();
         bot = createCueBot();
-        memory = createSongMemory(score);
         tries.cycle = round = -1;
         story.laps += 1;
         begun = false;
@@ -280,7 +287,7 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
       }
       if (bot(before) && (!child || tries[before.phase === 'recovery' ? 'note' : 'attack'])) encounter.jump();
       encounter.advance(FIXED_STEP);
-      const now = encounter.snapshot();
+      const now = look();
       if (now.phase !== 'won') beats = 8 + songBeat(now);
       if (Math.floor((beats - 8) / 8) > round) {
         round += 1;
@@ -324,8 +331,9 @@ const encounterOf = (music: Music, player: Player, seed = CHILD_AT_THE_SHORE): P
       }
     },
     frame(at) {
-      if (encounter.snapshot().phase === 'lost') return;
-      music.frame({ time: at, beats, tempo: score.bpm, light: encounter.snapshot().notes / CHOMPER_RULES.notesToWin });
+      const { phase, notes } = look();
+      if (phase === 'lost') return;
+      music.frame({ time: at, beats, tempo: score.bpm, light: notes / CHOMPER_RULES.notesToWin });
     }
   };
   return self;
