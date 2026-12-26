@@ -1,4 +1,4 @@
-import { breathe, endOf, midiToHz, underLid, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
+import { breathe, endOf, midiToHz, shut, underLid, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
 
 /**
  * The winds of the band: clarinet, bass clarinet, flute, soft brass and a small
@@ -277,7 +277,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const lid = out === to ? [] : [out];
     const reed = tables.map((buffer, index) => {
       const source = context.createBufferSource();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.buffer = buffer;
       source.loop = true;
       source.playbackRate.value = rates[0];
@@ -301,7 +301,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const inhale = start - early * shape.step;
     const air = context.createBufferSource();
     const beating = context.createGain();
-    const breath = context.createGain();
+    const breath = shut(context);
     air.buffer = kit.noise;
     air.loop = true;
     air.playbackRate.value = speed;
@@ -524,7 +524,7 @@ export const createReedOrgan = (kit: InstrumentKit, { partials }: Reed = {}): Pr
         curve[i] = (level / peak) * (index ? SECOND_REED : 1) * speaks * stays(t) * bellows * fall;
       }
       const source = context.createBufferSource();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.buffer = buffer;
       source.loop = true;
       source.playbackRate.value = (midiToHz(midi) * 2 ** ((index ? REED_APART : 0) / 1200) * TURN) / context.sampleRate;

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FakeContext } from '../fakeContext';
+import { FakeContext, FakeNode } from '../fakeContext';
 import { createSub } from './electronics';
 import { createInstrumentKit, endOf, type InstrumentKit, type Prepared } from './kit';
 import { createCelesta } from './mallets';
-import { createCello, createStrings } from './strings';
+import { createFeltPiano } from './keys';
+import { createCello, createPizzicato, createStrings } from './strings';
 import { createClarinet, createReedOrgan } from './winds';
 
 const players: Record<string, (kit: InstrumentKit) => Prepared> = {
@@ -41,5 +42,22 @@ describe('a note that is touched late', () => {
     expect(seconds).toBeGreaterThanOrEqual(0.09 - 1e-6);
     // And on its beat it is as long as ever.
     expect(soundsFor(players[name], -0.5).seconds).toBeGreaterThanOrEqual(0.125 - 1e-6);
+  });
+});
+
+describe('a volume on the way of a note', () => {
+  const all: Record<string, (kit: InstrumentKit) => Prepared> = { ...players, pizzicato: createPizzicato, piano: createFeltPiano };
+  it.each(Object.keys(all))('is shut until it is told how loud to be: %s', (name) => {
+    const context = new FakeContext();
+    const air = { hertz: 2000, q: 1, peak: 0.2, rises: 0.01, settles: 0.1, stays: 0.2, goes: 0.04 };
+    for (const own of [undefined, air]) all[name](createInstrumentKit(context.asContext))(context.out, { at: 1, seconds: 1, midi: 60, level: 0.3, air: own });
+    /** What the first sample would go through if everything it is told came one sample late. */
+    const behind = (node: FakeNode, seen: FakeNode[] = []): number => {
+      if (seen.includes(node)) return 0;
+      const next = node.to.filter((to): to is FakeNode => to instanceof FakeNode);
+      return Math.abs(node.kind === 'gain' ? node.gain.value : 1) * (node.to.length ? Math.max(0, ...next.map((to) => behind(to, [...seen, node]))) : 1);
+    };
+    // Nothing but what is always as quiet as this: the felt that comes back on a string.
+    for (const source of context.sources) if (source.endsAt < 5) expect(behind(source)).toBeLessThan(0.01);
   });
 });

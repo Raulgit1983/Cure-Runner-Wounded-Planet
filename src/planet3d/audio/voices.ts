@@ -1,7 +1,7 @@
 import type { ChapterId } from '../contracts';
 import { createAnswerRoom, type Answer } from './answerRoom';
 import { createAir, createDust, createPad, createSub, type Bed } from './instruments/electronics';
-import { createInstrumentKit, midiToHz, type Air, type Body, type Closing, type Instrument, type InstrumentKit, type Prepared } from './instruments/kit';
+import { createInstrumentKit, midiToHz, shut, type Air, type Body, type Closing, type Instrument, type InstrumentKit, type Prepared } from './instruments/kit';
 import { createFeltPiano } from './instruments/keys';
 import {
   createBell,
@@ -294,7 +294,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       if (hertz > context.sampleRate * 0.42) continue;
       const lasts = Math.min(seconds, end / 1000);
       const source = context.createOscillator();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.frequency.value = hertz;
       const top = level * gain;
       envelope.gain.setValueAtTime(top * GONE, start);
@@ -313,7 +313,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       const lasts = Math.max(0.012, Math.min(end / 1000, seconds * LONGEST_PUFF));
       const source = context.createBufferSource();
       const band = context.createBiquadFilter();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.buffer = kit.noise;
       source.loop = true;
       // The noise always starts at its beginning: another speed is another breath.

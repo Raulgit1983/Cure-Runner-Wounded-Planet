@@ -1,4 +1,4 @@
-import { endOf, fadeOf, midiToHz, openingOf, type Closing, type Instrument, type InstrumentKit, type Manner } from './kit';
+import { endOf, fadeOf, midiToHz, openingOf, shut, type Closing, type Instrument, type InstrumentKit, type Manner } from './kit';
 import { finish, onePole, seeded, toBuffer } from './seeded';
 
 /**
@@ -216,7 +216,7 @@ export const createSub = (kit: InstrumentKit): Instrument => (to, { at, seconds,
   const hertz = midiToHz(midi);
   const oscillator = context.createOscillator();
   const tone = context.createBiquadFilter();
-  const envelope = context.createGain();
+  const envelope = shut(context);
   oscillator.setPeriodicWave(kit.wave(subPartials(hertz)));
   oscillator.frequency.setValueAtTime(hertz, start);
   tone.type = 'lowpass';

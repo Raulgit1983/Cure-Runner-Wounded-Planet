@@ -116,6 +116,16 @@ export const endOf = (start: number, { at, seconds }: Pick<Note, 'at' | 'seconds
   Math.max(at + seconds, start + Math.max(SHORTEST, Math.min(seconds, HEARD)));
 
 /**
+ * A volume that is shut until it is told how loud to be. One that is born open
+ * may let the first sample of its source through before it hears that: a click.
+ */
+export const shut = (context: BaseAudioContext): GainNode => {
+  const volume = context.createGain();
+  volume.gain.value = 0;
+  return volume;
+};
+
+/**
  * How a chord ends. `cut`: a written silence, and it will be back. `rings`: the
  * song is over. `leaves`: another band takes it over. `stops`: with the last note, at once.
  */
@@ -142,7 +152,7 @@ export const breathe = (kit: InstrumentKit, to: AudioNode, air: Air, level: numb
   const seconds = end - start;
   const source = context.createBufferSource();
   const band = context.createBiquadFilter();
-  const volume = context.createGain();
+  const volume = shut(context);
   source.buffer = kit.noise;
   source.loop = true;
   source.playbackRate.value = speed;

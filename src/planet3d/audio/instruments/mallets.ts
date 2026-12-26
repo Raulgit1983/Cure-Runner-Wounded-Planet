@@ -1,4 +1,4 @@
-import { endOf, midiToHz, type Instrument, type InstrumentKit, type Prepared } from './kit';
+import { endOf, midiToHz, shut, type Instrument, type InstrumentKit, type Prepared } from './kit';
 
 /**
  * The struck and plucked metal and wood of the band: kalimba, marimba,
@@ -403,7 +403,7 @@ export const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared
       const node = context.createBufferSource();
       node.buffer = buffer;
       node.playbackRate.setValueAtTime(rate, start);
-      const envelope = context.createGain();
+      const envelope = shut(context);
       node.connect(envelope);
       return { node, rate, envelope, volume: envelope.gain };
     };
