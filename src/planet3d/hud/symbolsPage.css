@@ -120,6 +120,18 @@
   line-height: 1.2;
 }
 
+@media (max-width: 400px) {
+  .symbols-page__card {
+    grid-template-columns: 50px 1fr;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .symbols-page__picture {
+    width: 50px;
+  }
+}
+
 @media (max-width: 380px) {
   .symbols-page__content {
     gap: 9px;
@@ -174,5 +186,34 @@
 
   .symbols-page__picture {
     height: 40px;
+  }
+}
+
+@media (min-aspect-ratio: 1 / 1) and (max-height: 560px) and (max-width: 760px) {
+  .symbols-page__content {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+/* The narrowest phones, or a page shown larger by the system. */
+@media (max-width: 359px), (min-aspect-ratio: 1 / 1) and (max-height: 560px) and (max-width: 640px) {
+  .symbols-page__grid {
+    gap: 4px;
+    /* A little of the margin of the page goes to the names. */
+    margin-inline: -8px;
+  }
+
+  .symbols-page__card {
+    grid-template-columns: 34px 1fr;
+    gap: 3px;
+    padding-inline: 4px;
+  }
+
+  .symbols-page__picture {
+    width: 34px;
+  }
+
+  .symbols-page__name {
+    font-size: 14px;
   }
 }
