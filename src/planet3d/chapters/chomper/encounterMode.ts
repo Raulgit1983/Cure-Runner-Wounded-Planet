@@ -4,15 +4,17 @@ import {
   chomperStatus
 } from '@/game/content/chomperText';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
+import { confirmExit } from '@/ui/confirmExit';
 import { CHOMPER_RULES as R, ChomperEncounter, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import type { ChapterMode, CourseNote, CourseView, ModeHost, ModeState } from '../../contracts';
 import { mix, smoothstep } from '../../core/random';
 import { midiOf, STEP_HEIGHT } from '../../game/notation';
-import { button, make } from '../../hud/dom';
+import { button, focusQuietly, make } from '../../hud/dom';
 import { planetText } from '../../content/planetText';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { createNoteField, createStaffHud } from '../../notation';
 import { createEffects } from '../../play/effects';
+import { shadeAfterHit } from '../../run/afterHit';
 import { createSongMemory } from '../../scores/songMemory';
 import { heightOf, songBeat } from './arenaSpace';
 import { createCueBot } from './bot';
@@ -22,6 +24,7 @@ import { fetchGatheringFile, gatheringFile } from './gatheringFile';
 import type { GatheringScene } from './gatheringScene';
 import { createGlows } from './glow';
 import { createSongLights, type TuneHome } from './songLights';
+import { createTouchGuard } from './touchGuard';
 import './encounter.css';
 
 /**
@@ -31,6 +34,10 @@ import './encounter.css';
 /** Chomper rises to his full height before the first warning. */
 const SET_OFF_SECONDS = 1.3;
 const HIT_SECONDS = 0.55;
+/** After the last energy the picture stays: he sees what happened before the panel comes. */
+const LOST_SECONDS = 0.9;
+/** The stumble is heard before the song stops. */
+const HUSH_SECONDS = 0.35;
 /** After the sixth note the song plays whole, at least this long; then the poster. */
 const REST_SECONDS = 5.5;
 /** One tap brings the poster sooner, once the light has begun to spread. */
@@ -108,12 +115,19 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   instruction.setAttribute('role', 'status');
   const lost = make('div', 'planet3d__veil');
   const lostPanel = make('div', 'planet3d__panel');
-  const retry = button(CHOMPER_PANELS.lost.action, () => restart());
+  // It comes by itself, under a thumb that was tapping to jump.
+  const guard = createTouchGuard();
+  lost.addEventListener('pointerdown', () => guard.touch(performance.now()), true);
+  const guarded = (action: () => void) => (event?: MouseEvent) => {
+    if (guard.accepts(performance.now(), event?.detail === 0)) action();
+  };
+  const retry = button(CHOMPER_PANELS.lost.action, guarded(() => restart()));
   lostPanel.append(
     make('h2', 'planet3d__panel-title', CHOMPER_PANELS.lost.title),
     make('p', 'planet3d__panel-body', CHOMPER_PANELS.lost.body),
     retry,
-    button(planetText.leave, () => host.leave(), true)
+    // The whole journey closes behind this one: it asks first, as on the poster.
+    button(planetText.leave, guarded(() => confirmExit(undefined, () => host.leave())), true)
   );
   lost.append(lostPanel);
   lost.hidden = true;
@@ -182,6 +196,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     notes: none, rests: [], hazards: [], ledges: [], beatAngle: (Math.PI * 2) / written.beatsPerLap, start: 0, end: 0
   };
 
+  /** The chip answers when a number changes: a small nod, and a warm edge when energy goes. */
+  const nod = (lostOne: boolean) => {
+    status.getAnimations?.().forEach((animation) => animation.cancel());
+    const edge = lostOne ? '#ff9a6b' : '#ffd95e';
+    const at = (size: number) => ({ borderColor: edge, transform: calm() ? 'none' : `scale(${size})` });
+    status.animate?.([at(1), { ...at(1.07), offset: 0.15 }, { ...at(1), offset: 0.3 }, { ...at(1), offset: 0.7 }, {}], { duration: 1100, easing: 'ease-out' });
+  };
   const write = () => {
     const text = chomperInstruction(seen.phase, seen.attack);
     if (instruction.textContent !== text) instruction.textContent = text;
@@ -228,11 +249,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     if (now.lives < before.lives) {
       hits += 1;
       hitLock = HIT_SECONDS;
+      nod(true);
       effects.stumble(stage.hero.motion.height);
       music?.cue('stumble');
     }
     if (now.notes > before.notes) {
       const index = now.notes - 1;
+      nod(false);
       const note = motif.notes[index];
       memory.caught(motif, index);
       // On the next quarter of a beat, for exactly what it is worth.
@@ -250,10 +273,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     if (now.phase === 'warning' && before.phase === 'recovery') writeStaff(now.notes);
     if (now.phase === 'lost') {
       over = 'lost';
-      layer.dataset.bar = 'off';
-      host.music()?.quiet();
-      lost.hidden = false;
-      retry.focus({ preventScroll: true });
+      quietTime = 0;
+      write();
     } else if (now.phase === 'won') {
       over = 'won';
       quietTime = 0;
@@ -328,6 +349,17 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
         write();
       }
     }
+    if (over === 'lost') {
+      const before = quietTime;
+      quietTime += seconds;
+      if (before < HUSH_SECONDS && quietTime >= HUSH_SECONDS) host.music()?.quiet();
+      if (lost.hidden && quietTime >= LOST_SECONDS) {
+        layer.dataset.bar = 'off';
+        lost.hidden = false;
+        guard.show(performance.now());
+        focusQuietly(retry);
+      }
+    }
     carryNote(seconds);
     hitLock = Math.max(0, hitLock - seconds);
     clock.setBpm(written.bpm);
@@ -374,8 +406,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       world.spin = 0.9 * opening;
       world.setLight(world.heart, 0.6 * opening);
     }
-    const solid = seen.invulnerability > 0.15 ? 0.86 : 1;
-    hero.opacity += (solid - hero.opacity) * (1 - Math.exp(-seconds * 10));
+    hero.shade += (shadeAfterHit(seen.invulnerability, calm()) - hero.shade) * (1 - Math.exp(-seconds * 16));
     const far = 1 + 1.25 * rig.opening;
     hero.scale = far;
     shark.scale = far * (rig.opening > 0 ? 1 : 0.8);
@@ -420,8 +451,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       'gathering-friends': () => over === 'won' && shownBeat >= 17,
       'gathering-back': () => over === 'won' && shownBeat >= 28,
       'gathering-turn': () => over === 'won' && shownBeat >= (staged?.turned ?? 0) + 2,
-      lost: () => over === 'lost',
-      card: () => quietTime >= restSeconds
+      lost: () => !lost.hidden,
+      card: () => over === 'won' && quietTime >= restSeconds
     },
     begin() {
       if (begun) return;
@@ -429,6 +460,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       comeIn();
     },
     press() {
+      guard.touch(performance.now());
       if (over === 'won') hurried ||= quietTime > HURRY_AFTER;
       if (over !== 'no' || !encounter.jump()) return;
       const { jumpsUsed } = encounter.snapshot();
@@ -453,6 +485,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       effects.update(seconds, stage.hero.motion.height);
     },
     frame() {
+      // He has stopped: no song goes on behind the panel.
+      if (over === 'lost' && quietTime >= HUSH_SECONDS) return;
       host.music()?.frame({
         time: stage.time,
         beats: clock.beats,
@@ -480,6 +514,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     },
     dispose() {
       gone = true;
+      stage.hero.shade = 1;
       staff.dispose();
       shark.node.position.set(0, 0, 0);
       layer.replaceChildren();
