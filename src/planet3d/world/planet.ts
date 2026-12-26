@@ -8,6 +8,7 @@ import {
   IcosahedronGeometry,
   Mesh,
   Points,
+  type PerspectiveCamera,
   ShaderMaterial,
   SphereGeometry,
   Vector3,
@@ -62,7 +63,7 @@ export interface Planet {
    */
   placeOnTrack(object: Object3D, angle: number, height?: number, lateral?: number): void;
   /** Draws only the arc the running camera can see, or everything. */
-  showArc(whole: boolean, from: Vector3): void;
+  showArc(whole: boolean, camera: PerspectiveCamera): void;
   /** Fewer things on small phones. 1: no ink on the garden. 2: no garden, no cracks. */
   setDetail(level: 0 | 1 | 2): void;
   update(seconds: number): void;
@@ -461,9 +462,9 @@ export const createPlanet = (
       standOnTrack(object, angle, height, lateral);
       if (object.parent !== node) node.add(object);
     },
-    showArc(whole, from) {
+    showArc(whole, camera) {
       for (const arc of arcs) arc.show(travel + spin, whole);
-      garden.showArc(travel + spin, whole, from);
+      garden.showArc(travel + spin, whole, camera);
     },
     setDetail(level) {
       garden.setDetail(level);

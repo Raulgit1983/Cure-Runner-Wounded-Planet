@@ -1,5 +1,5 @@
 import { Frustum, Matrix4, Vector3, type PerspectiveCamera, type Sphere } from 'three';
-import { createHorizon } from '../../camera/horizon';
+import { createHorizon } from './horizon';
 
 /**
  * Which things can be seen right now: inside the picture and not behind the
@@ -12,15 +12,13 @@ export interface Sight {
   sees(ball: Sphere): boolean;
 }
 
-/** The valleys of the forest, a little more than their depth. */
-const SINKS = 0.1;
-
-export const createSight = (): Sight => {
+/** `sinks`: how far under its radius the ground lies at its lowest. */
+export const createSight = (sinks: number): Sight => {
   const frustum = new Frustum();
   const matrix = new Matrix4();
   const back = new Matrix4();
   const eye = new Vector3();
-  const horizon = createHorizon(SINKS);
+  const horizon = createHorizon(sinks);
   return {
     aim(camera, frame) {
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

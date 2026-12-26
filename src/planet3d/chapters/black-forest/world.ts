@@ -4,6 +4,7 @@ import { PLANET_RADIUS } from '../../content/worldConfig';
 import { clamp01, createRandom, smoothstep } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
 import { standOnTrack } from '../../world/standOnTrack';
+import { createSight } from '../../camera/sight';
 import { windowed } from '../../render/arcWindow';
 import { createMoodBlender, WAVE_SLOTS } from '../../render/worldUniforms';
 import { pickSite, type GardenSite } from '../../world/gardenPlan';
@@ -16,7 +17,6 @@ import { createForestInk, createForestMaterial, createForestUniforms, type Fores
 import { createForestSky } from './forestSky';
 import { createGroundGeometry, createGroundMaterial, createThreadGeometry, createThreadMaterial, heightAt } from './ground';
 import { createForestPlan, directionOf, shiftForGoal, type Spot, type TreeKind } from './plan';
-import { createSight } from './sight';
 import { moods } from './skin';
 import { poseTree, wrapAngle } from './treePose';
 import { createEyeTree, createGreatTree, createMushroomTree, type TreeShape } from './trees';
@@ -43,6 +43,8 @@ const WAVE_SPEED = 1.5;
 const LIFT = 0.62;
 const TREE_KINDS: readonly TreeKind[] = ['great', 'eye', 'mushroom'];
 const DEGREE = Math.PI / 180;
+/** The valleys of the forest, a little more than their depth. */
+const SINKS = 0.1;
 
 /** A thing on the ground: its place for good, and what it takes to know if it is seen. */
 interface Grown {
@@ -242,9 +244,9 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
   let spin = 0;
   let detail: 0 | 1 | 2 = 0;
 
-  const sight = createSight();
+  const sight = createSight(SINKS);
   /** The same, for what turns with the ground: the eye is turned once instead of every plant. */
-  const sightOnGround = createSight();
+  const sightOnGround = createSight(SINKS);
   const ball = new Sphere();
   const matrix = new Matrix4();
   const droop = new Matrix4();

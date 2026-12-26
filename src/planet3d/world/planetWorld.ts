@@ -69,7 +69,7 @@ export const createPlanetWorld = async (kit: Kit, skin: PlanetSkin): Promise<Wor
       sky.update(time, rig.camera, calm, planet.travel);
       drift.setDensity(particles);
       drift.update(time, planet.travel, calm);
-      planet.showArc(rig.away > 0 || planet.spin !== 0, rig.camera.position);
+      planet.showArc(rig.away > 0 || planet.spin !== 0, rig.camera);
     },
     setDetail(level) {
       planet.setDetail(level);
