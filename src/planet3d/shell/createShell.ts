@@ -157,8 +157,9 @@ export const createShell = (): PlanetShell => {
     },
     open() {
       document.body.append(dialog);
-      document.body.classList.add(BODY_CLASS);
       dialog.showModal();
+      // Only now: the page is never hidden behind nothing.
+      document.body.classList.add(BODY_CLASS);
       close.focus({ preventScroll: true });
     },
     leave,
