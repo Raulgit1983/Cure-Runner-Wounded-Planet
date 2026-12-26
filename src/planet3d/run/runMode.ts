@@ -36,13 +36,16 @@ const RETURN_SECONDS = 2.4;
 const NO_WAY_SECONDS = 0.4;
 /** Reduced motion: one picture melts into the next instead of travelling to it. */
 const MELT_SECONDS = 0.8;
-/** From the entry screen to the running camera, and to full speed. */
 /**
  * Tiburoncín under something that hangs: how many beats before it reaches the hero
- * he goes down, and up again once it is past. Then where he swims: beats ahead of
- * the hero, height over the ground, and how far behind the notes.
+ * he goes down, and up again once it is past. He waits for him `beyond` it, where
+ * no note stands: a long one hangs under each of them. Then how many beats ahead
+ * of the hero he may be, his height over the ground, and how far behind the path.
  */
-const DIVE = { from: 3.2, until: -0.25, pace: 4.5, ahead: 1.6, height: 1.05, back: -1 };
+const DIVE = { from: 3.4, until: -0.25, pace: 4, beyond: 1.35, near: 1.6, far: 3.2, height: 1.05, back: -1 };
+/** His loop of joy takes this many beats: it is not begun just before he goes down. */
+const LOOP_BEATS = 2;
+/** From the entry screen to the running camera, and to full speed. */
 const SET_OFF_SECONDS = 1.3;
 /** In reduced motion the camera waits here until the other two have gone, and then cuts. */
 const FRIENDS_LEAVE = 0.9;
@@ -139,6 +142,10 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   let phraseIndex = -1;
   /** 0..1: how far Tiburoncín has gone down to show the way. */
   let dive = 0;
+  /** The place he goes down to, in beats of the song. */
+  let below = 0;
+  /** He has a way to show: whatever there is to celebrate waits until then. */
+  let busy = false;
   /** What is on the paper: the bar being run, the next one, or what the world answers. */
   let pages = createPages(model.course, memory);
   /** Touched already, but not heard yet: it turns gold on the paper when it sounds. */
@@ -542,19 +549,20 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       hintTime += seconds;
       if (hintTime >= HINT_SECONDS) bar.setHint(false);
     }
-    cheer = Math.max(0, cheer - seconds);
+    if (!busy) cheer = Math.max(0, cheer - seconds);
     nudge *= Math.exp(-seconds * 9);
     const pace = phase === 'running' ? 0.25 + model.movement * 0.3 : 0;
     speed += (pace - speed) * (1 - Math.exp(-seconds * 1.2));
     rig.speed = speed;
     rig.nudge = still ? 0 : nudge;
-    shark.cheer += ((cheer > 0 ? 0.75 : 0) - shark.cheer) * (1 - Math.exp(-seconds * 5));
+    shark.cheer += ((cheer > 0 && !busy ? 0.75 : 0) - shark.cheer) * (1 - Math.exp(-seconds * 5));
     const guarding = model.shield && phase === 'running';
     // He keeps his place while they look at what they found.
     const near = phase === 'finale' && finaleTime < ENDING.halfWay.from ? 1 : arriving;
     const beside = Math.max(guarding ? 1 : 0, near * SIDE_BY_SIDE);
     shark.closeness += (beside - shark.closeness) * (1 - Math.exp(-seconds * 3.4));
-    const wantsAside = guarding ? 0 : near;
+    // First he shows the way under what still hangs, and then he makes room.
+    const wantsAside = guarding ? 0 : near * (1 - dive);
     aside += (wantsAside - aside) * (1 - Math.exp(-seconds * 3.4));
     if (phase === 'running' && shape !== rig.camera.aspect) measure();
     const { roof } = shark;
@@ -564,18 +572,16 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     const read = phase === 'running' || (phase === 'finale' && finaleTime < SCREENS_OFF + 0.3);
     roof.bar += ((read ? overhead.bar : 1) - roof.bar) * settles;
     roof.paper += ((read ? (pages.phrase ? overhead.paper : overhead.bar) : 1) - roof.paper) * settles;
-    if (aside > 0) {
-      if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
-      // A phone held sideways has room for him; a tall one would cut him off.
-      const { tall, met, wide } = ASIDE;
-      const isWide = rig.camera.aspect > 1.2;
-      crossed += ((phase === 'finale' && !isWide ? 1 : 0) - crossed) * (1 - Math.exp(-seconds * 4.5));
-      const toRight = isWide ? wide.right : mix(tall.right, met.right, crossed);
-      const toTop = isWide ? wide.up : mix(tall.up, met.up, crossed);
-      lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
-      shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
-    }
-    else showTheWay(seconds);
+    if (aside < 0.02 && wantsAside === 0) aside = crossed = 0;
+    // A phone held sideways has room for him; a tall one would cut him off.
+    const { tall, met, wide } = ASIDE;
+    const isWide = rig.camera.aspect > 1.2;
+    crossed += ((phase === 'finale' && !isWide ? 1 : 0) - crossed) * (1 - Math.exp(-seconds * 4.5));
+    const toRight = isWide ? wide.right : mix(tall.right, met.right, crossed);
+    const toTop = isWide ? wide.up : mix(tall.up, met.up, crossed);
+    lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
+    shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
+    showTheWay(seconds);
     // Back from a pause the same bubble says that nothing can hit him yet.
     effects.shield = guarding || (model.grace > 0 && phase === 'running') ? 1 : 0;
     hero.shade += (shadeAfterHit(model.invulnerable, still) - hero.shade) * (1 - Math.exp(-seconds * 16));
@@ -612,24 +618,30 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
   };
 
   /**
-   * Under whatever hangs, Tiburoncín goes first: he dives and swims beneath it a
-   * beat before the hero gets there. The way is below, and nothing has to say so.
+   * Under whatever hangs, Tiburoncín goes first: he dives and waits just behind it,
+   * low, until the hero is through. The way is below, and nothing has to say so.
    */
   const showTheWay = (seconds: number) => {
     let low = 0;
+    busy = false;
     if (phase === 'running' && !model.shield) {
       for (const { form, beat } of model.course.hazards) {
         const ahead = beat - model.beats;
-        if (form === 'high' && ahead < DIVE.from && ahead > DIVE.until) low = 1;
+        if (form !== 'high' || ahead < DIVE.until || ahead > DIVE.from + LOOP_BEATS) continue;
+        busy = true;
+        if (ahead > DIVE.from) continue;
+        low = 1;
+        below = beat + DIVE.beyond;
       }
     }
-    if (low === 0 && dive === 0) return;
     dive += (low - dive) * (1 - Math.exp(-seconds * DIVE.pace));
     if (low === 0 && dive < 0.004) dive = 0;
-    const { position } = shark.node;
-    const angle = DIVE.ahead * model.course.beatAngle;
+    if (dive === 0) return;
+    const angle = Math.min(DIVE.far, Math.max(DIVE.near, below - model.beats)) * model.course.beatAngle;
     const radius = PLANET_RADIUS + DIVE.height;
-    position.set(Math.sin(angle) * radius, Math.cos(angle) * radius, DIVE.back).sub(shark.position).multiplyScalar(dive);
+    // From wherever he is by now, so that he never jumps from one place to another.
+    at.set(Math.sin(angle) * radius, Math.cos(angle) * radius, DIVE.back).sub(shark.position);
+    shark.node.position.lerp(at, smoothstep(0, 1, dive));
   };
 
   const nextHazard = () => {
