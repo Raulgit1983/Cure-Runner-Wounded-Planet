@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHOMPER_RULES as R, ChomperEncounter } from '@/game/systems/boss/ChomperEncounter';
 import { HERO_HEIGHT } from '../../content/worldConfig';
 import { songs } from '../../scores/songs';
-import { aheadOf, CYCLE_SECONDS, heightOf, songBeat } from './arenaSpace';
+import { aheadOf, CYCLE_SECONDS, heightOf, noteBeat, songBeat, songStart } from './arenaSpace';
 import { createCueBot } from './bot';
 
 describe('arena space', () => {
@@ -35,6 +35,25 @@ describe('the song of the encounter', () => {
 
   it('has one written note for each one Chomper gives back', () => {
     expect(songs.chomper.phrases.M.notes).toHaveLength(R.notesToWin);
+  });
+
+  it('hears a caught note on the beat, as it is written, and at once enough', () => {
+    for (const { at } of songs.chomper.phrases.M.notes) expect(at % 1).toBe(0);
+    for (let beats = 8; beats < 16; beats += 0.01) {
+      const beat = noteBeat(beats);
+      expect(beat % 1).toBe(0);
+      expect(beat).toBeGreaterThanOrEqual(beats - 1e-5);
+      expect(beat - beats).toBeLessThan(1);
+    }
+  });
+
+  it('begins on a bar, after the sixth note has been heard', () => {
+    for (let beats = 8; beats < 16; beats += 0.01) {
+      const start = songStart(beats);
+      expect(start % 4).toBe(0);
+      expect(start).toBeGreaterThanOrEqual(noteBeat(beats) + 2);
+      expect(start - beats).toBeLessThan(7);
+    }
   });
 
   it('can be won untouched by jumping on the cue', () => {

@@ -5,7 +5,7 @@ import {
 } from '@/game/content/chomperText';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { confirmExit } from '@/ui/confirmExit';
-import { CHOMPER_RULES as R, ChomperEncounter, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
+import { CHOMPER_RULES as R, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import type { ChapterMode, CourseNote, CourseView, ModeHost, ModeState } from '../../contracts';
 import { mix, smoothstep } from '../../core/random';
 import { midiOf, STEP_HEIGHT } from '../../game/notation';
@@ -16,11 +16,12 @@ import { createNoteField, createStaffHud } from '../../notation';
 import { createEffects } from '../../play/effects';
 import { shadeAfterHit } from '../../run/afterHit';
 import { createSongMemory } from '../../scores/songMemory';
-import { heightOf, songBeat } from './arenaSpace';
+import { heightOf, noteBeat, songBeat, songStart } from './arenaSpace';
 import { createCueBot } from './bot';
 import { COIL } from './bodyCurve';
 import { isEarly, sinceCue } from './cue';
 import { createArenaFigure } from './figure';
+import { createFight } from './fight';
 import { fetchGatheringFile, gatheringFile } from './gatheringFile';
 import type { GatheringScene } from './gatheringScene';
 import { createGlows } from './glow';
@@ -43,8 +44,9 @@ const LOST_SECONDS = 0.9;
 const HUSH_SECONDS = 0.35;
 /** After the sixth note the song plays whole, at least this long; then the poster. */
 const REST_SECONDS = 5.5;
-/** One tap brings the poster sooner, once the light has begun to spread. */
+/** Who keeps a finger down this long wants the poster sooner. Tapping never hurries it. */
 const HURRY_AFTER = 2;
+const HURRY_HOLD = 1;
 const HURRY = 5;
 /** The motif's lowest head hangs where the rule has its one note. */
 const LOWEST_STEP = 7;
@@ -123,7 +125,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const guarded = (action: () => void) => (event?: MouseEvent) => {
     if (guard.accepts(performance.now(), event?.detail === 0)) action();
   };
-  const retry = button(CHOMPER_PANELS.lost.action, guarded(() => restart()));
+  const retry = button(CHOMPER_PANELS.lost.action, guarded(() => comeBack(seen.notes)));
   lostPanel.append(
     make('h2', 'planet3d__panel-title', CHOMPER_PANELS.lost.title),
     make('p', 'planet3d__panel-body', CHOMPER_PANELS.lost.body),
@@ -139,7 +141,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   paper.append(staff.node);
   layer.append(bar, instruction, paper, lost);
 
-  let encounter = new ChomperEncounter();
+  let encounter = createFight();
   let seen: ChomperSnapshot = encounter.snapshot();
   let bot: ReturnType<typeof createCueBot> | null = null;
   let memory = createSongMemory(written);
@@ -152,6 +154,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let quietTime = 0;
   let restSeconds = REST_SECONDS;
   let hurried = false;
+  /** Seconds the finger has been down over the ending, or -1 while there is none. */
+  let held = -1;
   let over: 'no' | 'lost' | 'won' = 'no';
   /** Notes caught in this play, as the staff wants them. */
   const caught = new Set<number>();
@@ -160,7 +164,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let songFrom = 0;
   let songBeats = 0;
   let lastBar = -1;
-  /** How far the ending has been shown, in beats of its song. A tap makes it run ahead. */
+  /** How far the ending has been shown, in beats of its song. A long touch makes it run ahead. */
   let shownBeat = 0;
   /** The gathering of this ending, if it was there when the last note came. */
   let staged: GatheringScene | null = null;
@@ -220,34 +224,39 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     begun = true;
     settingOff = SET_OFF_SECONDS;
     layer.dataset.bar = 'on';
-    caught.clear();
     meeting.left = 0;
     songLights.clear();
     staged?.clear();
     staged = null;
     askGathering();
-    writeStaff(0);
+    writeStaff(seen.notes);
     staff.setVisible(true);
     clock.sync(FIRST_BEAT + songBeat({ phase: 'warning', phaseElapsed: -SET_OFF_SECONDS, cycle: 0 }));
     host.music()?.begin(FIRST_BEAT, memory);
     write();
   };
-  const restart = () => {
-    encounter = new ChomperEncounter();
-    memory = createSongMemory(written);
+  /** `kept`: what Chomper has given back stays his. The energy is always whole again. */
+  const comeBack = (kept: number) => {
+    encounter = createFight(kept);
+    if (kept === 0) {
+      memory = createSongMemory(written);
+      caught.clear();
+    }
+    const lit = (world.lights.length * kept) / R.notesToWin;
     hits = 0;
     hitLock = 0;
     waits = false;
     ringsUntil = -1;
     offered.id = 0;
     host.music()?.quiet();
-    for (let index = 0; index < world.lights.length; index += 1) world.setLight(index, 0);
+    for (let index = 0; index < world.lights.length; index += 1) world.setLight(index, index < lit ? 1 : 0);
     stage.hero.motion.finished = false;
     rig.pullBack = 0;
     seen = encounter.snapshot();
     comeIn();
     host.refocus();
   };
+  const again = () => comeBack(0);
 
   const compare = (before: ChomperSnapshot, now: ChomperSnapshot) => {
     const music = host.audible() ? host.music() : null;
@@ -263,8 +272,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       nod(false);
       const note = motif.notes[index];
       memory.caught(motif, index);
-      // On the next quarter of a beat, for exactly what it is worth.
-      const beat = Math.ceil(clock.beats * 4) / 4;
+      // On the next beat, for exactly what it is worth.
+      const beat = noteBeat(clock.beats);
       music?.note({ beat, beats: note.beats, midi: midiOf(written, note.step) }, now.notes);
       // The rule feels a note at one height, the pitch hangs it higher: it comes
       // down to his head and gets there when it is heard.
@@ -284,9 +293,10 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       over = 'won';
       quietTime = 0;
       hurried = false;
+      held = -1;
       layer.dataset.bar = 'off';
       stage.hero.motion.finished = true;
-      const from = Math.ceil(clock.beats / 4 + 0.5) * 4;
+      const from = songStart(clock.beats);
       const song = memory.ending();
       const last = song[song.length - 1];
       songFrom = from;
@@ -394,6 +404,10 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     stage.ground = { beats: 0, perSecond: 0 };
     if (over === 'won') {
       const before = quietTime;
+      if (held >= 0) {
+        held += seconds;
+        hurried ||= held >= HURRY_HOLD;
+      }
       quietTime += seconds * (hurried ? HURRY : 1);
       motion.height = 0;
       motion.grounded = true;
@@ -477,13 +491,14 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     },
     press() {
       guard.touch(performance.now());
-      if (over === 'won') hurried ||= quietTime > HURRY_AFTER;
+      if (over === 'won' && quietTime > HURRY_AFTER) held = 0;
       if (over !== 'no') return;
       if (isEarly(seen)) waits = true;
       else jump();
     },
     release() {
-      // The encounter's jump does not depend on how long it is held.
+      // The encounter's jump does not depend on how long it is held; the ending does.
+      held = -1;
     },
     step,
     place(seconds) {
@@ -512,7 +527,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     setPaused(paused) {
       encounter.setPaused(paused);
     },
-    again: restart,
+    again,
     autoplay(on) {
       bot = on ? createCueBot() : null;
     },

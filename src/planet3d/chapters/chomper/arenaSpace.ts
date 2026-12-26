@@ -27,3 +27,12 @@ export const songBeat = (snapshot: Pick<ChomperSnapshot, 'phase' | 'phaseElapsed
   snapshot.cycle * CYCLE_BEATS +
   ATTACK_BEAT +
   ((elapsedInCycle(snapshot) - R.warningSeconds) * CYCLE_BEATS) / CYCLE_SECONDS;
+
+/**
+ * Where the song takes what was caught at `beats`. Every note Chomper gives back
+ * is written on a beat, so that is where it is heard: on the next one.
+ */
+export const noteBeat = (beats: number) => Math.ceil(beats - 1e-6);
+
+/** The bar in which his song begins: the sixth note has had two beats by then. */
+export const songStart = (beats: number) => Math.ceil(Math.max(beats / 4 + 0.5, (noteBeat(beats) + 2) / 4)) * 4;
