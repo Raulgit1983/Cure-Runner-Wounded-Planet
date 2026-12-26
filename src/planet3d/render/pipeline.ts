@@ -72,19 +72,24 @@ export const CEILING = 32;
  * `finite(c)`: black for a pixel that is not a number or is infinite, and
  * nothing under 0 or over the ceiling.
  *
- * The test on the bits is the one that holds everywhere. Safari compiles shaders
- * with fast math, where `isnan`, `min`, `max` and `clamp` may be folded away for
- * a value "that cannot be NaN"; whole numbers are never treated so. Calling
- * `isnan` and `isinf` as well makes its compiler switch fast math off for the
- * program.
+ * The test on the bits is the one that holds everywhere, and must stay. Safari
+ * compiles shaders with fast math, where `isnan`, `min`, `max` and `clamp` may
+ * be folded away for a value "that cannot be NaN"; whole numbers are never
+ * treated so.
+ *
+ * `also`: calling `isnan` and `isinf` as well makes Safari 18.2 and later switch
+ * fast math off for the whole program (before that version they may be folded
+ * away). That is wanted in the two small passes and not in the final one, whose
+ * loop of twelve samples would run slower for it.
  */
-const FINITE = /* glsl */ `
+const finiteGlsl = (also: boolean) => /* glsl */ `
   vec3 finite(vec3 c) {
     bvec3 lost = equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u));
-    if (any(lost) || any(isnan(c)) || any(isinf(c))) return vec3(0.0);
+    if (any(lost)${also ? ' || any(isnan(c)) || any(isinf(c))' : ''}) return vec3(0.0);
     return clamp(c, 0.0, ${CEILING.toFixed(1)});
   }
 `;
+const FINITE = finiteGlsl(true);
 
 const FLAT_VERTEX = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -106,15 +111,17 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
     },
     vertexShader: FLAT_VERTEX,
     // Without multisampling the scene is drawn straight into the picture this
-    // pass reads, so it cleans every sample it takes. The grain thins out towards
-    // white and stops there: over a light of 2 it would turn inside out and grow
-    // with the light, which is what made the speckles.
+    // pass reads, so it cleans the sample it takes. The miniature blur takes
+    // twelve more and trusts them: it only runs where the resolve has cleaned the
+    // picture already (see `setSize`). The grain thins out towards white and
+    // stops there: over a light of 2 it would turn inside out and grow with the
+    // light, which is what made the speckles.
     fragmentShader: /* glsl */ `
       uniform sampler2D tDiffuse; uniform sampler2D uDetail;
       uniform vec2 uTexel; uniform float uTilt; uniform float uGrainTime; uniform float uAspect;
       uniform vec3 uShadowTint; uniform vec3 uLightTint; uniform vec3 uVignette;
       varying vec2 vUv;
-      ${FINITE}
+      ${finiteGlsl(false)}
 
       vec3 film(vec3 c) {
         float peak = max(c.r, max(c.g, c.b));
@@ -142,7 +149,7 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
               float k = float(i) + 0.5;
               float r = sqrt(max(k / 12.0, 0.0));
               float a = k * 2.39996 + turn;
-              sum += min(finite(texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * radius * uTexel).rgb), vec3(3.0));
+              sum += min(texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * radius * uTexel).rgb, vec3(3.0));
             }
             colour = sum / 13.0;
           }
@@ -229,8 +236,9 @@ export const createPipeline = (
   };
 
   let measure: Pipeline['measure'];
+  let raw: ShaderMaterial | null = null;
   if (import.meta.env.DEV) {
-    const raw = copy('planet3d-raw', 'c');
+    const plain = (raw = copy('planet3d-raw', 'c'));
     /** A half float, as the picture stores it. */
     const half = (bits: number) => {
       const exponent = (bits >> 10) & 31;
@@ -240,7 +248,8 @@ export const createPipeline = (
       return sign * (exponent ? 2 ** (exponent - 15) * (1 + part) : 2 ** -14 * part);
     };
     measure = () => {
-      drawScene(raw);
+      renderer.info.reset();
+      drawScene(plain);
       const { width, height } = picture;
       const stored = canFloat ? new Uint16Array(width * height * 4) : new Uint8Array(width * height * 4);
       renderer.readRenderTargetPixels(picture, 0, 0, width, height, stored);
@@ -297,7 +306,8 @@ export const createPipeline = (
       const local = finalMaterial.uniforms;
       local.tDiffuse.value = picture.texture;
       local.uTexel.value.set(1 / w, 1 / h);
-      tilt = quality.tiltShift ? 4.5 * ratio : 0;
+      // Only over a picture the resolve has cleaned: the blur does not clean what it reads.
+      tilt = quality.tiltShift && quality.samples > 0 ? 4.5 * ratio : 0;
       local.uAspect.value = width / height;
     },
     render(wide) {
@@ -314,6 +324,7 @@ export const createPipeline = (
     dispose() {
       bloom.dispose();
       copyMaterial.dispose();
+      raw?.dispose();
       finalMaterial.dispose();
       quad.dispose();
       drawn?.dispose();

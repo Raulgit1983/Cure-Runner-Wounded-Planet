@@ -89,7 +89,7 @@ export const createLastStretch = ({ uniforms, disposer }: Kit, world: World): La
             float force = uPower * fade * (0.9 + 0.12 * uPulse);
             vec3 colour = vec3(1.0, 0.72, 0.34) * veil + vec3(1.12, 1.02, 0.80) * core * 0.9;
             float cover = clamp(veil + core * 0.9 + line, 0.0, 1.0);
-            gl_FragColor = vec4(mix(colour, vec3(0.45, 0.24, 0.16) * cover, line) * force * (1.0 - strokes * 0.2), cover * force);
+            gl_FragColor = vec4(mix(colour, vec3(0.45, 0.24, 0.16) * cover, line) * force * (1.0 - strokes * 0.2), clamp(cover * force, 0.0, 1.0));
           }`
       })
     )

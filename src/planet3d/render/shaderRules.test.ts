@@ -15,6 +15,34 @@ import { describe, expect, it } from 'vitest';
  */
 const sources = import.meta.glob<string>('../**/*.ts', { query: '?raw', import: 'default', eager: true });
 
+/** Where the template that opens at `start` closes. Holes may hold templates of their own. */
+const endOfTemplate = (source: string, start: number): number => {
+  let i = start + 1;
+  while (i < source.length && source[i] !== '`') {
+    if (source[i] === '\\') i += 2;
+    else if (source[i] === '$' && source[i + 1] === '{') i = endOfHole(source, i + 2);
+    else i += 1;
+  }
+  return i;
+};
+
+/** Just past the `}` that closes the `${` whose inside begins at `from`. */
+const endOfHole = (source: string, from: number): number => {
+  let depth = 1;
+  let i = from;
+  while (i < source.length && depth > 0) {
+    const c = source[i];
+    if (c === '`') i = endOfTemplate(source, i);
+    else if (c === "'" || c === '"') {
+      i += 1;
+      while (i < source.length && source[i] !== c) i += source[i] === '\\' ? 2 : 1;
+    } else if (c === '{') depth += 1;
+    else if (c === '}') depth -= 1;
+    i += 1;
+  }
+  return i;
+};
+
 /** The template literals of a file, with the line each starts on. `${…}` stays as text. */
 const templates = (source: string) => {
   const found: Array<{ text: string; line: number }> = [];
@@ -34,22 +62,9 @@ const templates = (source: string) => {
       while (i < source.length && source[i] !== c && source[i] !== '\n') i += source[i] === '\\' ? 2 : 1;
       i += 1;
     } else if (c === '`') {
-      const start = i;
-      let depth = 0;
-      i += 1;
-      while (i < source.length) {
-        if (source[i] === '\\') i += 2;
-        else if (source[i] === '$' && source[i + 1] === '{') {
-          depth += 1;
-          i += 2;
-        } else if (depth > 0 && source[i] === '}') {
-          depth -= 1;
-          i += 1;
-        } else if (depth === 0 && source[i] === '`') break;
-        else i += 1;
-      }
-      found.push({ text: source.slice(start + 1, i), line: source.slice(0, start).split('\n').length });
-      i += 1;
+      const end = endOfTemplate(source, i);
+      found.push({ text: source.slice(i + 1, end), line: source.slice(0, i).split('\n').length });
+      i = end + 1;
     } else i += 1;
   }
   return found;
@@ -112,7 +127,19 @@ const rises = (low: string, high: string): boolean | null => {
   return null;
 };
 
-const NOT_BELOW_ZERO = ['max', 'clamp', 'abs'];
+/**
+ * The least the argument can be, where the text says it: a number, `abs(…)`,
+ * `max(…)` with a number in it, `clamp(…)` by its floor. Null where it does not:
+ * the name of a call alone is no guard.
+ */
+const floorOf = (argument: string): number | null => {
+  if (NUMBER.test(argument)) return Number(argument);
+  if (isCallOf(argument, ['abs'])) return 0;
+  const inner = args(argument, argument.indexOf('('));
+  if (isCallOf(argument, ['clamp'])) return NUMBER.test(inner[1] ?? '') ? Number(inner[1]) : null;
+  const numbers = inner.filter((text) => NUMBER.test(text)).map(Number);
+  return isCallOf(argument, ['max']) && numbers.length > 0 ? Math.max(...numbers) : null;
+};
 
 export const brokenRules = (file: string, source: string) => {
   const broken: string[] = [];
@@ -127,8 +154,17 @@ export const brokenRules = (file: string, source: string) => {
         if (a.length === 3 && rises(a[0], a[1]) === false) broken.push(`${at(m.index)} the edges do not rise: ${call}`);
       } else if (name === 'acos' || name === 'asin') {
         if (!isCallOf(a[0], ['clamp'])) broken.push(`${at(m.index)} the argument can leave -1..1: ${call}`);
-      } else if (!NUMBER.test(a[0]) && !isCallOf(a[0], NOT_BELOW_ZERO)) {
-        broken.push(`${at(m.index)} the ${name === 'pow' ? 'base' : 'argument'} can be negative: ${call}`);
+      } else {
+        // A logarithm and an inverse root are undefined at zero as well.
+        const least = floorOf(a[0]);
+        const atZero = name === 'pow' || name === 'sqrt';
+        if (least === null || least < 0 || (least === 0 && !atZero)) {
+          broken.push(`${at(m.index)} the ${name === 'pow' ? 'base' : 'argument'} can be ${atZero ? 'negative' : 'zero or less'}: ${call}`);
+        }
+        // Zero to a power that is not above zero is undefined as well.
+        if (name === 'pow' && NUMBER.test(a[1]) && Number(a[1]) <= 0) {
+          broken.push(`${at(m.index)} the exponent is not above zero: ${call}`);
+        }
       }
     }
     for (const m of text.matchAll(/gl_PointSize\s*=([^;]*);/g)) {
@@ -153,6 +189,11 @@ describe('what a shader may ask of a GPU', () => {
     expect(brokenRules('a.ts', glsl('float f = acos(uA);'))).toHaveLength(1);
     expect(brokenRules('a.ts', glsl('gl_PointSize = uA < 0.0 ? 0.0 : 4.0;'))).toHaveLength(1);
     expect(brokenRules('a.ts', glsl('float f = pow(1.0 - uA, ${POWER});'))).toHaveLength(1);
+    expect(brokenRules('a.ts', glsl('float f = pow(clamp(uA, -1.0, 1.0), 2.0);'))).toHaveLength(1);
+    expect(brokenRules('a.ts', glsl('float f = pow(max(uA, -1.0), 2.0);'))).toHaveLength(1);
+    expect(brokenRules('a.ts', glsl('float f = pow(max(uA, 0.0), -1.0);'))).toHaveLength(1);
+    expect(brokenRules('a.ts', glsl('float f = inversesqrt(max(uA, 0.0));'))).toHaveLength(1);
+    expect(brokenRules('a.ts', glsl('float f = log(abs(uA));'))).toHaveLength(1);
   });
 
   it('lets the guarded forms through', () => {
@@ -164,9 +205,17 @@ describe('what a shader may ask of a GPU', () => {
       'float f = sqrt(max(1.0 - uA * uA, 0.0));',
       'float f = acos(clamp(uA, -1.0, 1.0));',
       'gl_PointSize = min(4.0 * uA, 160.0);',
-      'float f = pow(2.0, uA);'
+      'float f = pow(2.0, uA);',
+      'float f = log(max(uA, 0.0001));',
+      'float f = sqrt(clamp(uA, 0.0, 1.0));'
     ];
     for (const body of fine) expect(brokenRules('a.ts', glsl(body)), body).toEqual([]);
+  });
+
+  it('keeps its place in a shader built from pieces', () => {
+    const source =
+      'const shader = (on: boolean) => `uniform float uA; void main() { ${on ? `if (uA > 0.0) { discard; }` : \'\'} float f = pow(uA, 2.0); gl_FragColor = vec4(f); }`;';
+    expect(brokenRules('a.ts', source)).toHaveLength(1);
   });
 
   it('reads past comments and plain strings to the shader', () => {
