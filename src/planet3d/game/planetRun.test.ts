@@ -6,7 +6,7 @@ import { createPlanetLayout } from '../world/planetLayout';
 import { createAutopilot } from './autopilot';
 import { createCourse, DRAWN_HEAD, HANGS_AT, HIGH_SHAPE, LEDGE_HEIGHT, LOW_SHAPES, lowShapeOf, type Course } from './course';
 import { createJumper, doubleJump, heightAt, singleJump, traceJump } from './jumpPhysics';
-import { createRunModel, HERO_HALF_WIDTH, type RunEvent, type RunModel } from './runModel';
+import { createRunModel, GRACE_SECONDS, HERO_HALF_WIDTH, type RunEvent, type RunModel } from './runModel';
 
 const layout = createPlanetLayout();
 const lights: Direction[] = [];
@@ -307,6 +307,32 @@ describe('a run', () => {
       // And a whole jump under it does reach it.
       expect(singleJump.apex + HERO_HEIGHT).toBeGreaterThan(HIGH_SHAPE.underside + 0.3);
     }
+  });
+
+  it('lets whoever comes back from a pause find himself before anything hits him', () => {
+    const score = songs['wounded-planet'];
+    // Stopped right before the first thorns, and nobody jumps.
+    const run = (comesBack: boolean) => {
+      let left = false;
+      return play(score, (model) => {
+        const [next] = model.course.hazards;
+        if (left || !next || ((next.beat - model.beats) * 60) / score.bpm > 0.45) return;
+        left = true;
+        if (comesBack) model.welcomeBack();
+      });
+    };
+    const course = createCourse(score, 4);
+    course.extend(Number.POSITIVE_INFINITY);
+    const [first, second] = course.hazards;
+    const hitAt = (comesBack: boolean) => {
+      const hit = run(comesBack).events.find((event) => event.type === 'hit');
+      return hit?.type === 'hit' ? hit.hazard.beat : undefined;
+    };
+    expect(hitAt(false)).toBe(first.beat);
+    expect(hitAt(true)).toBe(second.beat);
+    // Long enough to see him and tap, too short to run through two of them.
+    expect(GRACE_SECONDS).toBeGreaterThanOrEqual(1);
+    expect((GRACE_SECONDS * score.bpm) / 60).toBeLessThan(3);
   });
 
   it('lets a hero on the ground run past a ledge that lies down, and carries a jumper', () => {

@@ -572,7 +572,8 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
       lensRight.setFromMatrixColumn(rig.camera.matrixWorld, 0);
       shark.node.position.set(0, toTop * aside, 0).addScaledVector(lensRight, toRight * aside);
     }
-    effects.shield = guarding ? 1 : 0;
+    // Back from a pause the same bubble says that nothing can hit him yet.
+    effects.shield = guarding || (model.grace > 0 && phase === 'running') ? 1 : 0;
     hero.shade += (shadeAfterHit(model.invulnerable, still) - hero.shade) * (1 - Math.exp(-seconds * 16));
     showFound(seconds, still);
 
@@ -665,6 +666,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
     },
     setPaused(paused) {
       if (paused) model.release();
+      else model.welcomeBack();
     },
     again() {
       returnFrom = phase === 'end' || phase === 'finale' ? 1 : 0;
@@ -704,6 +706,7 @@ export const createRunMode = (host: ModeHost): ChapterMode => {
         hits: model.hits,
         lastHit,
         shield: model.shield,
+        grace: model.grace,
         kept: memory.keptCount,
         beat: model.beats - model.course.start,
         toMeet: stretch.meet - model.beats,
