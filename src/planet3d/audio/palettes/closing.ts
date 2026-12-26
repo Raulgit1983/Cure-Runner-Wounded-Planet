@@ -39,7 +39,7 @@ export const VISITS: Readonly<Record<ChapterId, Visit>> = {
  */
 const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart | 'bells', number>>>> = {
   b: { passes: -0.3, gathers: 0.8, bells: -6 },
-  c: { passes: -0.4, gathers: 0.9, bells: -3 }
+  c: { passes: -0.7, gathers: 0.3, bells: -3 }
 };
 /**
  * The last tune is the planet's. Under it the creature sings with its own low
