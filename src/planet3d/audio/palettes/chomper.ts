@@ -64,7 +64,7 @@ export const chomper: Palette = {
   shake: [{ plays: 'shaker', level: 0.12, pan: 0.45, dark: [3000, 9000], send: { room: 0.1 } }],
   knock: [{ plays: 'knock', level: 0.16, pan: -0.35, send: { room: 0.14 } }],
   swell: [{ plays: 'swell', level: 0.14, dark: 2600, send: { room: 0.12 } }],
-  stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
+  stumble: [{ plays: 'stumble', level: 0.18, send: { room: 0.1 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.1 } }],
   found: [{ plays: 'vibraphone', level: 0.09, octave: -1, rings: 1500, pan: 0.2, force: 0.4, send: { room: 0.15 } }],
   beds: []

@@ -75,7 +75,7 @@ export const slitBlock: Bar = {
   range: [55, 91],
   centre: 72,
   halves: 40,
-  ring: { ratio: 1, level: 0.8, partials: [1], twin: 0, seconds: 0.17, attack: 0.001, waves: 0.6 },
+  ring: { ratio: 1, level: 0.5, partials: [1], twin: 0, seconds: 0.17, attack: 0.001, waves: 0.6 },
   modes: [
     { ratio: 1.47, level: 0.34, seconds: 0.1 },
     { ratio: 2.63, level: 0.46, seconds: 0.07 },

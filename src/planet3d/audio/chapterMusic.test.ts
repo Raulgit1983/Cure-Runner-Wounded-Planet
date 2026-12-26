@@ -313,42 +313,41 @@ describe.each(['a', 'b', 'c'])('the planet as a child plays it, with band %s', (
 });
 
 describe('a band that is ready', () => {
-  it.each(['a', 'b', 'c'])('makes nothing in the middle of a run: %s', (variant) => {
-    for (const id of ['wounded-planet', 'moonlight-mountain', 'black-forest', 'chomper'] as const) {
-      if (id !== 'wounded-planet' && variant !== 'a') continue;
-      const score = songs[id];
-      const context = new FakeContext();
-      const music = createChapterMusic(score, context.asContext, context.out, { variant, atOnce: true });
-      const [tables, fixed] = [context.buffers.length, context.nodes.length];
-      const memory = createSongMemory(score);
-      for (const phrase of Object.values(score.phrases)) phrase.notes.forEach((_, index) => memory.caught(phrase, index));
-      let beat = 7.9;
-      const frame = (to: number, light: number) => {
-        for (; beat < to; beat += 0.1) {
-          context.goTo(((beat - 7.9) * 60) / score.bpm);
-          music.frame({ time: ((beat - 7.9) * 60) / score.bpm, beats: beat, tempo: score.bpm, light });
-        }
-      };
-      music.begin(8, memory);
-      score.form.forEach((_, index) => {
-        music.phrase(index, 8 + index * 2 * score.meter);
-        frame(8 + (index + 1) * 2 * score.meter - 0.1, index / score.form.length);
-      });
-      for (const kind of ['stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
-      const finale = Math.ceil(beat / 4 + 1) * 4;
-      music.finale(finale, memory.ending());
-      frame(finale + 48, 1);
-      expect(all(context, 'lead', 'memory', 'bass', 'figure', 'bell', 'cue').length).toBeGreaterThan(60);
-      expect(context.buffers.length).toBe(tables);
-      // Whatever was built for a note has been taken apart; only the air of a world goes round.
-      music.quiet();
-      context.goTo(1e6);
-      const loose = context.nodes.slice(fixed).filter((node) => context.sources.includes(node) && node.connected && !(node.loop && node.endsAt === Number.POSITIVE_INFINITY));
-      expect(loose).toHaveLength(0);
-      music.dispose();
-      context.goTo(2e6);
-      expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
-    }
+  it.each([
+    ['wounded-planet', 'a'], ['wounded-planet', 'b'], ['wounded-planet', 'c'], ['moonlight-mountain', 'a'], ['black-forest', 'a'], ['chomper', 'a']
+  ] as const)('makes nothing in the middle of a run: %s %s', (id, variant) => {
+    const score = songs[id];
+    const context = new FakeContext();
+    const music = createChapterMusic(score, context.asContext, context.out, { variant, atOnce: true });
+    const [tables, fixed] = [context.buffers.length, context.nodes.length];
+    const memory = createSongMemory(score);
+    for (const phrase of Object.values(score.phrases)) phrase.notes.forEach((_, index) => memory.caught(phrase, index));
+    let beat = 7.9;
+    const frame = (to: number, light: number) => {
+      for (; beat < to; beat += 0.1) {
+        context.goTo(((beat - 7.9) * 60) / score.bpm);
+        music.frame({ time: ((beat - 7.9) * 60) / score.bpm, beats: beat, tempo: score.bpm, light });
+      }
+    };
+    music.begin(8, memory);
+    score.form.forEach((_, index) => {
+      music.phrase(index, 8 + index * 2 * score.meter);
+      frame(8 + (index + 1) * 2 * score.meter - 0.1, index / score.form.length);
+    });
+    for (const kind of ['stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
+    const finale = Math.ceil(beat / 4 + 1) * 4;
+    music.finale(finale, memory.ending());
+    frame(finale + 48, 1);
+    expect(all(context, 'lead', 'memory', 'bass', 'figure', 'bell', 'cue').length).toBeGreaterThan(60);
+    expect(context.buffers.length).toBe(tables);
+    // Whatever was built for a note has been taken apart; only the air of a world goes round.
+    music.quiet();
+    context.goTo(1e6);
+    const loose = context.nodes.slice(fixed).filter((node) => context.sources.includes(node) && node.connected && !(node.loop && node.endsAt === Number.POSITIVE_INFINITY));
+    expect(loose).toHaveLength(0);
+    music.dispose();
+    context.goTo(2e6);
+    expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
   });
 
   it('gets ready in small pieces while nobody plays, and stops if the world is left', () => {

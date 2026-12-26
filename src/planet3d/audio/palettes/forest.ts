@@ -21,9 +21,9 @@ export const forest: Palette = {
     { plays: 'woodBar', level: 0.42, force: [0.45, 0.85], dark: [4000, 10000], eq: [[330, -7, 0.6], [1500, 4, 0.6]], send: { room: 0.1 } },
     // Low in its colour rather than in its pitch: almost no even partials, and the high odd ones that buzz.
     {
-      plays: 'bassClarinet', level: 0.31, force: [0.35, 0.6], dark: [1200, 5000], eq: [[340, -8, 0.6]],
+      plays: 'bassClarinet', level: 0.28, force: [0.35, 0.6], dark: [1200, 5000], eq: [[340, -8, 0.6], [1300, 1.5, 0.7]],
       partials: [1, 0.012, 0.3, 0.012, 0.18, 0.01, 0.1, 0.01, 0.06, 0.008, 0.04, 0.006, 0.02],
-      body: { rest: 0.36, settle: 52, attack: 24, trembles: 410 }, breath: { through: [1900, 0.8], peak: 0.05, shape: [10, 90, 0.35, 45] }, send: { room: 0.1 }
+      body: { rest: 0.4, settle: 52, attack: 24, swell: 0.1, trembles: 410 }, breath: { through: [1900, 0.8], peak: 0.05, shape: [10, 90, 0.35, 45] }, send: { room: 0.1 }
     },
     // The key of the reed says where each small note begins.
     { plays: 'air', level: 0.36, air: [2200, 1.1, 0.24, 2, 25] },
@@ -47,21 +47,21 @@ export const forest: Palette = {
     { plays: 'pizzicato', level: 0.125, rings: 420, force: 0.5, dark: 900, send: { room: 0.05 } }
   ],
   figure: [
-    { plays: 'slitBlock', level: 0.085, octave: 1, pan: 0.7, swings: true, force: 0.5, send: { room: 0.1 }, answers: 6 }
+    { plays: 'slitBlock', level: 0.064, octave: 1, pan: 0.7, swings: true, force: 0.5, send: { room: 0.1 }, answers: 8 }
   ],
   bell: [{ plays: 'kalimba', level: 0.045, rings: 260, pan: 0.5, force: 0.4, send: { room: 0.1, far: 0.15 } }],
   pad: [
     // Hollow: the first and the third voice only, a bow that breathes once in every bar.
     { plays: 'cello', voices: [0], level: 0.095, pan: -0.35, force: 0.3, dark: 700, eq: [[350, -4, 0.8]], body: { rest: 0.7, settle: 300, attack: 220, swell: 0.5 }, send: { room: 0.1 } },
     { plays: 'cello', voices: [2], level: 0.08, pan: 0.6, force: 0.3, dark: 700, eq: [[350, -4, 0.8]], body: { rest: 0.7, settle: 300, attack: 300, swell: 0.5 }, send: { room: 0.1 } },
-    { plays: 'strings', level: 0.5, light: [[0.2, 0], [0.8, 1]], opens: 145, closes: 20, tone: [320, 1400, 1.3], eq: [[350, -7, 0.8], [900, -8, 0.6]], send: { room: 0.12 } }
+    { plays: 'strings', level: 0.42, light: [[0.2, 0], [0.8, 1]], opens: 145, closes: 20, tone: [320, 1400, 1.3], eq: [[350, -7, 0.8], [900, -8, 0.6]], send: { room: 0.12 } }
   ],
-  dips: { by: 1.5, back: 240 },
+  dips: { by: 3, back: 320 },
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
     { plays: 'drumLow', level: 0.158, answers: -9 },
-    { plays: 'drumSkin', level: 0.32, dark: 520, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.05 } }
+    { plays: 'drumSkin', answers: 4, level: 0.32, dark: 520, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
     // Something small that lives in the wood, and ticks.
