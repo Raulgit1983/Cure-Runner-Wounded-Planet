@@ -127,21 +127,21 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         vec3 n = normalize(vNormalW);
         vec3 view = normalize(cameraPosition - vWorld);
         vec3 marks = texture2D(uDetail, vMark * uMarkScale).rgb;
-        vec3 fine = texture2D(uDetail, vMark.yx * uMarkScale * 1.7 + 0.31).rgb;
+        vec3 fine = uPlain < 0.5 ? texture2D(uDetail, vMark.yx * uMarkScale * 1.7 + 0.31).rgb : marks.yxz;
         vec3 albedo = vColour * (1.10 - marks.x * 0.52);
         albedo += vColour * fine.x * 0.42;
         ${
           kind === 'tree'
             ? /* glsl */ `
           vec3 over = texture2D(uDetail, vMark * vec2(0.62, 0.50) + 0.17).rgb;
-          vec3 dense = texture2D(uDetail, vMark.yx * vec2(0.95, 0.80) + 0.53).rgb;
+          vec3 dense = uPlain < 0.5 ? texture2D(uDetail, vMark.yx * vec2(0.95, 0.80) + 0.53).rgb : over.yxz;
           albedo *= 1.26 - over.x * 0.62;
           albedo *= 0.88 + dense.x * 0.50;
           albedo += vec3(0.010, 0.026, 0.060) * smoothstep(0.35, 0.75, dense.y);
           float vein = texture2D(uPatina, vec2(vMark.x * 0.30 + vTrait.w, vMark.y * 0.10)).g;
           vein = abs(fract(vMark.x * 1.1 + vein * 1.7) - 0.5);
           albedo = mix(albedo, vec3(0.016, 0.050, 0.150), vSkin.y * smoothstep(0.10, 0.03, vein) * (0.45 + 0.5 * dense.x));
-          albedo *= 0.86 + 0.26 * texture2D(uPatina, vMark * 0.11 + vTrait.w).r;`
+          albedo *= 0.86 + 0.26 * (uPlain < 0.5 ? texture2D(uPatina, vMark * 0.11 + vTrait.w).r : 0.5);`
             : ''
         }
         vec3 lit = pencilLight(albedo, n, view, marks);

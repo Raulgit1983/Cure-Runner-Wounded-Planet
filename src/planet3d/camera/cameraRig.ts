@@ -111,6 +111,7 @@ export const createCameraRig = (): CameraRig => {
   let opening = 0;
   let away = 0;
   const start = new Vector3();
+  const setOff = new Vector3();
   const top = new Vector3();
 
   const bezier = (out: Vector3, a: Vector3, b: Vector3, c: Vector3, t: number) =>
@@ -181,7 +182,13 @@ export const createCameraRig = (): CameraRig => {
     onTheWay(share, out) {
       middle.copy(wide.position).multiplyScalar(0.36);
       middle.y = PLANET_RADIUS * 2.3;
-      return bezier(out, chase.position, middle, wide.position, share).multiplyScalar(1 + room.farther * share);
+      // The opening comes down to the entry card, closer to him than the run; the
+      // ending leaves from the last stretch, which is closer too.
+      const nearing = smoothstep(0, 1, approach);
+      setOff.lerpVectors(chase.position, chase.target, APPROACH.closer * nearing);
+      setOff.y -= APPROACH.lower * nearing;
+      setOff.lerp(near.position, smoothstep(0, 1, entry));
+      return bezier(out, setOff, middle, wide.position, share).multiplyScalar(1 + room.farther * share);
     },
     resize(width, height) {
       aspect = width / Math.max(1, height);

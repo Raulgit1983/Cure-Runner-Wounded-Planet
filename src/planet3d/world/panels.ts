@@ -230,9 +230,9 @@ export const createPanelMaterial = (uniforms: WorldUniforms, palette: PlanetPale
         }
 
         vec3 marks = texture2D(uDetail, vMark * 0.34 + vSeed).rgb;
-        vec3 fine = texture2D(uDetail, vMark.yx * 0.71 - vSeed).rgb;
+        vec3 fine = uPlain < 0.5 ? texture2D(uDetail, vMark.yx * 0.71 - vSeed).rgb : marks;
         vec3 patina = texture2D(uPatina, vMark * 0.085 + vSeed * 3.0).rgb;
-        vec3 patches = texture2D(uPatina, vMark.yx * 0.21 - vSeed * 2.0).rgb;
+        vec3 patches = uPlain < 0.5 ? texture2D(uPatina, vMark.yx * 0.21 - vSeed * 2.0).rgb : patina.brg;
 
         float edge = min(vEdge.x, min(vEdge.y, vEdge.z));
         float hubEdge = min(min(vHubDistance.x, vHubDistance.y), min(vHubDistance.z, vHubDistance.w));

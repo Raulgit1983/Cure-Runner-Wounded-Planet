@@ -8,6 +8,7 @@ import {
   IcosahedronGeometry,
   Mesh,
   Points,
+  type PerspectiveCamera,
   ShaderMaterial,
   SphereGeometry,
   Vector3,
@@ -16,6 +17,7 @@ import {
 import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { clamp01 } from '../core/random';
 import { trackPose } from '../core/trackSpace';
+import { standOnTrack } from './standOnTrack';
 import type { Disposer } from '../render/disposer';
 import { LOW_AHEAD, windowed, type ArcWindow } from '../render/arcWindow';
 import { createInkHullMaterial, createToonMaterial, lightingGlsl } from '../render/inkMaterials';
@@ -61,7 +63,7 @@ export interface Planet {
    */
   placeOnTrack(object: Object3D, angle: number, height?: number, lateral?: number): void;
   /** Draws only the arc the running camera can see, or everything. */
-  showArc(whole: boolean): void;
+  showArc(whole: boolean, camera: PerspectiveCamera): void;
   /** Fewer things on small phones. 1: no ink on the garden. 2: no garden, no cracks. */
   setDetail(level: 0 | 1 | 2): void;
   update(seconds: number): void;
@@ -403,7 +405,6 @@ export const createPlanet = (
   let awake = 0;
   let travel = 0;
   let spin = 0;
-  const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   const measure = () => {
     let sum = 0;
@@ -458,18 +459,12 @@ export const createPlanet = (
       wavePowers[slot] = power;
     },
     placeOnTrack(object, angle, height = 0, lateral = 0) {
-      const pose = trackPose(angle, height, lateral);
-      object.position.fromArray(pose.position);
-      basis.x.fromArray(pose.forward);
-      basis.y.fromArray(pose.up);
-      basis.z.crossVectors(basis.x, basis.y);
-      object.matrix.makeBasis(basis.x, basis.y, basis.z);
-      object.quaternion.setFromRotationMatrix(object.matrix);
+      standOnTrack(object, angle, height, lateral);
       if (object.parent !== node) node.add(object);
     },
-    showArc(whole) {
+    showArc(whole, camera) {
       for (const arc of arcs) arc.show(travel + spin, whole);
-      garden.showArc(travel + spin, whole);
+      garden.showArc(travel + spin, whole, camera);
     },
     setDetail(level) {
       garden.setDetail(level);

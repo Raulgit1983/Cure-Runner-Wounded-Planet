@@ -64,7 +64,7 @@ export const createSky = (
           uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow;
           uniform vec3 uCloud; uniform vec3 uMoonDir;
           uniform sampler2D uPatina; uniform sampler2D uDetail;
-          uniform float uTime; uniform float uCloudTravel;
+          uniform float uTime; uniform float uCloudTravel; uniform float uPlain;
           varying vec3 vDir;
           void main() {
             vec3 dir = normalize(vDir);
@@ -84,8 +84,9 @@ export const createSky = (
             float moon = max(dot(dir, uMoonDir), 0.0);
             colour += uSkyGlow * (pow(moon, 26.0) * 0.26 + pow(moon, 5.0) * 0.07);
             // Pencil laid across the sky, in screen-stable sky coordinates.
-            float strokes = texture2D(uDetail, vec2(around * 1.7, height * 3.4)).r;
-            float cross_ = texture2D(uDetail, vec2(around * 2.3, height * 4.1)).g;
+            vec3 marks = texture2D(uDetail, vec2(around * 1.7, height * 3.4)).rgb;
+            float strokes = marks.r;
+            float cross_ = uPlain < 0.5 ? texture2D(uDetail, vec2(around * 2.3, height * 4.1)).g : marks.g;
             colour *= 1.0 - strokes * 0.15 - cross_ * 0.07;
             gl_FragColor = vec4(colour, 1.0);
           }
@@ -232,6 +233,7 @@ export const createSky = (
 
   node.add(dome, stars, halo, moon, streak);
 
+  const discs = [moon, halo] as const;
   const direction = new Vector3();
   const right = new Vector3();
   const up = new Vector3();
@@ -263,7 +265,7 @@ export const createSky = (
       node.position.copy(camera.position);
       const distance = DOME * 0.9;
       const radius = Math.tan(moonSize) * distance;
-      for (const [mesh, scale] of [[moon, 1], [halo, 2.6]] as const) {
+      for (const mesh of discs) {
         // Measured in moon radii, so every screen shows the same share of it.
         right.setFromMatrixColumn(camera.matrixWorld, 0);
         mesh.position
@@ -272,7 +274,7 @@ export const createSky = (
           .addScaledVector(right, -radius * 0.16 * moonRise);
         mesh.position.y += radius * 0.5 * moonRise;
         mesh.quaternion.copy(camera.quaternion);
-        mesh.scale.setScalar(radius * scale);
+        mesh.scale.setScalar(mesh === halo ? radius * 2.6 : radius);
       }
 
       // Every eleven seconds, a different place and slope each time.

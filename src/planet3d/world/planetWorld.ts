@@ -1,16 +1,12 @@
 import { Group } from 'three';
-import moonUrl from '@/assets/worlds/moonlight-mountain/runtime/moonlight-portrait-v2.webp';
 import type { Direction, Kit, MoodTrack, World } from '../contracts';
 import type { PlanetPalette } from '../content/worldConfig';
 import { createMoodBlender } from '../render/worldUniforms';
 import { createDrift } from './drift';
-import { createMoonTexture } from './moonTexture';
+import { createMoonTexture, moonDrawings } from './moonTexture';
 import { createPlanet } from './planet';
 import { createPlanetLayout } from './planetLayout';
 import { createSky } from './sky';
-
-/** The first world's drawing, to download before anything is built. */
-export const planetDrawings: readonly string[] = [moonUrl];
 
 export interface PlanetSkin {
   palette: PlanetPalette;
@@ -21,7 +17,7 @@ export interface PlanetSkin {
 export const createPlanetWorld = async (kit: Kit, skin: PlanetSkin): Promise<World> => {
   const { uniforms, disposer } = kit;
   const layout = createPlanetLayout();
-  const moonImage = await kit.loadTexture(moonUrl);
+  const moonImage = await kit.loadTexture(moonDrawings[0]);
   const moon = disposer.add(createMoonTexture(moonImage.image as HTMLImageElement));
   const planet = createPlanet(layout, uniforms, disposer, skin.palette);
   const sky = createSky(uniforms, moon, disposer);
@@ -73,7 +69,7 @@ export const createPlanetWorld = async (kit: Kit, skin: PlanetSkin): Promise<Wor
       sky.update(time, rig.camera, calm, planet.travel);
       drift.setDensity(particles);
       drift.update(time, planet.travel, calm);
-      planet.showArc(rig.away > 0 || planet.spin !== 0);
+      planet.showArc(rig.away > 0 || planet.spin !== 0, rig.camera);
     },
     setDetail(level) {
       planet.setDetail(level);

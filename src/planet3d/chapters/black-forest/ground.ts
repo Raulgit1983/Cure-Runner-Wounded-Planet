@@ -92,10 +92,10 @@ export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         float across = asin(clamp(up.z, -1.0, 1.0)) * ${PLANET_RADIUS.toFixed(1)};
         vec2 cloudAt = vec2(lap * 6.0, across * 0.10);
         vec3 cloud = texture2D(uPatina, cloudAt).rgb;
-        vec3 small = texture2D(uPatina, vec2(lap * 19.0, across * 0.31)).rgb;
+        vec3 small = uPlain < 0.5 ? texture2D(uPatina, vec2(lap * 19.0, across * 0.31)).rgb : cloud.brg;
         vec2 strokesAt = abs(up.z) < 0.8 ? vec2(lap * 26.0, across * 0.44) : vLocal.xy * 0.36;
         vec3 marks = textureGrad(uDetail, strokesAt, dFdx(vLocal.xy) * 0.4, dFdy(vLocal.xy) * 0.4).rgb;
-        vec3 cross_ = textureGrad(uDetail, strokesAt.yx * vec2(1.7, 1.0) + 0.4, dFdx(vLocal.xy) * 0.6, dFdy(vLocal.xy) * 0.6).rgb;
+        vec3 cross_ = uPlain < 0.5 ? textureGrad(uDetail, strokesAt.yx * vec2(1.7, 1.0) + 0.4, dFdx(vLocal.xy) * 0.6, dFdy(vLocal.xy) * 0.6).rgb : marks.yxz;
 
         vec3 earth = mix(uDeep, uEarth, smoothstep(0.18, 0.72, cloud.r + small.g * 0.3 - 0.1));
         earth = mix(earth, uMoss, smoothstep(0.50, 0.72, cloud.g * 0.7 + small.b * 0.4) * 0.72);

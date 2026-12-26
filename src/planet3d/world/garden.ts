@@ -6,10 +6,13 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  type PerspectiveCamera,
   Quaternion,
   ShaderMaterial,
+  Sphere,
   Vector3
 } from 'three';
+import { createSight } from '../camera/sight';
 import { PLANET_RADIUS, type PlanetPalette } from '../content/worldConfig';
 import { between, createRandom } from '../core/random';
 import type { Disposer } from '../render/disposer';
@@ -34,8 +37,8 @@ export interface Garden {
   wakeAll(): void;
   sleep(): void;
   update(seconds: number): void;
-  /** Draws only the plants the running camera can see, or all of them. */
-  showArc(travel: number, whole: boolean): void;
+  /** Draws only the plants the running camera can see, or, from far away, all that this one can. */
+  showArc(travel: number, whole: boolean, camera: PerspectiveCamera): void;
   setDetail(level: 0 | 1 | 2): void;
 }
 
@@ -162,6 +165,11 @@ const growGlsl = /* glsl */ `
   }
 `;
 
+/** Between the plates the core of the planet lies this much deeper. */
+const SINKS = 0.4;
+/** Farther than this from the centre, the camera sees no lines on the plants. */
+const INKED_WITHIN = PLANET_RADIUS * 2.3;
+
 export const createGarden = (
   layout: PlanetLayout,
   uniforms: WorldUniforms,
@@ -234,7 +242,9 @@ export const createGarden = (
   const target = new Uint8Array(sites.length);
   const claimed = new Uint8Array(sites.length);
   const phase = new Float32Array(sites.length);
-  const lines: InstancedMesh[] = [];
+  let inked = true;
+  const sight = createSight(SINKS);
+  const turned = new Matrix4();
   const sets = [createFern, createBloom].map((create, kind) => {
     const members = sites.map((site, index) => ({ site, index })).filter(({ site }) => site.kind === kind);
     const geometry = disposer.add(create());
@@ -242,7 +252,6 @@ export const createGarden = (
     geometry.setAttribute('aGrow', state);
     const mesh = new InstancedMesh(geometry, body, members.length);
     const line = new InstancedMesh(geometry, ink, members.length);
-    lines.push(line);
     line.instanceMatrix = mesh.instanceMatrix;
     const matrix = new Matrix4();
     const quaternion = new Quaternion();
@@ -258,7 +267,9 @@ export const createGarden = (
       quaternion.setFromRotationMatrix(matrix.makeBasis(x, up, z));
       matrix.compose(up.clone().multiplyScalar(PLANET_RADIUS - 0.02), quaternion, new Vector3().setScalar(site.size));
       phase[index] = random() * 6.28;
-      return { index, angle: site.angle, matrix: matrix.clone() };
+      // All of it, swaying and opening with a bounce, on the ground.
+      const ball = new Sphere(up.multiplyScalar(PLANET_RADIUS + site.size * 0.45), site.size * 0.9);
+      return { index, angle: site.angle, ball, matrix: matrix.clone() };
     });
     for (const part of [mesh, line]) {
       part.frustumCulled = false;
@@ -295,7 +306,7 @@ export const createGarden = (
     },
     setDetail(level) {
       node.visible = level < 2;
-      for (const line of lines) line.visible = level < 1;
+      inked = level < 1;
     },
     update(seconds) {
       if (seconds <= 0) return;
@@ -306,17 +317,21 @@ export const createGarden = (
         nod[i] *= Math.exp(-seconds * 3.2);
       }
     },
-    showArc(travel, whole) {
+    showArc(travel, whole, camera) {
+      if (whole) sight.aim(camera, turned.makeRotationZ(travel));
       // The plants in sight move to the front of the list; only those are drawn.
       for (const { state, mesh, line, places } of sets) {
         let slot = 0;
-        for (const { index, angle, matrix } of places) {
-          if (!whole && !standsInView(angle, travel, undefined, LOW_AHEAD)) continue;
+        for (const { index, angle, ball, matrix } of places) {
+          if (whole ? !sight.sees(ball) : !standsInView(angle, travel, undefined, LOW_AHEAD)) continue;
           mesh.setMatrixAt(slot, matrix);
           state.setXYZ(slot, grow[index], nod[index], phase[index]);
           slot += 1;
         }
         mesh.count = line.count = slot;
+        // From far away its lines would be thinner than a pixel; while the camera
+        // comes down or leaves they must not come and go before his eyes.
+        line.visible = inked && (!whole || camera.position.length() < INKED_WITHIN);
         mesh.instanceMatrix.needsUpdate = true;
         state.needsUpdate = true;
       }
