@@ -398,6 +398,11 @@ if (showDebug) {
     runTelemetryStore;
 }
 
+const { visualViewport } = window;
+visualViewport?.addEventListener('resize', () => {
+  document.documentElement.toggleAttribute('data-zoomed', visualViewport.scale > 1.01);
+});
+
 let persistTimeout = 0;
 
 sessionState.subscribe((snapshot) => {
