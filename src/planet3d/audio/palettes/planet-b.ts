@@ -66,7 +66,7 @@ export const planetB: Palette = {
     // The escapement: tick on one side, tock on the other. It is the first of the works to be heard.
     { plays: 'tick', level: 0.12, pan: 0.45, swings: true, dark: [5000, 9000], light: [[0, 0.6], [1, 1]], send: { room: 0.08 } },
     // With the light it runs twice as fast: another one, tiny, a small step behind.
-    { plays: 'tick', level: 0.08, pan: -0.45, swings: true, after: 60 / 112 / 4, dark: 9000, light: [[0.2, 0], [0.45, 1]] },
+    { plays: 'tick', level: 0.08, pan: -0.45, swings: true, after: 0.25, dark: 9000, light: [[0.2, 0], [0.45, 1]] },
     // Seeds, when the day comes.
     { plays: 'shaker', level: 0.18, pan: 0.5, dark: 6000, eq: [[2800, 5, 0.7]], light: [[0.35, 0], [0.8, 1]], send: { room: 0.08 } }
   ],
