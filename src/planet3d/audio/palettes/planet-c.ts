@@ -63,7 +63,7 @@ export const planetC: Palette = {
 
   heart: [
     { plays: 'drumLow', level: 0.19, answers: -9 },
-    { plays: 'drumSkin', answers: 2.5, level: 0.42, dark: 500, thin: 190, eq: [[330, -7, 0.9]], send: { room: 0.05 } }
+    { plays: 'drumSkin', answers: 3.3, level: 0.42, dark: 500, thin: 190, eq: [[330, -7, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
     { plays: 'shaker', level: 0.145, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 }, answers: -4 },
