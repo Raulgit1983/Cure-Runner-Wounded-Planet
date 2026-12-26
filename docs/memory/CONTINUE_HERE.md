@@ -6,35 +6,48 @@ Raúl se fue a dormir y dejó a Claude a cargo: «tú encárgate de terminar tod
 nuestra parte y terminar todo lo que podamos, lo mejor posible siempre»; «no quiero
 escuchar la música sola antes, sino con el juego integrada». Sus frases y las
 decisiones tomadas están en [december-2026/journey3d-brief.md](december-2026/journey3d-brief.md)
-(«Quinto aviso»). Esta nota es el estado a las 02:30 UTC del 26; si la sesión se
+(«Quinto aviso»). Esta nota es el estado a las 04:40 UTC del 26; si la sesión se
 cortó, aquí está lo que falta.
 
-**En la rama `claude/keen-keller-vv7m60` (subido, `c2b572b`):** el viaje 3D entero
-con la reunión de los amigos en la orilla, el encaje en pantallas, el pase de
-rendimiento y el motor nuevo de la banda (paletas de timbre como datos; tres
-borradores A, B y C del primer planeta; un borrador para luna, bosque y Chomper).
-Puertas: `npm run check` limpio, 766 pruebas, `npm run build` pasa. Nadie ha
-escuchado el sonido nuevo: son borradores medidos, no versiones elegidas.
+**En la rama `claude/keen-keller-vv7m60` (subido, `70ea052` o posterior):** el viaje
+3D entero con la reunión de los amigos en la orilla, el encaje en pantallas, el pase
+de rendimiento, el motor nuevo de la banda (primer paso: paletas de timbre como
+datos; borradores A, B y C del primer planeta; un borrador para luna, bosque y
+Chomper) y **los arreglos de los cinco críticos**: cuatro áreas (`j3d/f1` a `f4`)
+comprobaron y corrigieron unos noventa hallazgos, cada una con su revisor, y están
+unidas con los seis parches que se pidieron entre sí. Puertas sobre el árbol unido:
+`npm run check` limpio, 835 pruebas, `npm run build` pasa; un recorrido por los
+botones reales, de la primera página al cartel final, sin errores de página. Trozos
+(gzip): planeta 21,97 kB, montaña 24,40, bosque 24,91, Chomper 23,25 y la reunión
+3,48 en su propio archivo (límite 25 por mundo); primer trozo de la página 16,02.
+Nadie ha escuchado el sonido nuevo ni lo ha probado en un teléfono de verdad.
 
-**Lo que estaba en marcha (ramas locales `j3d/*`, no subidas hasta que se unen):**
+**Página privada de revisión (solo de Raúl):**
+<https://claude.ai/artifact/HBmKaRiG8bxjV3SjYkSwwq> — el juego completo de esta rama.
+Se actualiza con `make-artifact-bands.py` (copia `dist/`, quita la CSP del juego
+porque el visor pone la suya, añade el selector de bandas) y se vuelve a subir a la
+misma página. La página pública de diciembre **no se toca**: es la versión anterior
+que Raúl pidió conservar.
 
-1. *Arreglos del juego.* Cinco críticos dejaron 71 hallazgos (uno grave: el cartel
-   final se cierra con el mismo toque que aceleró el final). Cuatro áreas los
-   comprueban y corrigen en `j3d/f1` (Chomper y la reunión), `j3d/f2` (la carrera y
-   las notas escritas), `j3d/f3` (paneles, cartel, página de símbolos, puerta desde
-   el 2D) y `j3d/f4` (los tres mundos y los personajes). Falta: unirlas a la rama,
-   pasar las puertas y volver a medir los trozos de cada mundo (límite 25 kB gzip).
-2. *Sonido.* En `j3d/md`: segundo paso del motor (la escena de la respuesta de
-   Astra: quién golpea, quién respira, hueco para la respuesta), después tres
+**Lo que está en marcha (ramas locales `j3d/*`, no subidas hasta que se unen):**
+
+1. *Sonido.* En `j3d/md`: segundo paso del motor (la escena de la respuesta de
+   Astra: quién golpea, quién respira, hueco para la respuesta; las tres bandas
+   también en la versión de producción con `?banda=a|b|c`), después tres
    orquestadores (A banda de cámara, B caja de música y mecanismo, C orgánico y
    mecánico = el camino elegido por Astra), igualar el volumen de las tres dentro
-   del juego, revisión y entrega. Las tres bandas se eligen con `?banda=a|b|c` en la
-   dirección, sin control visible. Mapa para el equipo:
+   del juego, revisión y entrega. Mapa para el equipo:
    [december-2026/escucha/contraste-claude.md](december-2026/escucha/contraste-claude.md).
+   Dos peticiones pequeñas de los equipos de arreglos esperan a que el sonido se
+   una: en `audio/proof/render.ts` usar `noteBeat` y `songStart` de
+   `chapters/chomper/arenaSpace` (las notas de Chomper ya caen en el pulso entero),
+   y en `audio/voices.ts` un suelo de duración para la nota rápida que se toca tarde.
+2. *Costuras.* Tres revisores nuevos miran el juego ya unido (lo que se rompe donde
+   se tocan dos áreas, la imagen entera, la versión construida) y tres arregladores
+   corrigen lo confirmado en `j3d/v1` a `v3`.
 3. *Después:* llevar la dirección de timbre a la luna, el bosque, Chomper y la
    canción final (cada mundo con su personalidad, el final las reúne); verificación
-   completa (móvil 390×844, 360×640, tumbado 844×390, movimiento reducido, sin
-   WebGL2, clon limpio); página privada nueva para Raúl con las tres bandas.
+   final; página de revisión con las tres bandas.
 
 **Decisiones que esperan a Raúl:**
 
@@ -42,10 +55,32 @@ escuchado el sonido nuevo: son borradores medidos, no versiones elegidas.
   completa. No se hizo de noche: es la página que Mateo puede abrir y una sorpresa
   estropeada no se deshace. Espera su palabra.
 - **Qué banda suena por defecto** en el primer planeta (se elige jugando).
-- Sin tocar la pantalla se recoge cerca del 90 % de las notas, y el doble salto
-  nunca hace falta: son parte de cómo es el juego; medido, no cambiado.
-- El final canta siempre las frases A1 a A4; lo que se atrapó en medio de la
-  canción no vuelve. Un crítico propone que vuelva una frase B si se guardó entera.
+- **Cuánto regala la canción.** Sin tocar la pantalla se recogen 113 de 126 notas
+  en el planeta (90 %), 82 de 97 en la montaña y 133 de 142 en el bosque. Propuesta
+  del equipo: bajar un poco el alcance del héroe (1,98 → 1,9) para que las notas
+  altas pidan un salto. No se cambió.
+- **El doble salto** nunca hace falta (la nota más alta está a 2,70 y un salto llega
+  a 3,33). Propuesta: dejarlo como placer libre, o colgar chispas de luz (no notas)
+  donde solo llega el doble salto. No se cambió.
+- **«Seguidas»**: el contador de notas seguidas ya estaba en diciembre. Propuesta:
+  quitarlo (desaparece tras un fallo y la partitura ya enseña lo recogido).
+- **El final** canta siempre las frases A1 a A4; un crítico propone que vuelva una
+  frase B si se guardó entera.
+- **Ajustes revisables de esta noche** (regla del proyecto: piedad y reintento):
+  tras perder con Chomper, «Reintentar» conserva las notas ya atrapadas; «¡Ahora!»
+  llega 0,25 s antes del ataque; el cartel final y los paneles esperan un toque
+  nuevo antes de responder; la última canción no se salta tocando (un dedo quieto
+  la adelanta). Los números están en `cue.ts`, `touchGuard.ts`, `hud/arming.ts` y
+  `POSTER_WAITS` de `src/ui/JourneyPoster.ts`.
+- **El aspecto de Chomper** (S larga y fina, cabeza roja arriba y dorada abajo) y
+  **la montaña azul y violeta** siguen los dibujos de Mateo; conviene ponerlos al
+  lado de sus hojas.
+- **Palabras que cambiaron de sitio o son nuevas** (ninguna inventa historia):
+  «En el aire, toca otra vez.» en «Cómo jugar»; «Abriendo el mundo…» (antes
+  «Abriendo el siguiente mundo…»); la tarjeta del primer mundo ya no repite su
+  título; «Sonido» (solo leído en voz alta, botón del altavoz de la pausa);
+  «corchea y dos semicorcheas» y «dos semicorcheas y corchea» en la página de notas;
+  «Este dispositivo no puede abrir el planeta en 3D.» también en la primera página.
 
 **No hacer:** sobrescribir la página pública de diciembre (se conserva como versión
 anterior); tocar `src/assets` o `public`; añadir palabras en pantalla sin Raúl.
