@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  * smaller bar an octave higher wake up.
  */
 export const forest: Palette = {
-  volume: 0.635,
+  volume: 0.64,
   space: {
     room: 'walls',
     // Hardly used: this is the driest of the worlds.
@@ -60,8 +60,8 @@ export const forest: Palette = {
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
-    { plays: 'drumLow', level: 0.172, answers: -9 },
-    { plays: 'drumSkin', level: 0.38, dark: 520, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.05 } }
+    { plays: 'drumLow', level: 0.158, answers: -9 },
+    { plays: 'drumSkin', level: 0.32, dark: 520, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
     // Something small that lives in the wood, and ticks.

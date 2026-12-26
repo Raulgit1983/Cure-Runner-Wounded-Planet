@@ -13,7 +13,7 @@ import type { Palette } from '../palette';
  */
 export const chomper: Palette = {
   volume: 0.8,
-  trim: 2.2,
+  trim: 3.0,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1500 },

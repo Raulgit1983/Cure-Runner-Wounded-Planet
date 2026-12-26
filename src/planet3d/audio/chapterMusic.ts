@@ -287,9 +287,9 @@ export const createChapterMusic = (
 
     if (inside === 0 && !ending && goesRound) repeatWhatCameBack(beat);
     if (ending && entry === parts.length - 1 && inside === written.meter) {
-      // Home: the last bar opens like a small harp.
+      // Home: the last bar opens like a small harp. Quietly: it falls together with the tune, and in most worlds with its last note.
       [0, 2, 4, 7].forEach((rung, index) =>
-        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 1.1, index === 3)
+        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 0.65, index === 3)
       );
     }
     if (ending && entry === parts.length - 1 && inside === last.at) voices.exit(start, at(beat + last.beats), exit[0]);

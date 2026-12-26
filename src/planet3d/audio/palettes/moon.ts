@@ -20,16 +20,16 @@ export const moon: Palette = {
 
   lead: [
     // The note is the glass, and a finger on it at once.
-    { plays: 'glass', level: 0.32, force: [0.45, 0.7], touched: { rest: 0.24, settle: 70 }, send: { room: 0.15, echo: 0.12, what: 'strike', when: 'end' } },
+    { plays: 'glass', level: 0.31, force: [0.45, 0.7], touched: { rest: 0.24, settle: 70 }, send: { room: 0.15, echo: 0.12, what: 'strike', when: 'end' } },
     // Its smaller sister, an octave up: hardly a note, more a glint.
-    { plays: 'glass', level: 0.1, octave: 1, pan: 0.1, rings: 260, force: 0.6, light: [[0, 0.65], [1, 1]], send: { room: 0.15 } },
+    { plays: 'glass', level: 0.09, octave: 1, pan: 0.1, rings: 260, force: 0.6, light: [[0, 0.65], [1, 1]], send: { room: 0.15 } },
     // What keeps its value: nearly a pure tone, so that the glass flashes and then only hums. Its air belongs to the moon.
     {
       plays: 'flute', level: 0.132, force: 0.35, partials: [1, 0.22, 0.07, 0.02], eq: [[380, -4, 0.8]],
       body: { rest: 0.55, settle: 60, trembles: 700 }, breath: false, send: { room: 0.15 }
     },
     // The octave is for the arrival.
-    { plays: 'glockenspiel', level: 0.08, octave: 1, pan: 0.12, rings: 500, force: 0.4, light: [[0.6, 0], [0.9, 1]], send: { room: 0.06 } }
+    { plays: 'glockenspiel', level: 0.062, octave: 1, pan: 0.12, rings: 500, force: 0.4, light: [[0.6, 0], [0.9, 1]], send: { room: 0.06 } }
   ],
   memory: [
     { plays: 'flute', only: 'shadow', level: 0.03, pan: -0.6, force: 0.3, dark: 1600, body: { rest: 0.6, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.2 } },
@@ -43,13 +43,13 @@ export const moon: Palette = {
   bass: [
     // It rises after the drum and the glass have spoken: the three together were the loudest moment of the song.
     { plays: 'sub', level: 0.17, dark: 420, eq: [[340, -2, 0.8]], light: [[0, 0.65], [0.5, 1]], body: { rest: 0.32, settle: 185, attack: 45 } },
-    { plays: 'pizzicato', level: 0.11, rings: 700, force: 0.4, dark: 1100, send: { room: 0.06 } }
+    { plays: 'pizzicato', level: 0.1, rings: 700, force: 0.4, dark: 1100, send: { room: 0.06 } }
   ],
   figure: [
     { plays: 'harp', level: 0.06, rings: 235, pan: 0.75, swings: true, force: 0.6, eq: [[330, -3, 0.8]], answers: 4, send: { room: 0.06 } }
   ],
   bell: [
-    { plays: 'glass', level: 0.13, octave: -2, rings: 2600, pan: 0.7, force: 0.7, send: { room: 0.15, far: 0.3 } }
+    { plays: 'glass', level: 0.095, octave: -2, rings: 2600, pan: 0.7, force: 0.5, send: { room: 0.15, far: 0.3 } }
   ],
   pad: [
     // Cold at first, and then bowed: they trade places with the light.
@@ -60,8 +60,8 @@ export const moon: Palette = {
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
-    { plays: 'drumLow', level: 0.16, light: [[0, 0.7], [0.5, 1]], answers: -9 },
-    { plays: 'drumSkin', level: 0.275, light: [[0, 0.75], [0.5, 1]], dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.04 } }
+    { plays: 'drumLow', level: 0.14, light: [[0, 0.7], [0.5, 1]], answers: -9 },
+    { plays: 'drumSkin', level: 0.23, light: [[0, 0.75], [0.5, 1]], dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.04 } }
   ],
   // A thimble on a glass, and its other side.
   shake: [
@@ -74,6 +74,6 @@ export const moon: Palette = {
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.06, echo: 0.2 } }],
   found: [{ plays: 'glass', level: 0.09, rings: 1500, pan: 0.2, force: 0.5, send: { hall: 0.12, far: 0.3 } }],
   // The band has stopped, and a big glass is still sounding on the far side of the mountain.
-  exit: { layer: { plays: 'glass', level: 0.2, octave: -1, rings: 4000, force: 0.6, send: { hall: 0.4 } }, after: 1400, cuts: true },
+  exit: { layer: { plays: 'glass', level: 0.1, octave: -1, rings: 4000, force: 0.2, send: { hall: 0.4 } }, after: 1400, cuts: true },
   beds: []
 };
