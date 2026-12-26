@@ -5,6 +5,7 @@ import { symbols } from './game/notation';
 import type { QualityTier } from './core/qualityLadder';
 import type { JourneyFlow } from './journey/flow';
 import type { Place } from './journey/journeyMachine';
+import type { Light } from './render/pipeline';
 import type { JourneyRuntime, Ledger, RuntimeState } from './runtime';
 
 export type DebugState = RuntimeState & {
@@ -42,6 +43,8 @@ export interface PlanetDebugHandle {
   setIntro(seconds: number): DebugState;
   /** Back to the live loop. */
   resume(): void;
+  /** What the scene wrote into the picture as it stands: its brightest value, and the pixels that are not numbers. */
+  light(): Light;
   /** A competent player takes over (or lets go). Works with `step` and live. */
   autoplay(on: boolean): DebugState;
   /** Steps until the condition holds or `limit` seconds pass, then draws. */
@@ -198,7 +201,11 @@ export const attachDebugHandle = (
       runtime.step(1 / 60);
       return state();
     },
-    resume: () => runtime.start()
+    resume: () => runtime.start(),
+    light() {
+      if (!runtime.measure) throw new Error('The picture cannot be measured in this build.');
+      return runtime.measure();
+    }
   };
   window.__planet3d = handle;
 

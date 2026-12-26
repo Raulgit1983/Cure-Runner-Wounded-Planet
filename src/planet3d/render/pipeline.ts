@@ -26,14 +26,67 @@ import type { WorldUniforms } from './worldUniforms';
  *
  * The film curve leaves everything below 0.72 exactly as it is and only rolls
  * off the lights, keeping hue. A full ACES curve would shift Mateo's drawings.
+ *
+ * No pixel of the scene is trusted. A shader that asks a phone's GPU for
+ * something undefined (the power of a negative number, a square root below
+ * zero) writes a pixel that is not a number, and on an iPhone a few of them near
+ * the hero washed the whole picture out to white: the bloom of three.js turns
+ * such a pixel into the brightest light there is and spreads it over the
+ * screen, and the grain then grew with that light. So every pass cleans what it
+ * reads (`FINITE`), and the grain stops growing where the picture is white.
  */
 export interface Pipeline {
   readonly renderer: WebGLRenderer;
   setSize(width: number, height: number, quality: QualitySettings): void;
   /** `wide`: 0..1, how far out the camera is. From afar everything is in focus. */
   render(wide: number): void;
+  /** DEV only: draws the scene and says what it really wrote, before any cleaning. */
+  measure?(): Light;
   dispose(): void;
 }
+
+/** What the scene wrote into the picture, before the bloom. */
+export interface Light {
+  /** The brightest and the darkest value that is a number, and the pixel each is in, counted from the top left. */
+  most: number;
+  least: number;
+  mostAt: [number, number];
+  leastAt: [number, number];
+  /** Pixels that are not a number, or are infinite. */
+  lost: number;
+  /** Pixels over the ceiling. */
+  over: number;
+  pixels: number;
+}
+
+/**
+ * The brightest light the picture keeps. Measured over whole runs of the four
+ * chapters (`__planet3d.light()`), the brightest pixel of a frame is under 16 in
+ * 99 frames of 100 and reaches 33 once, in one pixel, as an ending opens. The
+ * film curve shows anything over 5 as white anyway, so the ceiling only limits
+ * how much one pixel can give to the bloom.
+ */
+export const CEILING = 32;
+
+/**
+ * `finite(c)`: black for a pixel that is not a number or is infinite, and
+ * nothing under 0 or over the ceiling.
+ *
+ * The test on the bits is the one that holds everywhere. Safari compiles shaders
+ * with fast math, where `isnan`, `min`, `max` and `clamp` may be folded away for
+ * a value "that cannot be NaN"; whole numbers are never treated so. Calling
+ * `isnan` and `isinf` as well makes its compiler switch fast math off for the
+ * program.
+ */
+const FINITE = /* glsl */ `
+  vec3 finite(vec3 c) {
+    bvec3 lost = equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u));
+    if (any(lost) || any(isnan(c)) || any(isinf(c))) return vec3(0.0);
+    return clamp(c, 0.0, ${CEILING.toFixed(1)});
+  }
+`;
+
+const FLAT_VERTEX = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 const createFinalMaterial = (uniforms: WorldUniforms) =>
   new ShaderMaterial({
@@ -51,12 +104,17 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
       uLightTint: uniforms.uLightTint,
       uVignette: { value: new Color('#0b0a1c') }
     },
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    vertexShader: FLAT_VERTEX,
+    // Without multisampling the scene is drawn straight into the picture this
+    // pass reads, so it cleans every sample it takes. The grain thins out towards
+    // white and stops there: over a light of 2 it would turn inside out and grow
+    // with the light, which is what made the speckles.
     fragmentShader: /* glsl */ `
       uniform sampler2D tDiffuse; uniform sampler2D uDetail;
       uniform vec2 uTexel; uniform float uTilt; uniform float uGrainTime; uniform float uAspect;
       uniform vec3 uShadowTint; uniform vec3 uLightTint; uniform vec3 uVignette;
       varying vec2 vUv;
+      ${FINITE}
 
       vec3 film(vec3 c) {
         float peak = max(c.r, max(c.g, c.b));
@@ -71,7 +129,7 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
       }
 
       void main() {
-        vec3 colour = texture2D(tDiffuse, vUv).rgb;
+        vec3 colour = finite(texture2D(tDiffuse, vUv).rgb);
         if (uTilt > 0.0) {
           // Miniature look: the ground nearest to us falls out of focus. Never the
           // top: Tiburoncin flies there, and a high jump ends there.
@@ -82,9 +140,9 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
             float turn = fract(sin(dot(gl_FragCoord.xy, vec2(41.3, 289.1))) * 7758.545) * 6.2832;
             for (int i = 0; i < 12; i++) {
               float k = float(i) + 0.5;
-              float r = sqrt(k / 12.0);
+              float r = sqrt(max(k / 12.0, 0.0));
               float a = k * 2.39996 + turn;
-              sum += min(texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * radius * uTexel).rgb, vec3(3.0));
+              sum += min(finite(texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * radius * uTexel).rgb), vec3(3.0));
             }
             colour = sum / 13.0;
           }
@@ -101,7 +159,7 @@ const createFinalMaterial = (uniforms: WorldUniforms) =>
         vec2 pixel = gl_FragCoord.xy;
         float paper = texture2D(uDetail, pixel / 512.0).b - 0.5;
         float grain = fract(sin(dot(pixel + uGrainTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-        display += (paper * 0.030 + grain * 0.022) * (0.5 + 0.5 * (1.0 - luma));
+        display += (paper * 0.030 + grain * 0.022) * (0.5 + 0.5 * (1.0 - clamp(luma, 0.0, 2.0)));
         gl_FragColor = vec4(display, 1.0);
       }
     `
@@ -126,21 +184,100 @@ export const createPipeline = (
   let drawn: WebGLRenderTarget | null = null;
   const bloom = new UnrealBloomPass(new Vector2(2, 2), 0.52, 0.66, 1.0);
   (bloom.highPassUniforms as Record<string, { value: number }>).smoothWidth.value = 0.35;
-  const copyMaterial = new ShaderMaterial({
-    name: 'planet3d-resolve',
-    depthTest: false,
-    depthWrite: false,
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }`
-  });
+  // The bloom's own first pass clamps what it reads to 65504, which turns an
+  // infinite pixel, and on some GPUs one that is not a number, into the
+  // brightest light there is. Ours gives the same picture for every real light.
+  bloom.materialHighPassFilter.name = 'planet3d-bright';
+  bloom.materialHighPassFilter.fragmentShader = /* glsl */ `
+    uniform sampler2D tDiffuse; uniform float luminosityThreshold; uniform float smoothWidth;
+    varying vec2 vUv;
+    ${FINITE}
+    void main() {
+      vec3 c = finite(texture2D(tDiffuse, vUv).rgb);
+      float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      gl_FragColor = vec4(c, 1.0) * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, light);
+    }
+  `;
+  /**
+   * Pixel for pixel, with no filter: a filter that weighs a lost neighbour by
+   * zero still loses the pixel, since zero times "not a number" is not a number.
+   */
+  const copy = (name: string, colour: string) =>
+    new ShaderMaterial({
+      name,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: FLAT_VERTEX,
+      fragmentShader: `uniform sampler2D tDiffuse; ${FINITE} void main() {
+        vec3 c = texelFetch(tDiffuse, ivec2(gl_FragCoord.xy), 0).rgb; gl_FragColor = vec4(${colour}, 1.0); }`
+    });
+  const copyMaterial = copy('planet3d-resolve', 'finite(c)');
   const finalMaterial = createFinalMaterial(uniforms);
   const quad = new FullScreenQuad(finalMaterial);
 
   let frame = 0;
   let tilt = 0;
+  const drawScene = (resolve: ShaderMaterial) => {
+    renderer.setRenderTarget(drawn ?? picture);
+    renderer.render(scene, camera);
+    if (!drawn) return;
+    resolve.uniforms.tDiffuse.value = drawn.texture;
+    quad.material = resolve;
+    renderer.setRenderTarget(picture);
+    quad.render(renderer);
+  };
+
+  let measure: Pipeline['measure'];
+  if (import.meta.env.DEV) {
+    const raw = copy('planet3d-raw', 'c');
+    /** A half float, as the picture stores it. */
+    const half = (bits: number) => {
+      const exponent = (bits >> 10) & 31;
+      const part = (bits & 1023) / 1024;
+      const sign = bits & 0x8000 ? -1 : 1;
+      if (exponent === 31) return part ? NaN : sign * Infinity;
+      return sign * (exponent ? 2 ** (exponent - 15) * (1 + part) : 2 ** -14 * part);
+    };
+    measure = () => {
+      drawScene(raw);
+      const { width, height } = picture;
+      const stored = canFloat ? new Uint16Array(width * height * 4) : new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(picture, 0, 0, width, height, stored);
+      renderer.setRenderTarget(null);
+      const light: Light = {
+        most: -Infinity,
+        least: Infinity,
+        mostAt: [0, 0],
+        leastAt: [0, 0],
+        lost: 0,
+        over: 0,
+        pixels: width * height
+      };
+      /** Rows are stored from the bottom. */
+      const where = (i: number): [number, number] => [(i / 4) % width, height - 1 - Math.floor(i / 4 / width)];
+      for (let i = 0; i < stored.length; i += 4) {
+        let lost = false;
+        let over = false;
+        for (let channel = 0; channel < 3; channel += 1) {
+          const value = canFloat ? half(stored[i + channel]) : stored[i + channel] / 255;
+          if (!Number.isFinite(value)) lost = true;
+          else {
+            if (value > light.most) [light.most, light.mostAt] = [value, where(i)];
+            if (value < light.least) [light.least, light.leastAt] = [value, where(i)];
+            if (value > CEILING) over = true;
+          }
+        }
+        if (lost) light.lost += 1;
+        else if (over) light.over += 1;
+      }
+      return light;
+    };
+  }
+
   return {
     renderer,
+    measure,
     setSize(width, height, quality) {
       const ratio = Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio);
       renderer.setPixelRatio(ratio);
@@ -168,14 +305,7 @@ export const createPipeline = (
       frame = (frame + 1) % 512;
       finalMaterial.uniforms.uGrainTime.value = uniforms.uTime.value === 0 ? 0 : frame * 0.37;
       renderer.info.reset();
-      renderer.setRenderTarget(drawn ?? picture);
-      renderer.render(scene, camera);
-      if (drawn) {
-        copyMaterial.uniforms.tDiffuse.value = drawn.texture;
-        quad.material = copyMaterial;
-        renderer.setRenderTarget(picture);
-        quad.render(renderer);
-      }
+      drawScene(copyMaterial);
       bloom.render(renderer, picture, picture, 0, false);
       quad.material = finalMaterial;
       renderer.setRenderTarget(null);

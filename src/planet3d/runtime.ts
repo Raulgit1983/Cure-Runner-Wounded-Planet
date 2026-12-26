@@ -14,7 +14,7 @@ import { ENDING } from './run/ending';
 import { createDisposer, type Disposer } from './render/disposer';
 import { letGo } from './render/letGo';
 import { createPencilTextures } from './render/pencilTextures';
-import { createPipeline } from './render/pipeline';
+import { createPipeline, type Pipeline } from './render/pipeline';
 import { createWorldUniforms, resetWorldUniforms, type WorldUniforms } from './render/worldUniforms';
 
 /**
@@ -90,6 +90,8 @@ export interface JourneyRuntime extends Stage {
   resize(width: number, height: number): void;
   ledger(): Ledger;
   getState(): RuntimeState;
+  /** DEV only: what the scene really wrote into the picture. See the pipeline. */
+  readonly measure?: Pipeline['measure'];
   dispose(): void;
 }
 
@@ -608,6 +610,7 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
         if (!running) draw();
       },
       dissolve,
+      measure: pipeline.measure,
       ledger: () => ({
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,
