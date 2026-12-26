@@ -13,7 +13,7 @@ import { createGround } from './ground';
 import { createLandmark } from './landmark';
 import { createLayout } from './layout';
 import { createMountainUniforms, type MountainUniforms } from './mirror';
-import { heroHorn, heroTint, moods } from './skin';
+import { heroHorn, heroHornTint, heroTint, moods } from './skin';
 import { createMountainSky } from './sky';
 import { emptySet, flight, setAt } from './stageSet';
 
@@ -67,7 +67,9 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
   const gesture = restingGesture();
   const stage = emptySet();
   const look = new Vector3();
-  const tints = Object.fromEntries(Object.entries(heroTint).map(([id, hex]) => [id, new Color(hex)]));
+  const coloursOf = (hexes: Record<string, string>) => Object.fromEntries(Object.entries(hexes).map(([id, hex]) => [id, new Color(hex)]));
+  const tints = coloursOf(heroTint);
+  const hornTints = coloursOf(heroHornTint);
 
   const measure = () => {
     let sum = 0;
@@ -208,8 +210,10 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
       );
       landmark.node.rotation.y = -stage.peakAround * DEGREE - Math.PI / 2;
 
-      own.uHero.value.set(0, PLANET_RADIUS + 0.75 + heroHeight, 0);
+      // As high as he stands, so his picture begins under his feet.
+      own.uHero.value.set(0, PLANET_RADIUS + 0.62 + heroHeight, 0);
       own.uHeroTint.value.copy(tints[heroId]);
+      own.uHeroHornTint.value.copy(hornTints[heroId]);
       own.uHeroHorn.value = heroHorn[heroId];
       joy += (Math.min(1, cues.inARow / 16) - joy) * (1 - Math.exp(-seconds * 2));
       glints.update(travel, particles, joy, calm);

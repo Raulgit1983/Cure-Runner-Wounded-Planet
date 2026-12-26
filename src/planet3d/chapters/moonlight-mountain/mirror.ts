@@ -17,6 +17,7 @@ export const createMountainUniforms = () => ({
   /** The middle of the hero, and his colour. */
   uHero: { value: new Vector3(0, 11, 0) },
   uHeroTint: { value: new Color('#f34533') },
+  uHeroHornTint: { value: new Color('#e8604a') },
   /** How far his horns stand up. */
   uHeroHorn: { value: 1 },
   /** Ending: 0..1, the crystals lean towards the moon. */
@@ -48,7 +49,7 @@ export const frontGlsl = /* glsl */ `
 export const mirrorGlsl = /* glsl */ `
   uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow; uniform vec3 uSkyGlow;
   uniform vec3 uMoonDir; uniform vec3 uMoonlight; uniform float uMoonBeat;
-  uniform vec3 uHero; uniform vec3 uHeroTint; uniform float uHeroHorn;
+  uniform vec3 uHero; uniform vec3 uHeroTint; uniform vec3 uHeroHornTint; uniform float uHeroHorn;
   /**
    * What a mirror shows of the hero: he is drawn on a sheet of paper that
    * stands where he runs, and the reflected ray looks for it. Round body, two
@@ -70,7 +71,7 @@ export const mirrorGlsl = /* glsl */ `
     vec2 x = q - vec2(-0.28, 0.14);
     float crossed = smoothstep(0.07, 0.03, abs(abs(x.x) - abs(x.y))) * step(max(abs(x.x), abs(x.y)), 0.19);
     float mouth = smoothstep(1.1, 0.85, length((q - vec2(0.02, -0.25)) / vec2(0.36, 0.085)));
-    vec3 drawn = mix(uHeroTint, vec3(0.70, 0.74, 0.06), max(eye, horn * (1.0 - body) * 0.6));
+    vec3 drawn = mix(mix(uHeroTint, uHeroHornTint, horn * (1.0 - body)), vec3(0.70, 0.74, 0.06), eye);
     drawn *= 1.0 - 0.72 * max(crossed, mouth);
     return vec4(drawn, max(body, horn) * smoothstep(9.0, 5.0, along));
   }

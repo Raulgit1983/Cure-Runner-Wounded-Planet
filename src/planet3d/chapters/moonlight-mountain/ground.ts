@@ -214,7 +214,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
               float blot = texture2D(uPatina, vMark * 0.075).r;
               vec3 albedo = vColour * (1.0 + blot * 0.55) * (1.0 - marks.x * 0.30 - fine.y * 0.14);
               albedo *= 1.18 + 0.55 * light + 0.35 * uProgress;
-              albedo *= mix(vec3(1.0), mix(vec3(1.42, 1.02, 1.72), vec3(0.94, 1.10, 1.80), smoothstep(0.35, 0.65, blot)), plate * (0.35 + 0.65 * light));
+              albedo *= mix(vec3(1.0), mix(vec3(1.24, 1.02, 1.30), vec3(0.94, 1.08, 1.36), smoothstep(0.35, 0.65, blot)), plate * (0.35 + 0.65 * light));
               colour = pencilLight(albedo, n, view, marks);
               // Polished by the wind: it hints at the moon and at whoever runs on it.
               float moon = acos(clamp(dot(r, uMoonDir), -1.0, 1.0));
@@ -229,7 +229,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
               vec3 seen = mirrored(vWorld, r, 0.27);
               // Asleep: smoked glass, a thin memory of the sky. Awake: a mirror.
               float open = smoothstep(vAlong * 0.55, vAlong * 0.55 + 0.45, light);
-              vec3 smoked = vColour * vec3(0.13, 0.19, 0.22) + seen * 0.16;
+              vec3 smoked = vColour * vec3(0.14, 0.17, 0.25) + seen * 0.16;
               vec3 clear = seen * (0.62 + vColour * 0.70) + vColour * (0.20 + 0.06 * uMoonBeat);
               colour = mix(smoked, clear, open) * (1.04 - marks.x * 0.22);
               float bar = vMark.x + vMark.y * 0.6 + vWorld.x * 0.35;
@@ -261,7 +261,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
         vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
           uniform float uProgress; uniform float uMoonBeat; uniform vec3 uCore;
-          void main() { gl_FragColor = vec4(vec3(0.010, 0.022, 0.030) + uCore * uProgress * (0.24 + 0.12 * uMoonBeat), 1.0); }`
+          void main() { gl_FragColor = vec4(vec3(0.013, 0.018, 0.036) + uCore * uProgress * (0.24 + 0.12 * uMoonBeat), 1.0); }`
       })
     )
   );
