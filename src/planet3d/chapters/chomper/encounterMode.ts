@@ -18,6 +18,8 @@ import { heightOf, songBeat } from './arenaSpace';
 import { createCueBot } from './bot';
 import { COIL } from './bodyCurve';
 import { createArenaFigure } from './figure';
+import { LAST_DOWNBEAT } from './gathering';
+import { createGatheringScene, homesFor } from './gatheringScene';
 import { createSongLights } from './songLights';
 import './encounter.css';
 
@@ -42,13 +44,18 @@ const NOTE_FROM_BEATS = 1.35;
 const NOTE_FROM_HEIGHT = 0.9;
 const NOTE_COMES_SECONDS = 0.4;
 const NOTE_GOES_SECONDS = 0.25;
-/** The top of the hero's head, where a caught note meets him. */
+/** The top of the hero's head, where a caught note meets him and stays while it sounds. */
 const HEAD_TOP = 1.55;
+/** Between his horns: there it goes in the last part of its value, never down to his face. */
+const BROW = 1.1;
+const GOES_IN_BEATS = 0.25;
+/** The gathering is made in three parts while he only breathes, well before its music. */
+const PREPARE_AT = [0.35, 0.65, 0.95] as const;
 /**
  * Where the shark goes, added to his own flight: across, up. He never covers a
  * sign, the note or Chomper's face.
  */
-const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.65], rest: [-2.85, -1.45] } as const;
+const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.65], aside: [0.85, 0.3], 'aside-wide': [-1.5, 0.2], rest: [-2.0, 0.1] } as const;
 
 export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const { stage, kit, chapter, layer, calm } = host;
@@ -60,6 +67,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const notes = createNoteField(kit);
   const effects = createEffects(world, kit.uniforms, kit.disposer);
   const songLights = createSongLights(kit);
+  const gathering = createGatheringScene(stage, kit, calm);
   world.node.add(figure.node, notes.node, effects.node, songLights.node);
 
   // ----------------------------------------------------------------- marks
@@ -111,12 +119,16 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let songFrom = 0;
   let songBeats = 0;
   let lastBar = -1;
+  /** How far the ending has been shown, in beats of its song. A tap makes it run ahead. */
+  let shownBeat = 0;
 
   /** The one note on offer, for the shared note field. */
   const offered: CourseNote = {
     id: 0, beat: 0, beats: 1, value: 'quarter', symbol: 'q', step: 0, midi: 60, height: heightOf(R.noteY),
     phrase: 0, index: 0, mark: 0, head: 0, quiet: false, state: 'waiting'
   };
+  /** A caught note stays with him until this beat: as long as it sounds. */
+  let ringsUntil = -1;
   const none: CourseNote[] = [];
   const some = [offered];
   let hangs = 0;
@@ -131,7 +143,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     if (offered.id === index + 1) return;
     const { beats, value, step, mark } = motif.notes[index];
     Object.assign(offered, {
-      id: index + 1, index, mark, beats, value, step, symbol: motif.marks[mark].symbol,
+      id: index + 1, index, mark, beats, value, step, state: 'waiting', symbol: motif.marks[mark].symbol,
       midi: midiOf(written, step)
     });
     hangs = heightOf(R.noteY) + (step - LOWEST_STEP) * STEP_HEIGHT;
@@ -161,6 +173,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     caught.clear();
     meeting.left = 0;
     songLights.clear();
+    gathering.clear();
     writeStaff(0);
     staff.setVisible(true);
     clock.sync(FIRST_BEAT + songBeat({ phase: 'warning', phaseElapsed: -SET_OFF_SECONDS, cycle: 0 }));
@@ -172,6 +185,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     memory = createSongMemory(written);
     hits = 0;
     hitLock = 0;
+    ringsUntil = -1;
+    offered.id = 0;
     host.music()?.quiet();
     for (let index = 0; index < world.lights.length; index += 1) world.setLight(index, 0);
     stage.hero.motion.finished = false;
@@ -199,6 +214,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       // The rule feels a note at one height, the pitch hangs it higher: it comes
       // down to his head and gets there when it is heard.
       offer(index);
+      offered.state = 'collected';
+      ringsUntil = beat + note.beats;
       meeting.total = meeting.left = Math.max(0.09, ((beat - clock.beats) * 60) / written.bpm);
       meeting.from = away;
       meeting.fromHeight = offered.height;
@@ -222,7 +239,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       songFrom = from;
       songBeats = last.beat + last.beats;
       lastBar = -1;
-      songLights.write(song);
+      songLights.write(song, homesFor(rig.camera), rig.camera.aspect < 0.65);
+      shownBeat = clock.beats - from;
       restSeconds = Math.max(REST_SECONDS, ((from + songBeats - clock.beats) * 60) / written.bpm);
       host.music()?.finale(from, song);
       host.reached('finale');
@@ -247,6 +265,9 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       away = mix(meeting.from, 0, share);
       offered.height = mix(meeting.fromHeight, stage.hero.motion.height + HEAD_TOP, share * share);
       if (meeting.left <= 0) met();
+    } else if (clock.beats < ringsUntil) {
+      away = 0;
+      offered.height = stage.hero.motion.height + mix(BROW, HEAD_TOP, smoothstep(0, GOES_IN_BEATS, ringsUntil - clock.beats));
     } else if (seen.phase === 'recovery') {
       offer(seen.notes);
       const { phaseElapsed: t } = seen;
@@ -301,7 +322,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       motion.height = 0;
       motion.grounded = true;
       motion.velocityY = 0;
-      rig.pullBack = 0.3 * smoothstep(0.5, REST_SECONDS, quietTime);
+      for (const at of PREPARE_AT) if (before < at && quietTime >= at) gathering.prepare();
+      // Hurried, the picture leaves the sound behind and both end together.
+      if (hurried) shownBeat += (songBeats + 0.5 - shownBeat) * Math.min(1, (quietTime - before) / Math.max(1e-6, restSeconds - before));
+      else shownBeat = clock.beats - songFrom;
+      if (before < restSeconds) gathering.step(shownBeat);
+      // The poster is over: from here on the shore belongs to whoever leaves it.
+      else gathering.clear();
       if (quietTime > 1.6) staff.setVisible(false);
       // Every bar of the song crosses the water from where he sleeps.
       const now = Math.floor((clock.beats - songFrom) / 4);
@@ -326,14 +353,16 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     shark.scale = far * (rig.opening > 0 ? 1 : 0.8);
     // By the hero while the danger is low, higher when the ink passes over him
     // or a note needs the room.
-    const near = !begun ? 0 : over === 'won' ? 0.3 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
+    const near = !begun ? 0 : over === 'won' ? 0.75 : seen.phase === 'recovery' ? 0.1 : seen.attack === 'high-burst' ? 0.28 : 0.62;
     const place = !begun || settingOff > 0
       ? (rig.entry > 0.4 && rig.opening < 0.2 ? 'entry' : 'free')
-      // He comes down beside them once the camera has made room.
-      : over === 'won' ? (quietTime > 4.2 ? 'rest' : 'free')
+      // First he makes room for the note over the hero and for the world that rises
+      // behind them; he comes down on the other side once that one is up.
+      : over === 'won' ? (calm() ? shownBeat >= 0 : quietTime > 4.2) ? 'rest' : rig.camera.aspect > 1.2 ? 'aside-wide' : 'aside'
       // Out of the way before the jaws come back and the note comes out.
       : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
-    const drift = 1 - Math.exp(-seconds * 3.5);
+    // Reduced motion: his new place comes with the next picture, not by flying there.
+    const drift = calm() && place === 'rest' ? 1 : 1 - Math.exp(-seconds * 3.5);
     const { position } = shark.node;
     position.x += (SHARK_PLACES[place][0] - position.x) * drift;
     // He rises with every jump; over the note there is room for half of it only.
@@ -359,6 +388,10 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       note: () => seen.phase === 'recovery' && seen.noteAvailable && seen.phaseElapsed > 0.3,
       hit: () => hitLock > 0.4,
       won: () => over === 'won',
+      'gathering-beads': () => over === 'won' && shownBeat >= 13,
+      'gathering-friends': () => over === 'won' && shownBeat >= 17,
+      'gathering-back': () => over === 'won' && shownBeat >= 28,
+      'gathering-turn': () => over === 'won' && shownBeat >= LAST_DOWNBEAT + 2,
       lost: () => over === 'lost',
       card: () => quietTime >= restSeconds
     },
@@ -380,13 +413,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     step,
     place(seconds) {
       const { value: time } = kit.uniforms.uTime;
-      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1 });
-      const show = meeting.left > 0 || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
+      figure.update(seen, { time, seconds, calm: calm(), entry: rig.entry * (1 - rig.away), heroHeight: stage.hero.motion.height, far: rig.opening, wide: rig.camera.aspect > 1.2, resting: over === 'won' ? quietTime : -1, laid: over === 'won' && calm() && shownBeat >= 0 });
+      const rings = clock.beats < ringsUntil;
+      const show = meeting.left > 0 || rings || (seen.phase === 'recovery' && seen.noteAvailable && over === 'no');
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
       notes.update(course, travelled(), time, kit.uniforms.uPulse.value, rig.camera, calm());
-      // A tap hurries the ending: the last lights come together then.
-      const sung = clock.beats - songFrom;
-      songLights.update(hurried ? Math.max(sung, (quietTime / restSeconds) * (songBeats + 1)) : sung, rig.camera, calm());
+      songLights.update(shownBeat, rig.camera, calm());
+      gathering.place(seconds);
       effects.density = stage.particles;
       effects.calm = calm();
       effects.update(seconds, stage.hero.motion.height);

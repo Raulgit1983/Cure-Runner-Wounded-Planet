@@ -11,29 +11,53 @@ import {
 } from 'three';
 import type { EndingNote, Kit } from '../../contracts';
 import { mix, smoothstep } from '../../core/random';
+import { fourSongs } from '../../scores/fourSongs';
 
 /**
  * While Chomper rests, the song that closes the journey writes itself in the
  * morning sky: one light for each note, when it sounds. Left to right is time,
- * higher is higher in pitch, larger is longer. One line for each of its tunes.
+ * higher is higher in pitch, larger is longer. One tune at a time: when it is
+ * over its lights go down into the world it belongs to, and the last one stays.
  */
 export interface SongLights {
   readonly node: Group;
-  /** Lays the song out; nothing shines yet. */
-  write(notes: readonly EndingNote[]): void;
+  /** Lays the song out; nothing shines yet. `upright`: the screen of a phone held upright. */
+  write(notes: readonly EndingNote[], homeOf: (line: number) => TuneHome, upright: boolean): void;
   clear(): void;
   /** `beat`: how far the song is. */
   update(beat: number, camera: PerspectiveCamera, calm: boolean): void;
 }
 
+/** Where a tune goes when it is over: up to 1 the right and the upper edge of its picture. */
+export interface TuneHome {
+  x: number;
+  y: number;
+  /** 1: its lights go there. 0: they fade where they are. */
+  goes: number;
+}
+
 const MOST = 96;
-const DISTANCE = 60;
-/**
- * Where a new line begins, in beats: the planet, the moon (its bars count
- * three), the forest, Chomper, and the planet's way home.
- */
-const LINES = [0, 8, 14, 22, 30];
+export const SKY_DISTANCE = 60;
+/** Each tune begins where the song of the journey changes hands. */
+const LINES = fourSongs.map(({ from }) => from);
 const LINE_BEATS = 8;
+/** The strip of sky where every tune is written, in halves of the screen. */
+const STRIP = { low: 0.74, high: 0.9 };
+/** Lower on an upright phone: the camera of the phone covers the middle of its upper edge. */
+const STRIP_UPRIGHT = { low: 0.7, high: 0.85 };
+/** Beats the lights of a tune need to reach their world. */
+const SETTLE = 2;
+
+/**
+ * A picture hung in front of the camera, far away, so that every screen shows it
+ * whole: half its width and half its height at that distance.
+ */
+export const skyRoom = (camera: PerspectiveCamera, out: { wide: number; half: number }) => {
+  out.half = Math.tan((camera.fov * Math.PI) / 360) * SKY_DISTANCE;
+  // On a wide screen the lines stay as long as they can be read at a glance.
+  out.wide = out.half * Math.min(camera.aspect, mix(1, 1.15, smoothstep(1, 2, camera.aspect)));
+  return out;
+};
 
 export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
   const node = new Group();
@@ -47,6 +71,9 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
   const sound = buffer(MOST, 3);
   lights.setAttribute('position', place);
   lights.setAttribute('aSound', sound);
+  /** x, y: the world it belongs to, z: the beat it leaves on, w: 1 if it goes there. */
+  const home = buffer(MOST, 4);
+  lights.setAttribute('aHome', home);
   const points = new Points(
     lights,
     disposer.add(
@@ -58,7 +85,7 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
         uniforms: shared,
         vertexShader: /* glsl */ `
           uniform float uBeat; uniform float uScale; uniform float uCalm; uniform float uTime;
-          attribute vec3 aSound; varying float vPower; varying float vRing; varying float vMine;
+          attribute vec3 aSound; attribute vec4 aHome; varying float vPower; varying float vRing; varying float vMine;
           void main() {
             float since = uBeat - aSound.x;
             float on = smoothstep(-0.02, 0.12, since);
@@ -67,7 +94,11 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
             float twinkle = 1.0 - 0.18 * (1.0 - uCalm) * (0.5 + 0.5 * sin(uTime * 1.7 + aSound.x * 5.0));
             vPower = on * (0.8 * twinkle + 0.7 * ringing);
             vRing = ringing; vMine = aSound.z;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            float gone = smoothstep(aHome.z, aHome.z + ${SETTLE.toFixed(1)}, uBeat);
+            float goes = aHome.w * (1.0 - uCalm);
+            vPower *= 1.0 - smoothstep(0.7 * goes, 1.0, gone);
+            vec2 at = mix(position.xy, aHome.xy, goes * gone * gone);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 0.0, 1.0);
             gl_PointSize = uScale * (0.030 + 0.008 * min(aSound.y, 4.0)) * (1.0 + 0.7 * ringing * (1.0 - 0.6 * uCalm)) * step(0.001, on);
           }`,
         fragmentShader: /* glsl */ `
@@ -87,7 +118,8 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
   // A thread from each note to the next draws the shape of the tune.
   const threads = disposer.add(new BufferGeometry());
   const threadPlace = buffer(MOST * 2, 3);
-  const threadBeat = buffer(MOST * 2, 1);
+  /** x: the beat it is drawn on, y: the beat it goes on. */
+  const threadBeat = buffer(MOST * 2, 2);
   threads.setAttribute('position', threadPlace);
   threads.setAttribute('aBeat', threadBeat);
   const lines = new LineSegments(
@@ -98,8 +130,8 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
         transparent: true,
         depthWrite: false,
         uniforms: shared,
-        vertexShader: `uniform float uBeat; attribute float aBeat; varying float vOn;
-          void main() { vOn = smoothstep(-0.05, 0.25, uBeat - aBeat); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        vertexShader: `uniform float uBeat; attribute vec2 aBeat; varying float vOn;
+          void main() { vOn = smoothstep(-0.05, 0.25, uBeat - aBeat.x) * smoothstep(0.7, 0.0, uBeat - aBeat.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `varying float vOn; void main() { gl_FragColor = vec4(1.0, 0.95, 0.86, vOn * 0.42); }`
       })
     )
@@ -113,10 +145,12 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
   };
   node.add(lines, points);
   const ahead = new Vector3();
+  const room = { wide: 1, half: 1 };
 
   return {
     node,
-    write(notes) {
+    write(notes, homeOf, upright) {
+      const strip = upright ? STRIP_UPRIGHT : STRIP;
       const last = notes[notes.length - 1];
       const total = last.beat + last.beats;
       const starts = LINES.filter((beat) => beat < total);
@@ -131,23 +165,24 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
         const own = notes.filter((note) => note.beat >= starts[line] && note.beat < end);
         const low = Math.min(...own.map((note) => note.midi));
         const high = Math.max(...own.map((note) => note.midi));
-        // In halves of the screen: the upper part, over his resting coils.
-        const gap = starts.length > 1 ? 0.62 / starts.length : 0.34;
-        const top = starts.length > 1 ? 0.86 : 0.62;
+        // The last tune is the end of the song: it stays.
+        const leaves = line === starts.length - 1 ? 1e6 : end + 0.05 * (i - notes.indexOf(own[0]));
         const x = -0.76 + (1.52 * (beat - starts[line])) / LINE_BEATS + 0.06;
-        const y = top - gap * (line + 0.85) + gap * 0.74 * ((midi - low) / Math.max(1, high - low));
+        const y = mix(strip.low, strip.high, (midi - low) / Math.max(1, high - low));
+        const its = homeOf(line);
         place.setXYZ(i, x, y, 0);
         sound.setXYZ(i, beat, beats, lead ? 1 : 0);
+        home.setXYZW(i, its.x, its.y, leaves, its.goes);
         if (line === before) {
           threadPlace.setXYZ(threadCount * 2, place.getX(i - 1), place.getY(i - 1), 0);
           threadPlace.setXYZ(threadCount * 2 + 1, x, y, 0);
-          threadBeat.setX(threadCount * 2, beat);
-          threadBeat.setX(threadCount * 2 + 1, beat);
+          threadBeat.setXY(threadCount * 2, beat, leaves);
+          threadBeat.setXY(threadCount * 2 + 1, beat, leaves);
           threadCount += 1;
         }
         before = line;
       }
-      for (const attribute of [place, sound, threadPlace, threadBeat]) attribute.needsUpdate = true;
+      for (const attribute of [place, sound, home, threadPlace, threadBeat]) attribute.needsUpdate = true;
       lights.setDrawRange(0, count);
       threads.setDrawRange(0, threadCount * 2);
       node.visible = true;
@@ -159,14 +194,11 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
       if (!node.visible) return;
       shared.uBeat.value = beat;
       shared.uCalm.value = calm ? 1 : 0;
-      // Hangs in front of the camera, far away, so every screen shows it whole.
       camera.getWorldDirection(ahead);
-      node.position.copy(camera.position).addScaledVector(ahead, DISTANCE);
+      node.position.copy(camera.position).addScaledVector(ahead, SKY_DISTANCE);
       node.quaternion.copy(camera.quaternion);
-      const half = Math.tan((camera.fov * Math.PI) / 360) * DISTANCE;
-      // On a wide screen the lines stay as long as they can be read at a glance.
-      const wide = half * Math.min(camera.aspect, mix(1, 1.15, smoothstep(1, 2, camera.aspect)));
-      node.scale.set(wide, half, 1);
+      skyRoom(camera, room);
+      node.scale.set(room.wide, room.half, 1);
     }
   };
 };

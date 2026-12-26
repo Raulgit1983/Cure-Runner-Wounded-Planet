@@ -30,6 +30,8 @@ export interface FigureView {
   wide: boolean;
   /** Seconds since the last note, -1 before. */
   resting: number;
+  /** Reduced motion: in this picture he already lies on the shore. */
+  laid: boolean;
 }
 export interface ArenaFigure {
   readonly node: Group;
@@ -73,7 +75,9 @@ const acts = {
   biteSpent: { pose: poses.redSpent, rate: 5.5, red: head(0.55, 0.35, 0.45, -0.2), gold: head(0.85, 1.05, 0.05) },
   /** Won. First both turn to us; then they lie down. */
   still: { pose: poses.rest, rate: 3, red: head(0.9, 0.05, 0.1), gold: head(0.9, 1, 0.05) },
-  asleep: { pose: poses.asleep, rate: 1.7, red: head(0, 0.95, 0, 0, 0, 0.96), gold: head(0.3, 0.95, 0.55, 0, 0, 0.96) }
+  /** The red neck bows forward and the gold one makes room, so the red head covers it for a moment only on the way down. */
+  settling: { pose: poses.redPouring, rate: 3, red: head(0.4, 0.75, 0.15), gold: head(0.6, 1, 0.3) },
+  asleep: { pose: poses.asleep, rate: 1.8, red: head(0, 0.95, 0, 0, 0, 0.96), gold: head(0.3, 0.95, 0.55, 0, 0, 0.96) }
 } satisfies Record<string, Act>;
 
 /** The jaws reach this far in front of the ball: they, not it, are the danger. */
@@ -85,8 +89,10 @@ const BITE_LIFT = 0.34;
 /** Reduced motion: he leans towards the hero, he does not cross the picture. */
 const CALM_REACH = 0.32;
 
-const choose = (s: ChomperSnapshot, { entry, resting }: FigureView): Act => {
-  if (resting >= 0) return resting < 1.1 ? acts.still : acts.asleep;
+const choose = (s: ChomperSnapshot, { entry, resting, calm, laid }: FigureView): Act => {
+  // Reduced motion: he shows himself, and the next picture has him asleep. No way down.
+  if (resting >= 0 && calm) return laid ? acts.asleep : acts.still;
+  if (resting >= 0) return resting < 0.7 ? acts.still : resting < 1.6 ? acts.settling : acts.asleep;
   if (s.phase === 'warning') return s.attack === 'low-wave' ? acts.lowWarn : s.attack === 'high-burst' ? (s.phaseProgress < 0.8 ? acts.highWarn : acts.highStrike) : acts.biteWarn;
   if (s.phase === 'attack') {
     if (s.attack === 'low-wave') return s.phaseProgress < 0.72 ? acts.lowStrike : acts.lowSpent;
@@ -128,6 +134,7 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
   ];
   const mouth = new Vector3();
   let lit = 0;
+  let wasLaid = false;
 
   /** Moves a neck by its head; the coil stays where it is. */
   const pull = (control: number, x: number, y: number, z: number) => {
@@ -201,6 +208,11 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
       node.position.y = -PLANET_RADIUS * grown;
       if (seconds > 0) {
         const rate = calm ? act.rate * 0.7 : act.rate;
+        const { laid } = view;
+        if (laid && !wasLaid) {
+          points.set(act.pose);
+          speeds.fill(0);
+        }
         for (let i = 0; i < points.length; i += 1) spring(points, speeds, i, act.pose[i], rate, seconds);
         lit += (s.notes / 6 - lit) * (1 - Math.exp(-seconds * 2.5));
       }
@@ -220,6 +232,12 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
         pull(0, (ahead - shown[0]) * grip, (Math.max(0.4, heightOf(point.y)) + BITE_LIFT - shown[1]) * grip, -shown[2] * grip);
       }
       for (const entry of heads) poseHead(entry, act, s, view);
+      if (view.laid && !wasLaid && seconds > 0) {
+        // The heads run to the end of their turn before anybody sees them.
+        const ahead = { ...view, seconds: 1 / 30 };
+        for (let i = 0; i < 60; i += 1) for (const entry of heads) poseHead(entry, act, s, ahead);
+      }
+      if (seconds > 0) wasLaid = view.laid;
 
       body.lit = lit;
       body.throat = s.attack === 'high-burst' && s.phase === 'warning' ? clamp01(s.phaseProgress / 0.8) : 0;

@@ -6,6 +6,7 @@ import {
   Group,
   Matrix4,
   Mesh,
+  type PerspectiveCamera,
   PlaneGeometry,
   Points,
   Quaternion,
@@ -248,12 +249,12 @@ const createGrowth = ({ uniforms, disposer }: Kit) => {
   // From the hero outwards: that is the order in which they wake.
   mushrooms(-1.35, -1.0, 3, 0.3);
   tuft(1.15, -1.75, 0.8, 4);
-  tuft(-1.9, 1.5, 0.75, 5);
+  tuft(-2.5, 3.1, 0.6, 5);
   mushrooms(-0.5, 1.75, 3, 0.24);
   tuft(-2.6, -1.4, 1.15, 5);
   mushrooms(-2.45, 2.0, 2, 0.34);
   tuft(-0.3, -2.7, 1.0, 5);
-  tuft(-3.4, 0.7, 1.05, 5);
+  tuft(-4.9, 1.6, 0.95, 5);
   mushrooms(-3.1, -2.4, 4, 0.36);
   tuft(-4.5, -1.7, 1.7, 6);
   tuft(0.4, 2.35, 0.55, 4);
@@ -412,7 +413,15 @@ const createBacklight = ({ uniforms, disposer }: Kit) => {
   return mesh;
 };
 
-export const createArena = (kit: Kit): World => {
+export interface Arena extends World {
+  /**
+   * The gathering at the end has its own shot: whoever stages it moves the camera
+   * here, after the rig and before the sky and the figures are placed for it.
+   */
+  shoot: ((camera: PerspectiveCamera) => void) | null;
+}
+
+export const createArena = (kit: Kit): Arena => {
   const { uniforms, disposer } = kit;
   const node = new Group();
   const ground = new Group();
@@ -450,6 +459,7 @@ export const createArena = (kit: Kit): World => {
   const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   return {
+    shoot: null,
     node,
     ground,
     lights: growth.lights,
@@ -513,6 +523,7 @@ export const createArena = (kit: Kit): World => {
       }
     },
     place({ time, calm, particles, rig }) {
+      this.shoot?.(rig.camera);
       applyMood(awake);
       uniforms.uFillSky.value.multiplyScalar(1 + rig.opening * 0.35);
       uniforms.uFillGround.value.multiplyScalar(1 + rig.opening * 0.35);
