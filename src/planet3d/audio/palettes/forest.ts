@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  * smaller bar an octave higher wake up.
  */
 export const forest: Palette = {
-  volume: 0.75,
+  volume: 0.62,
   space: {
     room: 'walls',
     // Hardly used: this is the driest of the worlds.
@@ -18,22 +18,27 @@ export const forest: Palette = {
   loose: { level: 0.1, late: 7 },
 
   lead: [
-    { plays: 'woodBar', level: 0.34, force: [0.45, 0.85], dark: [4000, 10000], eq: [[330, -4, 0.7], [1500, 2, 0.7]], send: { room: 0.1 } },
-    { plays: 'clarinet', level: 0.24, force: [0.4, 0.65], dark: [1100, 4000], eq: [[340, -6, 0.7], [1300, 3, 0.7]], body: { rest: 0.42, settle: 48, attack: 14 }, send: { room: 0.1 } },
+    { plays: 'woodBar', level: 0.38, force: [0.45, 0.85], dark: [4000, 10000], eq: [[330, -4, 0.7], [1500, 2, 0.7]], send: { room: 0.1 } },
+    // Low in its colour rather than in its pitch: almost no even partials, and the high odd ones that buzz.
+    {
+      plays: 'bassClarinet', level: 0.28, force: [0.35, 0.6], dark: [1200, 5000], eq: [[340, -5, 0.7]],
+      partials: [1, 0.012, 0.3, 0.012, 0.21, 0.01, 0.13, 0.01, 0.08, 0.008, 0.05, 0.006, 0.03],
+      body: { rest: 0.36, settle: 52, attack: 14, trembles: 410 }, breath: { through: [1900, 0.8], peak: 0.05, shape: [10, 90, 0.35, 45] }, send: { room: 0.1 }
+    },
     // The key of the reed says where each small note begins.
-    { plays: 'air', level: 0.36, air: [2200, 1.1, 0.14, 2, 25] },
+    { plays: 'air', level: 0.36, air: [2200, 1.1, 0.24, 2, 25] },
     { plays: 'woodBar', level: 0.07, octave: 1, pan: 0.12, force: 0.5, light: [[0.6, 0], [0.85, 1]], send: { room: 0.1 } }
   ],
   memory: [
     { plays: 'bassClarinet', only: 'shadow', level: 0.045, pan: -0.4, force: 0.25, dark: 800, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
-      plays: 'bassClarinet', only: 'alone', octave: -1, level: 0.08, pan: -0.25,
+      plays: 'bassClarinet', only: 'alone', octave: -1, level: 0.086, pan: -0.25,
       partials: [1, 0.03, 0.55, 0.03, 0.34, 0.02, 0.16, 0.015, 0.08], eq: [[150, -7, 0.6]],
       body: { rest: 0.55, settle: 150, attack: 62, trembles: 500, bright: [14, 8] },
       breath: { through: [2100, 0.8], peak: 0.16, shape: [14, 140, 0.22, 50] }, send: { room: 0.12 }
     },
     // Bowed wood an octave above it, later to speak: the drone gets up and sings.
-    { plays: 'cello', only: 'alone', level: 0.075, pan: 0.4, force: 0.45, dark: [1500, 2600], light: [[0.2, 0.7], [0.7, 1]], body: { rest: 0.75, settle: 200, attack: 95, trembles: 500 }, send: { room: 0.12 } },
+    { plays: 'cello', only: 'alone', level: 0.09, pan: 0.4, force: 0.45, dark: [2000, 3200], light: [[0.2, 0.7], [0.7, 1]], body: { rest: 0.75, settle: 200, attack: 95, trembles: 500 }, send: { room: 0.12 } },
     // The pad of a key closes a hole: a small thud and a touch of air.
     { plays: 'tones', only: 'alone', hertz: 610, level: 0.06, pan: -0.25, tones: [[1, 0.3, 1.5, 26], [1.62, 0.16, 1, 16]] }
   ],
@@ -42,9 +47,9 @@ export const forest: Palette = {
     { plays: 'pizzicato', level: 0.16, rings: 420, force: 0.5, dark: 900, send: { room: 0.05 } }
   ],
   figure: [
-    { plays: 'slitBlock', level: 0.06, octave: 1, pan: 0.7, swings: true, force: 0.5, send: { room: 0.1 }, answers: 5 }
+    { plays: 'slitBlock', level: 0.06, octave: 1, pan: 0.7, swings: true, force: 0.5, send: { room: 0.1 }, answers: 7 }
   ],
-  bell: [{ plays: 'kalimba', level: 0.07, rings: 420, pan: 0.5, force: 0.4, send: { room: 0.1, far: 0.15 } }],
+  bell: [{ plays: 'kalimba', level: 0.045, rings: 260, pan: 0.5, force: 0.4, send: { room: 0.1, far: 0.15 } }],
   pad: [
     // Hollow: the first and the third voice only, a bow that breathes once in every bar.
     { plays: 'cello', voices: [0], level: 0.085, pan: -0.35, force: 0.3, dark: 700, eq: [[350, -4, 0.8]], body: { rest: 0.7, settle: 300, attack: 220, swell: 0.5 }, send: { room: 0.1 } },
