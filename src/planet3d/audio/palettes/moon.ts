@@ -41,7 +41,8 @@ export const moon: Palette = {
     { plays: 'organ', only: 'alone', level: 0.018, octave: 1, pan: 0.7, partials: [1, 0.03], body: { rest: 0.9, settle: 200, attack: 150, trembles: false }, breath: false, send: { room: 0.2, echo: 0.3 } }
   ],
   bass: [
-    { plays: 'sub', level: 0.17, dark: 420, eq: [[340, -2, 0.8]], light: [[0, 0.65], [0.5, 1]], body: { rest: 0.32, settle: 185 } },
+    // It rises after the drum and the glass have spoken: the three together were the loudest moment of the song.
+    { plays: 'sub', level: 0.17, dark: 420, eq: [[340, -2, 0.8]], light: [[0, 0.65], [0.5, 1]], body: { rest: 0.32, settle: 185, attack: 45 } },
     { plays: 'pizzicato', level: 0.11, rings: 700, force: 0.4, dark: 1100, send: { room: 0.06 } }
   ],
   figure: [
