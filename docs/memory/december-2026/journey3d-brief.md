@@ -275,3 +275,25 @@ Cómo lo aplica Claude (decisiones suyas, revisables por Raúl):
    una sola confirmación.
 5. **Las versiones anteriores se conservan**: la página de diciembre no se sustituye; la
    versión completa se le enseña en una página nueva y privada.
+
+## Sexto aviso de Raúl, mañana del 2026-12-26 — «súbelo cuando esté»
+
+Al despertar, tras leer el aviso de la revisión de costuras, Raúl escribió:
+
+- «Súbelo cuando esté para poder verlo, escuchar y jugarlo como lo haría Mateo»
+
+Cómo lo aplica Claude:
+
+1. **Es la palabra que esperaba el punto 4 del quinto aviso.** La subida a `main` de la
+   versión completa se hace en cuanto el sonido de los cuatro mundos esté unido y la
+   comprobación final pase (tipos, pruebas, compilación, tamaños, recorrido entero por los
+   botones reales y las tres bandas en la compilación de producción). No antes: «cuando
+   esté».
+2. **Una subida, no un permiso permanente.** Lo que venga después de esa subida vuelve a
+   la rama `claude/*` y espera otra palabra suya.
+3. **«Como lo haría Mateo»** es la dirección de siempre del juego, en su teléfono. La
+   banda del primer planeta que suena sin añadir nada es la A; `?banda=b` y `?banda=c`
+   al final de la dirección hacen sonar las otras dos, sin nada en pantalla. La elección
+   de la banda sigue siendo de Raúl, jugando.
+4. **Lo que nadie ha podido hacer por él**: escuchar el sonido y probar un teléfono de
+   verdad. Su primera partida es también la primera escucha.
