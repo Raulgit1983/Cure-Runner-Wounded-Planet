@@ -8,9 +8,13 @@ import { phraseBeats, symbols } from '../game/notation';
  * note is still sounding while the light leaves his feet.
  */
 export const ENDING = {
-  /** The world holds its breath: lights lower, everything slows down. */
+  /**
+   * The world holds its breath: everything slows down and the lights lower a
+   * little. Not more: the colour of the sky follows them, and a world that has
+   * just woken up must not look asleep again while he holds what he found.
+   */
   breath: 0.7,
-  breathLight: 0.55,
+  breathLight: 0.88,
   breathPace: 0.25,
   /** The ground has come to rest under him. */
   still: 1.15,
