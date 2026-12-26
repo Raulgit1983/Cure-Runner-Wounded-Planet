@@ -25,7 +25,7 @@ export const chomper: Palette = {
   figure: [{ plays: 'pizzicato', level: 0.05, rings: 380, pan: -0.34, swings: true, force: 0.4, send: { room: 0.2, echo: 0.2 } }],
   bell: [{ plays: 'bell', third: 'minor', level: 0.06, octave: -2, rings: 2600, pan: 0.22, force: 0.45, send: { hall: 0.15, far: 0.2 } }],
   pad: [
-    { plays: 'brass', level: 0.04, force: 0.35, body: { rest: 0.75, settle: 300, attack: 160 }, send: { room: 0.2 } },
+    { plays: 'brass', voices: [1], level: 0.05, force: 0.35, body: { rest: 0.75, settle: 300, attack: 160 }, send: { room: 0.2 } },
     { plays: 'analogue', level: 0.2, light: [[0, 1], [1, 0.7]], opens: 145, closes: 20, tone: [280, 1000, 1.3], eq: [[350, -4, 0.8]], seats: [0, 0.6, -0.6] }
   ],
   dips: { by: 1.5, back: 240 },

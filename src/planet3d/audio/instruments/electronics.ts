@@ -63,6 +63,10 @@ const workshop = (context: BaseAudioContext) => {
 /** Where the lowpass of the pad stands in the dark and in full light, in Hz. */
 export const PAD_TONE = [340, 2340, 1.3] as const;
 const PAD_VOICES = 4;
+/** Time constant of its last chord, when nobody plays after it. */
+const RINGS = 0.55;
+/** The end of a source that has not been told when: no song is this long. */
+const FOR_SONGS = 3600;
 /** Makes a chord of three voices, half open, peak near the level it is asked for. */
 const PAD_SCALE = 1.05;
 
@@ -76,22 +80,23 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
   const far = shop.filter('lowpass', tone[0] * 2.6, 0.5, near);
   const gate = shop.gain(0, far);
 
-  const sources: OscillatorNode[] = [];
-  const run = (node: OscillatorNode, at?: number) => {
-    node.start(at);
-    sources.push(node);
-  };
-  const oscillator = (type: OscillatorType, hertz: number) => {
-    const node = shop.keep(context.createOscillator());
+  const sources = new Set<OscillatorNode>();
+  const oscillator = (type: OscillatorType, hertz: number, at?: number, over?: () => void) => {
+    const node = context.createOscillator();
     node.type = type;
     node.frequency.value = hertz;
+    node.start(at);
+    node.onended = () => {
+      sources.delete(node);
+      node.disconnect();
+      over?.();
+    };
+    sources.add(node);
     return node;
   };
   // Old machines drift: the pairs lean apart and back, and the light in them breathes.
   const drift = oscillator('sine', 0.13);
   const tide = oscillator('sine', 0.071);
-  run(drift);
-  run(tide);
   const lean = [-1.7, 2.2].map((cents) => {
     const node = shop.gain(cents);
     drift.connect(node);
@@ -114,41 +119,59 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
         seat.connect(sides, 0, ear);
       });
     }
-    const pair = [-5, 6].map((cents, side) => {
-      const voice = oscillator(index === 0 ? 'triangle' : 'sawtooth', 110);
+    const halves = [0, 1].map(() => shop.gain(index === 0 ? 0.34 : 0.17, share));
+    const pair: OscillatorNode[] = [];
+    // `until`: when it is switched off.
+    return { share, halves, pair, until: Number.POSITIVE_INFINITY };
+  });
+  const wake = (index: number, midi: number, start: number) => {
+    const { halves, pair } = voices[index];
+    pair.length = 0;
+    voices[index].until = Number.POSITIVE_INFINITY;
+    [-5, 6].forEach((cents, side) => {
+      const voice = oscillator(index === 0 ? 'triangle' : 'sawtooth', midiToHz(midi), start, () => lean[side].disconnect(voice.detune));
       voice.detune.value = cents + (index - 1.5) * 0.8;
       lean[side].connect(voice.detune);
-      voice.connect(shop.gain(index === 0 ? 0.34 : 0.17, share));
-      return voice;
+      voice.connect(halves[side]);
+      pair.push(voice);
     });
-    return { share, pair, awake: false };
-  });
+  };
 
   let light = -1;
-  let begun = false;
+  let notes: readonly number[] = [];
+  const sound = (start: number) =>
+    voices.forEach((voice, index) => {
+      const { share, pair, until } = voice;
+      share.gain.setTargetAtTime(index < notes.length ? 1 : 0, start, 0.08);
+      // Most chords have three notes: nobody turns the fourth until he is needed.
+      if (index >= notes.length) return;
+      // A first note is simply there; only later ones are glided to.
+      if (!pair.length || start > until - 0.05) return wake(index, notes[index], start);
+      for (const one of pair) {
+        one.frequency.setTargetAtTime(midiToHz(notes[index]), start, 0.06);
+        if (until < Number.POSITIVE_INFINITY) one.stop(start + FOR_SONGS);
+      }
+      voice.until = Number.POSITIVE_INFINITY;
+    });
   return {
     chord(at, midis) {
-      const start = kit.soon(at);
-      voices.forEach((voice, index) => {
-        const { share, pair } = voice;
-        share.gain.setTargetAtTime(index < midis.length ? 1 : 0, start, 0.08);
-        if (index >= midis.length) return;
-        // Most chords have three notes: nobody turns the fourth until he is needed.
-        if (!voice.awake) for (const one of pair) run(one, start);
-        voice.awake = true;
-        for (const { frequency } of pair) {
-          // The first chord is simply there; only later ones are glided to.
-          if (begun) frequency.setTargetAtTime(midiToHz(midis[index]), start, 0.06);
-          else frequency.setValueAtTime(midiToHz(midis[index]), start);
-        }
-      });
-      begun = true;
+      notes = midis;
+      sound(kit.soon(at));
     },
     open(at) {
-      gate.gain.setTargetAtTime(1, kit.soon(at), opens);
+      const start = kit.soon(at);
+      sound(start);
+      gate.gain.setTargetAtTime(1, start, opens);
     },
     close(at, ringing) {
-      gate.gain.setTargetAtTime(0, kit.soon(at), ringing ? 0.55 : closes);
+      const start = kit.soon(at);
+      gate.gain.setTargetAtTime(0, start, ringing ? RINGS : closes);
+      if (!ringing) return;
+      // The song is over, or another world holds the chord: the machine is switched off.
+      for (const voice of voices) {
+        voice.until = start + RINGS * 9;
+        for (const one of voice.pair) one.stop(voice.until);
+      }
     },
     brightness(at, next) {
       if (Math.abs(next - light) < 0.01) return;
@@ -160,7 +183,12 @@ export const createPad = (kit: InstrumentKit, to: AudioNode, loudness = 0.1, man
       volume.gain.setTargetAtTime(level * PAD_SCALE, at, seconds / 3);
     },
     dispose() {
-      for (const source of sources) source.stop();
+      for (const source of sources) {
+        source.onended = null;
+        source.stop();
+        source.disconnect();
+      }
+      sources.clear();
       shop.dispose();
     }
   };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { airTable, BED_RATE, DUST_EACH_SECOND, dustTable, PAD_TONE, subPartials } from './electronics';
-import { midiToHz, openingOf } from './kit';
+import { FakeContext } from '../fakeContext';
+import { airTable, BED_RATE, createPad, DUST_EACH_SECOND, dustTable, PAD_TONE, subPartials } from './electronics';
+import { createInstrumentKit, midiToHz, openingOf } from './kit';
 
 describe('the sub', () => {
   it('is a round tone that also says something a phone can say', () => {
@@ -22,6 +23,34 @@ describe('the pad', () => {
     for (let light = 0.1; light <= 1; light += 0.1) expect(openingOf(PAD_TONE, light)).toBeGreaterThan(openingOf(PAD_TONE, light - 0.1));
     expect(openingOf(PAD_TONE, 0)).toBeGreaterThan(240);
     expect(openingOf(PAD_TONE, 1)).toBeLessThan(2500);
+  });
+
+  it('is switched off after its last chord, and goes on if another one comes in time', () => {
+    const context = new FakeContext();
+    const kit = createInstrumentKit(context.asContext);
+    const pad = createPad(kit, context.out);
+    const machines = () => context.sources.filter(({ detune, startsAt, endsAt }) => detune.moves.length + detune.value !== 0 && startsAt <= context.currentTime && endsAt > context.currentTime);
+    context.goTo(1);
+    pad.chord(1, [48, 55, 64]);
+    pad.open(1);
+    context.goTo(2);
+    expect(machines()).toHaveLength(6);
+    const first = machines();
+    pad.close(2, true);
+    context.goTo(4);
+    pad.chord(4, [50, 57, 65]);
+    pad.open(4);
+    context.goTo(60);
+    expect(machines()).toEqual(first);
+    pad.close(60, true);
+    context.goTo(70);
+    expect(machines()).toHaveLength(0);
+    pad.chord(70, [48, 55, 64]);
+    pad.open(70);
+    context.goTo(71);
+    expect(machines()).toHaveLength(6);
+    pad.dispose();
+    expect(context.sources.filter(({ connected }) => connected)).toHaveLength(0);
   });
 });
 
