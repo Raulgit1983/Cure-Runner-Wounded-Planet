@@ -9,7 +9,7 @@ import type { Palette } from '../palette';
  */
 export const moon: Palette = {
   volume: 0.8,
-  trim: 1.1,
+  trim: 1.2,
   space: {
     room: 'walls',
     // The reflection: one beat later, and only of what the moon says or a phrase ends with.
