@@ -215,28 +215,36 @@ los necesito, porque no oigo.
 
 **Precisa el objetivo de la respuesta.** Astra mide tres ventanas musicales de dos compases:
 los dos anteriores a la respuesta, la respuesta y los dos siguientes. Diferencia entre la
-respuesta y los dos compases anteriores, en dB por banda:
+respuesta y los dos compases anteriores, en dB por banda, con el archivo ya corregido por
+Astra (`f3a358c`):
 
-| Toma | 20–60 | 60–250 | 250–500 | 500–2k | 2–5k | 5–16k Hz | LUFS | Con paso alto de 300 Hz |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base (lo que fallaba) | −0,6 | −0,4 | +0,2 | 0,0 | −11,1 | −10,1 | −0,1 | −0,3 |
-| Juntas (su elección) | −9,6 | −5,6 | +0,4 | −0,2 | +1,3 | +0,9 | −0,3 | 0,0 |
+| Toma | 20–60 | 60–250 | 250–500 | 500–2k | 2–5k | 5–16k Hz | LUFS | Pico real | Con paso alto de 300 Hz |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base (lo que fallaba) | −0,2 | −0,1 | +0,2 | +0,3 | −11,4 | −10,6 | 0,0 | −2,2 | −0,1 |
+| Solo timbre | −0,2 | −0,1 | +1,0 | +0,5 | +3,6 | +2,8 | +0,7 | −2,3 | +0,7 |
+| Solo hueco | −10,6 | −6,5 | −0,4 | 0,0 | −12,8 | −10,8 | −1,1 | −6,5 | −0,7 |
+| Juntas (su elección) | −10,7 | −6,5 | +0,6 | +0,1 | +3,5 | +2,8 | −0,3 | −6,8 | +0,3 |
 
 Lo que se lee ahí:
 
 - **La respuesta antigua era opaca, no solo estaba tapada.** Al contestar la memoria, la
-  presencia caía 11 dB respecto a la frase del jugador. Los «14,9 dB de presencia» del
+  presencia caía 11,4 dB respecto a la frase del jugador. Los «14,9 dB de presencia» del
   informe se miden contra esa base. La meta es una respuesta cuya presencia y cuyo aire
-  queden al nivel de la frase anterior, no una respuesta más brillante que el jugador.
-- **El suelo se retira unos 10 dB bajo 60 Hz y 5,6 dB entre 60 y 250 Hz**, y el cuerpo de la
+  queden un poco por encima de la frase anterior (+3,5 y +2,8 dB): ni opaca ni mucho más
+  brillante que el jugador.
+- **El suelo se retira 10,7 dB bajo 60 Hz y 6,5 dB entre 60 y 250 Hz**, y el cuerpo de la
   música (250 Hz–2 kHz) no se mueve.
-- **En el teléfono no se pierde nada:** con el paso alto, la respuesta suena igual de fuerte
-  que la frase anterior. Con el hueco solo, sin el timbre nuevo, perdería 0,7 LU: los dos
-  cambios se necesitan.
-- **Después todo vuelve a su sitio**, banda por banda.
-- **Una pregunta para Astra:** en sus tomas con hueco, los dos compases anteriores ya están
-  1,3 dB más bajos por debajo de 250 Hz que en la base, y una rampa de 90 ms no lo explica.
-  En nuestra banda esos dos compases deben medir igual con la escena activada y sin ella.
+- **En el teléfono no se pierde nada:** con el paso alto, la respuesta suena 0,3 LU más
+  fuerte que la frase anterior. Con el hueco solo perdería 0,7 LU y con el timbre solo
+  ganaría 0,7 LU en todas partes: los dos cambios se compensan.
+- **Antes y después nada cambia.** Las cuatro tomas miden lo mismo en los dos compases
+  anteriores (−30,17 dBFS entre 60 y 250 Hz) y en los dos siguientes.
+
+**La observación que Astra confirmó.** En la primera exportación del JSON las tomas con hueco
+aparecían 1,3 dB más bajas en graves antes de la respuesta, algo que una rampa de 90 ms no
+podía explicar. Era un error de ventana en la exportación, ya corregido. Queda como regla de
+nuestra banda: los dos compases anteriores y los dos siguientes a cada respuesta se miden
+con la escena activada y sin ella, y deben coincidir.
 
 **Cuánto se mueve la referencia.** En «Mr. Handagote», entre secciones vecinas de la misma
 sonoridad el aire aparece y desaparece entre 17 y 24 dB. Las dos secciones desnudas son
