@@ -71,7 +71,7 @@ const PREPARE_AT = [0.35, 0.65, 0.95] as const;
  * Where the shark goes, added to his own flight: across, up. He never covers a
  * sign, the note or Chomper's face.
  */
-const SHARK_PLACES = { free: [0, 0], entry: [-1.65, -0.9], ink: [-0.7, 1.65], note: [-0.7, 1.65], aside: [0.85, 0.3], 'aside-wide': [-1.5, 0.2], rest: [-2.0, 0.1] } as const;
+const SHARK_PLACES = { free: [0, 0], entry: [-1.95, -0.9], ink: [-0.7, 1.65], note: [0.1, 1.8], aside: [0.85, 0.3], 'aside-wide': [-1.5, 0.2], rest: [-2.0, 0.1] } as const;
 
 export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const { stage, kit, chapter, layer, calm } = host;
@@ -296,6 +296,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       write();
     } else if (now.phase === 'won') {
       over = 'won';
+      write();
       quietTime = 0;
       hurried = false;
       held = -1;

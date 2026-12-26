@@ -103,7 +103,7 @@ const buildJaw = (builder: ToyBuilder, { length, width, fangs, longFangs, stripe
 
 export const createRedHead = (kit: Kit): ChomperHead => {
   const root = new Object3D();
-  root.scale.setScalar(1.06);
+  root.scale.setScalar(1);
   const hinges = JAWS.map(({ turn }) => {
     const arm = new Object3D();
     arm.rotation.z = turn;
@@ -181,7 +181,7 @@ const sickle = (builder: ToyBuilder, line: readonly Point[], width: readonly num
 
 export const createGoldHead = (kit: Kit): ChomperHead => {
   const root = new Object3D();
-  root.scale.setScalar(1.02);
+  root.scale.setScalar(0.92);
   const upper = new Object3D();
   const middle = new Object3D();
   const lower = new Object3D();

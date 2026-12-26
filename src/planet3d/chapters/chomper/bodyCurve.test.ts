@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { PLANET_RADIUS } from '../../content/worldConfig';
 import { COIL, COIL_POINT, CONTROLS, createBodySampler, poses } from './bodyCurve';
+import { SHOT } from './shot';
 
 const sampler = createBodySampler();
 
@@ -21,6 +23,29 @@ describe('the poses of Chomper', () => {
       expect(points.length, name).toBe(CONTROLS * 3);
       if (name === 'asleep') continue;
       expect([...points.slice(COIL_POINT * 3, COIL_POINT * 3 + 3)].map((n) => +n.toFixed(3)), name).toEqual([...COIL]);
+    }
+  });
+
+  it('show two heads apart, and whole, on an upright phone', () => {
+    for (const [width, height] of [[390, 844], [360, 640]]) {
+      const { position, target, fov } = SHOT.portrait;
+      const camera = new PerspectiveCamera(fov, width / height, 0.1, 400);
+      camera.position.set(...position);
+      camera.lookAt(...target);
+      camera.updateMatrixWorld();
+      const seen = (points: Float32Array, i: number) => {
+        const at = new Vector3(points[i * 3], points[i * 3 + 1] + PLANET_RADIUS, points[i * 3 + 2]).project(camera);
+        return [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height] as const;
+      };
+      for (const [name, points] of Object.entries(poses)) {
+        // The entry card has its own camera, and these two are the bite itself.
+        if (['curious', 'asleep', 'redStage', 'redBitten'].includes(name)) continue;
+        const red = seen(points, 0);
+        const gold = seen(points, CONTROLS - 1);
+        const head = height * 0.075;
+        expect(Math.hypot(red[0] - gold[0], red[1] - gold[1]), name).toBeGreaterThan(head * 1.8);
+        for (const [x] of [red, gold]) expect(x, name).toBeLessThan(width - head * 0.6);
+      }
     }
   });
 

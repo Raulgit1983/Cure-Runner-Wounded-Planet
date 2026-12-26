@@ -38,7 +38,7 @@ export interface ChomperBody {
 
 const PIECE = { scales: 0, belly: 1, crest: 2 } as const;
 /** Radius in the middle of the body; the necks are thinner. */
-const RADIUS = 0.3;
+const RADIUS = 0.255;
 const COIL_SHARE = COIL_POINT / (CONTROLS - 1);
 /** The belly turns a little towards the viewer, as he drew it. */
 const BELLY_TURN = 0.5;
