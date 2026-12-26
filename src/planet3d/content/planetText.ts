@@ -22,6 +22,8 @@ export const planetText = {
   character: 'Tu personaje',
   /** Read aloud only: names the row of worlds already reached. */
   worlds: 'Mundos',
+  /** Read aloud only: a small loudspeaker in the pause. New, for Raúl. */
+  sound: 'Sonido',
   /** The page of the written values: its button, and its title. New, for Raúl. */
   symbols: 'Las notas',
   symbolsTitle: 'Así se escribe',
@@ -36,7 +38,8 @@ export const planetText = {
     sixteenths: 'cuatro semicorcheas',
     rest: 'silencio de negra'
   },
-  nextWorld: 'Abriendo el siguiente mundo…',
+  /** Onwards or back to an earlier one. */
+  nextWorld: 'Abriendo el mundo…',
   worldOffline: 'No se pudo descargar este mundo.',
   tellIdea: 'Contar mi idea',
   unavailable: 'Este dispositivo no puede abrir el planeta en 3D.',

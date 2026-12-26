@@ -144,6 +144,19 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     if (ending) window.setTimeout(() => ending.dispose(), HUSH_MS);
   };
   const audible = () => runtime.running && getSharedAudioOutput()?.context.state === 'running';
+  /**
+   * The child's switch. The song goes on in silence, so it is in its place when
+   * it is heard again. It lasts as long as the journey: the first page never
+   * finds itself mute without knowing why.
+   */
+  let muted = false;
+  const mute = (on: boolean) => {
+    if (on === muted) return;
+    muted = on;
+    const output = getSharedAudioOutput();
+    const { gain } = (output?.destination ?? {}) as Partial<GainNode>;
+    if (output) gain?.setTargetAtTime(on ? 0 : 1, output.context.currentTime, 0.03);
+  };
 
   // ------------------------------------------------------------------ words
   const entry = createEntryCard(layer, listSelectableCharacters(), {
@@ -151,7 +164,13 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     character: (id) => chooseCharacter(id),
     world: (id) => void travel(id)
   });
-  const panel = createPausePanel(layer, { resume: () => resume(), again: () => again(), symbols: () => symbols(), leave });
+  const panel = createPausePanel(layer, {
+    resume: () => resume(),
+    again: () => again(),
+    symbols: () => symbols(),
+    leave,
+    sound: (on) => mute(!on)
+  });
   const end = createEndCard(layer, {
     forward() {
       const { next } = chapters[state.chapter];
@@ -238,7 +257,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
       layer: modeLayer,
       calm: options.reducedMotion,
       music: () => music,
-      audible,
+      audible: () => audible() && !muted,
       pause: () => flow.pause(),
       leave,
       refocus: options.refocus,
@@ -499,6 +518,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     },
     dispose() {
       disposed = true;
+      mute(false);
       takeDown();
       veil.open();
       layer.replaceChildren();
