@@ -251,13 +251,16 @@ Antes de irse a dormir, tras los dos informes de Astra, Raúl dejó a Claude a c
 - «confío en ti que cuando me despierte tendremos un juego hermoso»
 - «la música la debe escuchar Mateo y jugar. tú encárgate de terminar todo por nuestra
   parte y terminar todo lo que podamos, lo mejor posible siempre»
+- «no quiero escuchar la música sola antes, sino con el juego integrada»
 - Ofreció la flota (Codex, Gemini, Qwen) para delegar si hiciera falta. Desde la sesión
   en la nube no se les puede invocar: el único puente es la rama de GitHub.
 
 Cómo lo aplica Claude (decisiones suyas, revisables por Raúl):
 
-1. **No esperar su elección para terminar el juego.** Se entregan las tres alternativas
-   del primer planeta como pidió, y además el viaje completo queda terminado con una
+1. **No esperar su elección para terminar el juego.** Las tres alternativas del primer
+   planeta dejan de ser tres MP3 que escuchar antes: son tres bandas del mismo juego, con
+   la misma sonoridad dentro del juego, y se eligen jugando. Los MP3 se siguen generando
+   para Astra, como registro. El viaje completo queda terminado con una
    dirección tímbrica por defecto, elegida por evidencia (pruebas de verdad de la música
    escrita, metas de Astra, revisión del productor y del profesor). La dirección se cambia
    con un solo valor; las tres siguen en el código.
