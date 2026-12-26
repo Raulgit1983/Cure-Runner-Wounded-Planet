@@ -1,4 +1,4 @@
-import { AdditiveBlending, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 import { createBeads, type Bead } from '../../camera/beads';
 import { createHero } from '../../characters';
@@ -10,15 +10,21 @@ import { createDisposer } from '../../render/disposer';
 import type { Toy } from '../../render/toy';
 import type { Arena } from './arena';
 import { createBack } from './backs';
-import { beadWorlds, createGatheringState, gatheringAt, SONG_BEATS } from './gathering';
+import { beadWorlds, createGatheringState, gatheringAt, LAST_DOWNBEAT, SONG_BEATS } from './gathering';
+import type { Glow } from './glow';
 import { SKY_DISTANCE, skyRoom, type TuneHome } from './songLights';
 
 /**
  * The gathering at the shore on the stage: the two friends who were not chosen,
  * the three worlds in the sky and the wide shot that holds everybody. `gathering.ts`
- * says when; here is only where.
+ * says when; here is only where. It comes in a file of its own, downloaded while
+ * he plays; without it the song is still heard and written in the sky.
  */
 export interface GatheringScene {
+  /** Beat on which everybody has turned to us. */
+  readonly turned: number;
+  /** Where the lights of each tune go when it is over. */
+  homes(camera: PerspectiveCamera): (line: number) => TuneHome;
   /** Makes one of its parts, the next one each time, so that no picture waits long. */
   prepare(): void;
   /** How far the closing song is, in beats. */
@@ -65,7 +71,7 @@ const FROM = new Vector3(-0.14, 0.13, 1).normalize();
 /** Where they stand, up from the lower edge: 0 the middle, -1 the edge. */
 const LEVEL = -0.44;
 
-export const homesFor = (camera: PerspectiveCamera) => (line: number): TuneHome => {
+const homesFor = (camera: PerspectiveCamera) => (line: number): TuneHome => {
   const from = UPRIGHT.places[line];
   if (!from) return { x: 0, y: 0, goes: 0 };
   const to = SIDEWAYS.places[line];
@@ -73,31 +79,7 @@ export const homesFor = (camera: PerspectiveCamera) => (line: number): TuneHome 
   return { x: mix(from[0], to[0], k), y: mix(from[1], to[1], k), goes: 1 };
 };
 
-/** The light of a world on the sky behind it. */
-const createGlow = ({ disposer }: Kit, plane: PlaneGeometry) => {
-  const power = { value: 0 };
-  const mesh = new Mesh(
-    plane,
-    disposer.add(
-      new ShaderMaterial({
-        name: 'planet3d-gathering-glow',
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        uniforms: { uPower: power },
-        vertexShader: `varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform float uPower; varying vec2 vAt;
-          void main() {
-            float r = length(vAt);
-            gl_FragColor = vec4(vec3(1.0, 0.84, 0.52) * exp(-r * r * 4.5) * smoothstep(1.0, 0.5, r) * uPower, 1.0);
-          }`
-      })
-    )
-  );
-  return { mesh, power };
-};
-
-export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean): GatheringScene => {
+export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean, glows: readonly Glow[]): GatheringScene => {
   const { rig, shark } = stage;
   const arena = stage.world as Arena;
   const disposer = createDisposer();
@@ -107,14 +89,6 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
 
   let beads: { bead: Bead; index: number }[] = [];
   const friends: (HeroActor | undefined)[] = [undefined, undefined];
-  // Light things, and the only ones with a shader of their own: here from the start,
-  // so that it is compiled with the rest of the shore, behind the veil.
-  const plane = own.disposer.add(new PlaneGeometry(2, 2));
-  const glows = beadWorlds.map(() => createGlow(own, plane));
-  for (const { mesh } of glows) {
-    mesh.visible = false;
-    arena.node.add(mesh);
-  }
   /** Of the two friends and, last, of the hero. */
   const backs: (Toy | null)[] = [null, null, null];
   const HERO = 2;
@@ -213,6 +187,9 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
     point.set(x, y, z);
     lens.position.copy(camera.position).sub(point).applyAxisAngle(up, angle).add(point);
     lens.matrixWorld.copy(camera.matrixWorld);
+    // Who keeps himself inside the picture asks the real one where its edges are.
+    lens.matrixWorldInverse.copy(camera.matrixWorldInverse);
+    lens.projectionMatrix.copy(camera.projectionMatrix);
     return lens;
   };
 
@@ -238,6 +215,8 @@ export const createGatheringScene = (stage: Stage, kit: Kit, calm: () => boolean
   };
 
   return {
+    turned: LAST_DOWNBEAT,
+    homes: homesFor,
     prepare() {
       const part = parts[asked];
       asked += 1;

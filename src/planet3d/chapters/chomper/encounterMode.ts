@@ -18,9 +18,10 @@ import { heightOf, songBeat } from './arenaSpace';
 import { createCueBot } from './bot';
 import { COIL } from './bodyCurve';
 import { createArenaFigure } from './figure';
-import { LAST_DOWNBEAT } from './gathering';
-import { createGatheringScene, homesFor } from './gatheringScene';
-import { createSongLights } from './songLights';
+import { fetchGatheringFile, gatheringFile } from './gatheringFile';
+import type { GatheringScene } from './gatheringScene';
+import { createGlows } from './glow';
+import { createSongLights, type TuneHome } from './songLights';
 import './encounter.css';
 
 /**
@@ -49,6 +50,9 @@ const HEAD_TOP = 1.55;
 /** Between his horns: there it goes in the last part of its value, never down to his face. */
 const BROW = 1.1;
 const GOES_IN_BEATS = 0.25;
+/** The three that rise over the water at the end. */
+const WORLDS = 3;
+const STAYS: TuneHome = { x: 0, y: 0, goes: 0 };
 /** The gathering is made in three parts while he only breathes, well before its music. */
 const PREPARE_AT = [0.35, 0.65, 0.95] as const;
 /**
@@ -67,8 +71,27 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const notes = createNoteField(kit);
   const effects = createEffects(world, kit.uniforms, kit.disposer);
   const songLights = createSongLights(kit);
-  const gathering = createGatheringScene(stage, kit, calm);
   world.node.add(figure.node, notes.node, effects.node, songLights.node);
+
+
+  // ------------------------------------------------------------- the gathering
+  const glows = createGlows(kit, WORLDS);
+  world.node.add(...glows.map(({ mesh }) => mesh));
+  /**
+   * Its file is asked for as he arrives, long before the last note. Without it the
+   * song is heard to its end over the sleeping Chomper, and the poster comes as always.
+   */
+  let gathering: GatheringScene | null = null;
+  let gone = false;
+  const readyGathering = () => {
+    const file = gatheringFile();
+    if (file && !gone) gathering ??= file.createGatheringScene(stage, kit, calm, glows);
+    return gathering !== null;
+  };
+  const askGathering = () => {
+    if (!readyGathering()) void fetchGatheringFile().then(readyGathering);
+  };
+  askGathering();
 
   // ----------------------------------------------------------------- marks
   const bar = make('div', 'planet3d__bar');
@@ -121,6 +144,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let lastBar = -1;
   /** How far the ending has been shown, in beats of its song. A tap makes it run ahead. */
   let shownBeat = 0;
+  /** The gathering of this ending, if it was there when the last note came. */
+  let staged: GatheringScene | null = null;
 
   /** The one note on offer, for the shared note field. */
   const offered: CourseNote = {
@@ -173,7 +198,9 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     caught.clear();
     meeting.left = 0;
     songLights.clear();
-    gathering.clear();
+    staged?.clear();
+    staged = null;
+    askGathering();
     writeStaff(0);
     staff.setVisible(true);
     clock.sync(FIRST_BEAT + songBeat({ phase: 'warning', phaseElapsed: -SET_OFF_SECONDS, cycle: 0 }));
@@ -239,7 +266,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       songFrom = from;
       songBeats = last.beat + last.beats;
       lastBar = -1;
-      songLights.write(song, homesFor(rig.camera), rig.camera.aspect < 0.65);
+      staged = gathering;
+      songLights.write(song, staged?.homes(rig.camera) ?? (() => STAYS), rig.camera.aspect < 0.65);
       shownBeat = clock.beats - from;
       restSeconds = Math.max(REST_SECONDS, ((from + songBeats - clock.beats) * 60) / written.bpm);
       host.music()?.finale(from, song);
@@ -322,13 +350,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       motion.height = 0;
       motion.grounded = true;
       motion.velocityY = 0;
-      for (const at of PREPARE_AT) if (before < at && quietTime >= at) gathering.prepare();
+      for (const at of PREPARE_AT) if (before < at && quietTime >= at) staged?.prepare();
       // Hurried, the picture leaves the sound behind and both end together.
       if (hurried) shownBeat += (songBeats + 0.5 - shownBeat) * Math.min(1, (quietTime - before) / Math.max(1e-6, restSeconds - before));
       else shownBeat = clock.beats - songFrom;
-      if (before < restSeconds) gathering.step(shownBeat);
+      if (before < restSeconds) staged?.step(shownBeat);
       // The poster is over: from here on the shore belongs to whoever leaves it.
-      else gathering.clear();
+      else staged?.clear();
       if (quietTime > 1.6) staff.setVisible(false);
       // Every bar of the song crosses the water from where he sleeps.
       const now = Math.floor((clock.beats - songFrom) / 4);
@@ -391,7 +419,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       'gathering-beads': () => over === 'won' && shownBeat >= 13,
       'gathering-friends': () => over === 'won' && shownBeat >= 17,
       'gathering-back': () => over === 'won' && shownBeat >= 28,
-      'gathering-turn': () => over === 'won' && shownBeat >= LAST_DOWNBEAT + 2,
+      'gathering-turn': () => over === 'won' && shownBeat >= (staged?.turned ?? 0) + 2,
       lost: () => over === 'lost',
       card: () => quietTime >= restSeconds
     },
@@ -419,7 +447,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       (course as { notes: readonly CourseNote[] }).notes = show ? some : none;
       notes.update(course, travelled(), time, kit.uniforms.uPulse.value, rig.camera, calm());
       songLights.update(shownBeat, rig.camera, calm());
-      gathering.place(seconds);
+      staged?.place(seconds);
       effects.density = stage.particles;
       effects.calm = calm();
       effects.update(seconds, stage.hero.motion.height);
@@ -451,6 +479,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       };
     },
     dispose() {
+      gone = true;
       staff.dispose();
       shark.node.position.set(0, 0, 0);
       layer.replaceChildren();
