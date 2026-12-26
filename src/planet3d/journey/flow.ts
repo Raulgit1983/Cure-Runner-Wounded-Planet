@@ -23,6 +23,7 @@ import { naturalSize } from '../shell/naturalSize';
 import { askAgain } from './askAgain';
 import { createLineUp, type LineUp } from './lineUp';
 import { backFrom, nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
+import { safeMusic } from './safeMusic';
 import { reach, readReached } from './progress';
 import { wordsOf } from './words';
 
@@ -135,7 +136,11 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     if (music || !module || module === soundless) return;
     try {
       const output = getSharedAudioOutput();
-      if (output) music = module.music.create(output.context, output.destination);
+      if (output) {
+        music = safeMusic(module.music.create(output.context, output.destination), (error) => {
+          if (import.meta.env.DEV) console.error('[planet3d]', error);
+        });
+      }
     } catch (error) {
       soundless = module;
       if (import.meta.env.DEV) console.error('[planet3d]', error);

@@ -27,7 +27,7 @@ export class GroundMarks {
     for (const stroke of groundStrokes) {
       for (const shift of [-GROUND_MARK_PERIOD, 0, GROUND_MARK_PERIOD]) {
         const points = stroke.points.map((point) => ({ x: point.x + shift, y: point.y + top }));
-        if (points.at(-1)!.x < -BLEED || points[0]!.x > GROUND_MARK_PERIOD + width) continue;
+        if (points[points.length - 1]!.x < -BLEED || points[0]!.x > GROUND_MARK_PERIOD + width) continue;
         g.lineStyle(stroke.width, markColor, stroke.strength).strokePoints(points);
       }
     }
