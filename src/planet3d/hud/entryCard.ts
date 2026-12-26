@@ -121,7 +121,7 @@ export const createEntryCard = (
       worlds.hidden = content.worlds.length < 2;
       worlds.replaceChildren(
         ...content.worlds.map(({ id, title: worldName }) => {
-          const link = make('button', 'planet3d__world', worldName);
+          const link = make('button', 'planet3d__world', worldName.replace(/^The /, 'The\u00a0'));
           link.type = 'button';
           if (id === content.current) link.setAttribute('aria-current', 'step');
           link.addEventListener('click', () => id !== content.current && actions.world(id));

@@ -51,6 +51,12 @@
   }
 }
 
+@media (max-aspect-ratio: 1 / 1) and (max-height: 700px) {
+  .planet3d__travel[data-filmed="true"][data-failed="false"] .planet3d__travel-title {
+    font-size: clamp(26px, 8vw, 40px);
+  }
+}
+
 @media (max-height: 520px) {
   .planet3d__travel[data-filmed="true"] {
     padding-bottom: max(20px, env(safe-area-inset-bottom));

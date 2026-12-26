@@ -3,8 +3,10 @@ import { planetText } from '../content/planetText';
 import { APPEARED, armPanel } from './arming';
 import { button, focusQuietly, make } from './dom';
 
+/** The words before it go first (planet3d.css): it can be seen 200 ms later. */
+const AFTER_THE_LINE = { ...APPEARED, first: APPEARED.first + 200 };
 /** Everybody has kept the beat until here: writing an idea wants a real rest before it. */
-const RESTED = { ...APPEARED, again: 900 };
+const RESTED = { ...AFTER_THE_LINE, again: 900 };
 
 /** After a world: one line over the lit picture, then the card. */
 export interface EndCard {
@@ -36,7 +38,7 @@ export const createEndCard = (
   card.append(title, body, forward, others, idea);
   node.append(line, card);
   layer.append(node);
-  const arming = armPanel(card);
+  const arming = armPanel(card, AFTER_THE_LINE);
   const ideaArming = armPanel(idea, RESTED);
   return {
     line(text) {

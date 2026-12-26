@@ -397,6 +397,18 @@ button[data-waiting] {
   pointer-events: auto;
 }
 
+/* The card comes to the same place: the words go first. Longhands, so that
+   with reduced motion there is still no transition at all. */
+.planet3d__end[data-end="card"] .planet3d__line {
+  transition-duration: 200ms, 200ms, 0s;
+  transition-delay: 0s, 0s, 200ms;
+}
+
+/* It can take the keyboard at once, so it is there from the start. */
+.planet3d__end[data-end="card"] .planet3d__card {
+  transition-delay: 200ms, 200ms, 0s;
+}
+
 .planet3d__end-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -573,11 +585,12 @@ button[data-waiting] {
   display: none;
 }
 
+/* As wide as its longest word at least: all four fit side by side on most phones. */
 .planet3d__world {
-  flex: 0 0 auto;
+  flex: 1 0 min-content;
   min-height: 44px;
-  padding-inline: 12px;
-  font-size: 14px;
+  padding: 4px;
+  font-size: clamp(13px, 3.6vw, 14px);
   font-weight: 600;
   line-height: 1.2;
   color: #d6e6dd;
@@ -939,6 +952,13 @@ button[data-waiting] {
 .planet3d__cross::before {
   content: "";
   transform: rotate(90deg);
+}
+
+/* The longest name in one line, clear of the world above it. */
+@media (max-aspect-ratio: 1 / 1) and (max-height: 700px) {
+  .planet3d__title {
+    font-size: clamp(26px, 8vw, 40px);
+  }
 }
 
 @media (max-aspect-ratio: 1 / 1) and (max-height: 600px) {
