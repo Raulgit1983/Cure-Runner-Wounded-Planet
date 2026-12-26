@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: -0.4,
+  trim: -0.5,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
@@ -27,7 +27,7 @@ export const planetC: Palette = {
     { plays: 'tones', level: 0.06, tones: [[4, 1, 2, 240]], pan: 0.12, light: [[0.4, 0], [0.8, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.03, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.043, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
       plays: 'clarinet', only: 'alone', level: 0.061, pan: -0.37, dark: [1400, 16000],
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
@@ -37,7 +37,7 @@ export const planetC: Palette = {
     }
   ],
   bass: [
-    { plays: 'bassClarinet', level: 0.115, force: 0.4, dark: 480, body: { rest: 0.32, settle: 185, attack: 24 }, breath: false, send: { room: 0.05 } },
+    { plays: 'bassClarinet', level: 0.11, force: 0.4, dark: 480, body: { rest: 0.32, settle: 185, attack: 24 }, breath: false, send: { room: 0.05 } },
     { plays: 'sub', level: 0.13, dark: 400, body: { rest: 0.32, settle: 185 } },
     { plays: 'cello', only: 'bar', octave: 1, level: 0.05, force: 0.3, dark: 900, light: [[0.45, 0], [0.8, 1]], body: { rest: 0.6, settle: 250, attack: 90, trembles: false }, send: { room: 0.1 } }
   ],
