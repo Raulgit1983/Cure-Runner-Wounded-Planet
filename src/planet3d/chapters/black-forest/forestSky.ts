@@ -27,12 +27,15 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
   const dome = new Mesh(
     disposer.add(new SphereGeometry(DOME, 32, 24)),
     // In the shader, from top to bottom:
+    // - Height of a far row of round trees over the horizon.
     // - The night is scribbled in, thick, in every direction, as he did it.
     // - The warm light of the embers lies low, and under it the night is deep again.
     // - Two rows of the forest that goes on. They pass by slowly.
     // - A pair of eyes in some of them, opening slowly with the light:
     //   two arcs that meet in a point, with a pupil.
     // - One place on the horizon where the light goes out, drawn round and round.
+    //   All through the run it has no size, and two equal edges have no ramp: hence the floor.
+    // The tiny offsets keep `atan` off (0, 0), straight up and at that place.
     disposer.add(
       new ShaderMaterial({
         name: 'forest-sky',
@@ -49,7 +52,6 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
           uniform float uTime; uniform float uDark; uniform vec3 uDarkDir; uniform float uAway; uniform float uTravel; uniform float uTwinkle; uniform float uProgress; uniform float uPlain;
           varying vec3 vDir;
           float hash(float n) { return fract(sin(n * 91.7) * 4375.5); }
-          /** Height of a far row of round trees over the horizon. */
           float crowns(float at, float seed) {
             float top = 0.0;
             for (int i = -1; i <= 1; i++) {
@@ -61,7 +63,7 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
           }
           void main() {
             vec3 dir = normalize(vDir);
-            float around = atan(dir.z, dir.x);
+            float around = atan(dir.z, dir.x + 0.000001);
             float height = dir.y;
             vec2 drift = vec2(uTime * 0.0012 + uTravel * 0.02, 0.0);
             float wash = texture2D(uPatina, vec2(around * 0.32, height * 2.1) + drift).r;
@@ -69,10 +71,10 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             float h = height + (wash - 0.5) * 0.18;
             vec3 colour = mix(uSkyLow, uSkyMid, smoothstep(-0.34, -0.04, h));
             colour = mix(colour, uSkyTop, smoothstep(-0.06, 0.30, h));
-            colour = mix(colour, uSkyTop, 0.85 * smoothstep(-0.24, -0.50, h));
+            colour = mix(colour, uSkyTop, 0.85 * (1.0 - smoothstep(-0.50, -0.24, h)));
             float dawn = (h + 0.31) / 0.10;
             colour = mix(colour, uSkyGlow, 0.42 * exp(-dawn * dawn));
-            colour = mix(colour, uCloud, smoothstep(0.52, 0.86, wisps * 0.62 + wash * 0.42) * smoothstep(0.36, 0.0, abs(height + 0.12)) * 0.34);
+            colour = mix(colour, uCloud, smoothstep(0.52, 0.86, wisps * 0.62 + wash * 0.42) * (1.0 - smoothstep(0.0, 0.36, abs(height + 0.12))) * 0.34);
             vec3 marks = texture2D(uDetail, vec2(around * 2.1 + height * 0.9, height * 3.0)).rgb;
             float scribble = marks.r;
             float other = uPlain < 0.5 ? texture2D(uDetail, vec2(around * 1.5, height * 4.4 - around * 0.8)).g : marks.g;
@@ -83,7 +85,7 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               float at = around * mix(12.0, 8.0, near) + uTravel * mix(0.22, 0.42, near);
               float foot = mix(-0.27, -0.37, near);
               float top = foot + mix(0.17, 0.25, near) * crowns(at, 3.0 + near * 9.0) + (wash - 0.5) * 0.02;
-              float inside = smoothstep(0.006, -0.006, height - top) * (1.0 - uAway);
+              float inside = (1.0 - smoothstep(-0.006, 0.006, height - top)) * (1.0 - uAway);
               if (inside <= 0.0) continue;
               vec3 shape = mix(uSkyLow, uSkyTop, mix(0.45, 0.80, near)) * mix(0.92, 0.66, near) * (1.12 - scribble * 0.42);
               shape *= 1.0 + 0.45 * smoothstep(-0.03, 0.0, height - top) * other;
@@ -93,18 +95,18 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
               seat.x = abs(seat.x) - 0.0125;
               float awake = smoothstep(who, who + 0.25, uProgress * 1.35 + 0.18);
               float beat = fract(uTime * 0.11 * uTwinkle + who * 7.0);
-              float lids = awake * (1.0 - smoothstep(0.0, 0.01, beat) * smoothstep(0.035, 0.018, beat));
+              float lids = awake * (1.0 - smoothstep(0.0, 0.01, beat) * (1.0 - smoothstep(0.018, 0.035, beat)));
               float wide = seat.x / 0.0100;
               float almond = abs(seat.y) / max(0.0010, 0.0062 * lids * max(0.0, 1.0 - wide * wide));
               float pupil = smoothstep(0.0022, 0.0030, length(seat));
               vec3 eyeshine = (uSkyGlow * 0.25 + vec3(0.30, 0.46, 0.34)) * (0.12 + 0.88 * pupil);
-              colour = mix(colour, eyeshine, inside * smoothstep(1.1, 0.8, almond) * step(abs(wide), 1.0) * step(0.08, lids) * step(0.62, who));
+              colour = mix(colour, eyeshine, inside * (1.0 - smoothstep(0.8, 1.1, almond)) * step(abs(wide), 1.0) * step(0.08, lids) * step(0.62, who));
             }
 
             float away = acos(clamp(dot(dir, uDarkDir), -1.0, 1.0));
-            float swirl = 0.035 * sin(atan(dir.y - uDarkDir.y, dir.z - uDarkDir.z) * 3.0 + away * 40.0) + (scribble - 0.4) * 0.09;
-            float reach = 0.30 * uDark;
-            colour = mix(colour, vec3(0.004, 0.006, 0.014), smoothstep(reach, reach * 0.30, away + swirl) * smoothstep(0.0, 0.25, uDark) * 0.94);
+            float swirl = 0.035 * sin(atan(dir.y - uDarkDir.y, dir.z - uDarkDir.z + 0.000001) * 3.0 + away * 40.0) + (scribble - 0.4) * 0.09;
+            float reach = max(0.30 * uDark, 0.0001);
+            colour = mix(colour, vec3(0.004, 0.006, 0.014), (1.0 - smoothstep(reach * 0.30, reach, away + swirl)) * smoothstep(0.0, 0.25, uDark) * 0.94);
             gl_FragColor = vec4(colour, 1.0);
           }`
       })
@@ -145,7 +147,7 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
             vec3 dir = normalize(position);
             float beat = 0.5 + 0.5 * sin(uTime * (0.6 + fract(aTraits.x) * 1.4) + aTraits.x);
             vPower = uStars * mix(1.0, 0.45 + 0.75 * beat, uTwinkle) * smoothstep(-0.12, 0.10, dir.y);
-            vPower *= 1.0 - uDark * smoothstep(0.32, 0.16, acos(clamp(dot(dir, uDarkDir), -1.0, 1.0)));
+            vPower *= 1.0 - uDark * (1.0 - smoothstep(0.16, 0.32, acos(clamp(dot(dir, uDarkDir), -1.0, 1.0))));
             vSparkle = aTraits.z;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             gl_PointSize = aTraits.y * uScale;
@@ -154,8 +156,8 @@ export const createForestSky = (uniforms: WorldUniforms, disposer: Disposer): Fo
           varying float vPower; varying float vSparkle;
           void main() {
             vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
-            float dot_ = smoothstep(1.0, 0.25, length(p));
-            float cross_ = smoothstep(0.20, 0.0, p.x * p.y * 3.2 + (p.x + p.y) * 0.14 - 0.02) * smoothstep(1.0, 0.4, max(p.x, p.y));
+            float dot_ = 1.0 - smoothstep(0.25, 1.0, length(p));
+            float cross_ = (1.0 - smoothstep(0.0, 0.20, p.x * p.y * 3.2 + (p.x + p.y) * 0.14 - 0.02)) * (1.0 - smoothstep(0.4, 1.0, max(p.x, p.y)));
             gl_FragColor = vec4(vec3(0.86, 0.96, 1.0) * mix(dot_ * 0.85, cross_ * 1.25, vSparkle) * vPower, 1.0);
           }`
       })

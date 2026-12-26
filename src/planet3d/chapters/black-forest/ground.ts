@@ -49,6 +49,7 @@ export const createGroundGeometry = () => {
 
 // In the shader, from top to bottom:
 // - Once round is a whole number of repeats, so there is no seam.
+//   The tiny offset keeps `atan` off (0, 0) at the poles.
 // - Close to the poles the strokes would bunch up: there they follow the side.
 // - The two edges of the path are drawn, with a pencil that lifts now and then.
 // - A pale pool at his feet, as in the 2D forest: he never sinks in the dark.
@@ -88,7 +89,7 @@ export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         vec3 n = normalize(vNormalW);
         vec3 view = normalize(cameraPosition - vWorld);
         vec3 up = normalize(vLocal);
-        float lap = atan(up.x, up.y) / 6.2831853;
+        float lap = atan(up.x, up.y + 0.000001) / 6.2831853;
         float across = asin(clamp(up.z, -1.0, 1.0)) * ${PLANET_RADIUS.toFixed(1)};
         vec2 cloudAt = vec2(lap * 6.0, across * 0.10);
         vec3 cloud = texture2D(uPatina, cloudAt).rgb;
@@ -101,10 +102,10 @@ export const createGroundMaterial = (uniforms: WorldUniforms, forest: ForestUnif
         earth = mix(earth, uMoss, smoothstep(0.50, 0.72, cloud.g * 0.7 + small.b * 0.4) * 0.72);
         float wobble = (small.r - 0.5) * 0.7 + (cloud.b - 0.5) * 0.5;
         float side = abs(across) + wobble;
-        float path = smoothstep(${(PATH_HALF + 0.24).toFixed(2)}, ${(PATH_HALF - 0.16).toFixed(2)}, side);
+        float path = 1.0 - smoothstep(${(PATH_HALF - 0.16).toFixed(2)}, ${(PATH_HALF + 0.24).toFixed(2)}, side);
         vec3 trodden = mix(uPath, uPathAwake, uProgress) * (0.88 + small.g * 0.24);
         vec3 albedo = mix(earth, trodden, path);
-        float edge = smoothstep(0.075, 0.02, abs(side - ${(PATH_HALF + 0.02).toFixed(2)})) * smoothstep(0.20, 0.50, small.b + marks.x * 0.3);
+        float edge = (1.0 - smoothstep(0.02, 0.075, abs(side - ${(PATH_HALF + 0.02).toFixed(2)}))) * smoothstep(0.20, 0.50, small.b + marks.x * 0.3);
         albedo *= 1.12 - marks.x * 0.46;
         albedo += albedo * cross_.x * 0.30;
         vec3 lit = mix(pencilLight(albedo, n, view, marks), albedo, 0.10);
@@ -150,8 +151,9 @@ export const createThreadGeometry = () => {
 // over a trunk: that is why it does not call itself transparent.
 // In the shader, from top to bottom:
 // - Judged a little nearer than it is, so a small hill never cuts it.
-// - Constant width on the ground, thinner towards the end.
-// - On every beat a little light walks outwards.
+//   It never divides by the depth, which is zero beside the camera.
+// - Constant width on the ground, thinner towards the end, where the two edges would meet.
+// - On every beat a little light walks outwards. Inside it `behind` is negative: no `pow`.
 export const createThreadMaterial = (uniforms: WorldUniforms) =>
   new ShaderMaterial({
     name: 'forest-threads',
@@ -167,8 +169,8 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
         vAt = position.xz / 1.55; vTrait = aTrait;
         vec4 view = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * view;
-        vec4 nearer = projectionMatrix * vec4(view.xyz * (1.0 - 0.30 / length(view.xyz)), 1.0);
-        gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+        float closer = 1.0 - 0.30 / length(view.xyz);
+        gl_Position.z = (projectionMatrix * vec4(view.xyz * closer, 1.0)).z / closer;
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uDetail; uniform sampler2D uPatina; uniform float uPulse; uniform float uTime; uniform vec3 uGlowTone;
@@ -177,18 +179,19 @@ export const createThreadMaterial = (uniforms: WorldUniforms) =>
         float bend = (texture2D(uPatina, vec2(r * 0.35 + seed, seed * 3.1)).r - 0.5) * 1.9 * r;
         float lane = fract(turn * count + bend) - 0.5;
         float wide = abs(lane) / count * 6.2832 * r;
-        return smoothstep(0.034 * (1.15 - r), 0.006, wide);
+        return 1.0 - smoothstep(0.006, max(0.034 * (1.15 - r), 0.0061), wide);
       }
       void main() {
         float r = length(vAt);
-        float turn = atan(vAt.y, vAt.x) / 6.2831853 + 0.5;
+        float turn = atan(vAt.y, vAt.x + 0.000001) / 6.2831853 + 0.5;
         float reach = clamp(vTrait.x, 0.0, 1.0) * 1.05;
-        float grown = smoothstep(reach, reach - 0.28, r) * smoothstep(0.02, 0.2, vTrait.x);
-        float lines = threads(turn, r, 7.0, vTrait.y) * smoothstep(0.78, 0.25, r);
+        float grown = (1.0 - smoothstep(reach - 0.28, reach, r)) * smoothstep(0.02, 0.2, vTrait.x);
+        float lines = threads(turn, r, 7.0, vTrait.y) * (1.0 - smoothstep(0.25, 0.78, r));
         float grain = 0.55 + 0.6 * texture2D(uDetail, vAt * 0.6 + vTrait.y).r;
-        float walk = exp(-pow((r - (1.0 - uPulse) * 1.1) * 5.0, 2.0)) * 0.55;
+        float behind = (r - (1.0 - uPulse) * 1.1) * 5.0;
+        float walk = exp(-behind * behind) * 0.55;
         float wash = exp(-r * r * 5.5) * 0.24 + exp(-r * r * 26.0) * 0.18;
         float power = grown * (lines * grain * (0.10 + 0.4 * walk) + wash * grain * 0.8) + vTrait.z * exp(-r * r * 7.0) * 0.25;
-        gl_FragColor = vec4(uGlowTone * power * smoothstep(1.0, 0.8, r), 1.0);
+        gl_FragColor = vec4(uGlowTone * power * (1.0 - smoothstep(0.8, 1.0, r)), 1.0);
       }`
   });

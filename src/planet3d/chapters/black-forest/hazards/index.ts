@@ -77,6 +77,8 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
     { body: createScar().build().body },
     POOL,
     // Points outwards, like a hole that something broke open.
+    // Multisampling reads the varyings outside the triangle, so the alpha is held in 0..1.
+    // The tiny offset keeps `atan` off (0, 0) in the middle of the hole.
     disposer.add(
       new ShaderMaterial({
         name: 'forest-scar',
@@ -94,13 +96,13 @@ export const createHazards = (kit: Kit, world: World): HazardField => {
           void main() {
             float r = length(vAt);
             float torn = texture2D(uPatina, vAt * 0.9 + vTrait.z).r - 0.5;
-            float turn = atan(vAt.y, vAt.x);
+            float turn = atan(vAt.y, vAt.x + 0.000001);
             float teeth = abs(fract(turn * 1.7508 + torn) - 0.5) * 0.5;
             float shape = r + torn * 0.5 + teeth * 0.34;
             vec3 ember = mix(vec3(1.0, 0.27, 0.10), uCool * 0.55, vTrait.y) * (0.55 + 0.30 * uPulse * (1.0 - vTrait.y));
-            float rim = smoothstep(0.52, 0.72, shape) * smoothstep(0.92, 0.76, shape);
-            float inside = smoothstep(0.92, 0.78, shape);
-            gl_FragColor = vec4(mix(vec3(0.020, 0.010, 0.016), ember, rim), inside * vTrait.x * mix(0.94, 0.5, vTrait.w));
+            float rim = smoothstep(0.52, 0.72, shape) * (1.0 - smoothstep(0.76, 0.92, shape));
+            float inside = 1.0 - smoothstep(0.78, 0.92, shape);
+            gl_FragColor = vec4(mix(vec3(0.020, 0.010, 0.016), ember, rim), clamp(inside * vTrait.x * mix(0.94, 0.5, vTrait.w), 0.0, 1.0));
           }`
       })
     ),

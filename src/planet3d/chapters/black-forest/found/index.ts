@@ -33,12 +33,14 @@ export const createFound = ({ disposer }: Kit): FoundObject => {
         blending: AdditiveBlending,
         uniforms: { uPower: power, uTone: { value: new Color(PALE) } },
         vertexShader: `varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        // Inside the ring `gap` is negative, so it is multiplied out: no `pow`.
         fragmentShader: /* glsl */ `
           uniform float uPower; uniform vec3 uTone; varying vec2 vAt;
           void main() {
             float r = length(vAt);
-            float around = exp(-pow((r - ${(SIZE / HALO).toFixed(3)}) * 5.5, 2.0)) * 0.34 + exp(-r * r * 6.0) * 0.16;
-            gl_FragColor = vec4(uTone * around * uPower * smoothstep(1.0, 0.7, r), 1.0);
+            float gap = (r - ${(SIZE / HALO).toFixed(3)}) * 5.5;
+            float around = exp(-gap * gap) * 0.34 + exp(-r * r * 6.0) * 0.16;
+            gl_FragColor = vec4(uTone * around * uPower * (1.0 - smoothstep(0.7, 1.0, r)), 1.0);
           }`
       })
     )

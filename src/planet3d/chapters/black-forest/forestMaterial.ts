@@ -38,7 +38,7 @@ const moves: Record<ForestKind, string> = {
     vec3 moved(vec3 p) {
       if (aBone > 1.5) {
         float across = min(1.0, abs(p.x) / 0.92);
-        float slit = 0.30 * sqrt(1.0 - across * across);
+        float slit = 0.30 * sqrt(max(1.0 - across * across, 0.0));
         p.y += aLight.x * mix(slit, 1.0, aTrait.x) + aLight.y * mix(0.50, 1.0, aTrait.x);
         p.x *= mix(1.10, 1.0, aTrait.x);
       } else if (aBone > 0.5) {
@@ -98,6 +98,7 @@ export const placeGlsl = (kind: ForestKind) => /* glsl */ `
 // - His trees are scribbled over and over, until no paper is left; blue lines run up the bark.
 // - The crowns of the small ones are scribbled in the same way.
 // - The ember at the bottom of the mouth breathes; it is never a flash.
+// - Its warmth may start on the surface itself, so that length has a floor.
 export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUniforms, kind: ForestKind, markScale = 0.5) =>
   new ShaderMaterial({
     name: `forest-${kind}`,
@@ -140,7 +141,7 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
           albedo += vec3(0.010, 0.026, 0.060) * smoothstep(0.35, 0.75, dense.y);
           float vein = texture2D(uPatina, vec2(vMark.x * 0.30 + vTrait.w, vMark.y * 0.10)).g;
           vein = abs(fract(vMark.x * 1.1 + vein * 1.7) - 0.5);
-          albedo = mix(albedo, vec3(0.016, 0.050, 0.150), vSkin.y * smoothstep(0.10, 0.03, vein) * (0.45 + 0.5 * dense.x));
+          albedo = mix(albedo, vec3(0.016, 0.050, 0.150), vSkin.y * (1.0 - smoothstep(0.03, 0.10, vein)) * (0.45 + 0.5 * dense.x));
           albedo *= 0.86 + 0.26 * (uPlain < 0.5 ? texture2D(uPatina, vMark * 0.11 + vTrait.w).r : 0.5);`
             : kind === 'plant'
               ? /* glsl */ `albedo *= 1.0 - vSkin.x * (0.55 * texture2D(uDetail, vMark * vec2(0.62, 0.50) + 0.17).x - 0.12);`
@@ -168,7 +169,7 @@ export const createForestMaterial = (uniforms: WorldUniforms, forest: ForestUnif
                 : /* glsl */ `lit += albedo * vTrait.x * 0.25;`
         }
         vec3 toWarm = uWarm.xyz - vWorld;
-        emission += uEmber * albedo * uWarm.w * exp(-dot(toWarm, toWarm) * 0.09) * (0.35 + 0.65 * max(0.0, dot(n, normalize(toWarm))));
+        emission += uEmber * albedo * uWarm.w * exp(-dot(toWarm, toWarm) * 0.09) * (0.35 + 0.65 * max(0.0, dot(n, toWarm) / max(length(toWarm), 0.000001)));
         emission += albedo * (gloryPassed(vWorld) * 0.28 + gloryRing(vWorld) * 0.8);
         vec3 colour = lit + emission;
         float far = clamp((distance(cameraPosition, vWorld) - 13.0) / 17.0, 0.0, 1.0);

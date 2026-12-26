@@ -48,6 +48,7 @@ export const createEyeGeometry = () => {
 // - Where the hero is, seen from this eye; a drawn eye turns more than a real one.
 // - A bulb shuts its eye higher up: low on the face, a shut eye would be a mouth.
 // - Half asleep it still looks at him: the iris stays between the lids.
+// - The strokes of the iris turn about its middle; the tiny offset keeps `atan` off (0, 0).
 // - The lid throws its shade on the ball.
 // - The brown and black lines his pencils draw along the lashes.
 // - Shut, a bulb is one soft line with a few lashes under it.
@@ -63,7 +64,7 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
       void main() {
         mat4 place = modelMatrix * instanceMatrix;
         float turn = fract(uTime * (0.13 + 0.05 * aTrait.z) + aTrait.z);
-        float blink = uMotion * smoothstep(0.0, 0.012, turn) * smoothstep(0.045, 0.020, turn);
+        float blink = uMotion * smoothstep(0.0, 0.012, turn) * (1.0 - smoothstep(0.020, 0.045, turn));
         float open = aTrait.x * (1.0 - 0.96 * blink);
         float part = position.z;
         float across = position.x * 3.14159265;
@@ -108,7 +109,7 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           vec3 rim = kind < 0.5 ? vec3(0.02, 0.09, 0.30) : vec3(0.03, 0.17, 0.17);
           vec3 iris = kind < 0.5 ? vec3(0.05, 0.27, 0.72) : kind < 1.5 ? vec3(0.09, 0.22, 0.16) : vec3(0.10, 0.55, 0.52);
           float big = kind < 0.5 ? 0.40 : 0.46;
-          float streak = 0.75 + 0.5 * texture2D(uDetail, vec2(atan(vLocal.y - vLook.y, vLocal.x - vLook.x) * 0.45, away * 0.5)).r;
+          float streak = 0.75 + 0.5 * texture2D(uDetail, vec2(atan(vLocal.y - vLook.y, vLocal.x - vLook.x + 0.000001) * 0.45, away * 0.5)).r;
           iris = mix(iris * streak * 1.25, rim, smoothstep(big * 0.62, big * 0.95, away));
           colour = mix(iris, white, smoothstep(big, big + 0.035, away));
           colour = mix(ink, colour, smoothstep(big * 0.44, big * 0.52, away));
@@ -124,10 +125,10 @@ export const createEyeMaterial = (uniforms: WorldUniforms, forest: ForestUniform
           vec3 lidColour = mix(pencilLight(lid, n, view, marks), lid, 0.2);
           colour = lidColour;
           colour = mix(vec3(0.090, 0.038, 0.026), colour, smoothstep(kind > 0.5 && kind < 1.5 ? 0.08 : 0.17, kind > 0.5 && kind < 1.5 ? 0.12 : 0.23, vEdge));
-          float asleep = smoothstep(0.35, 0.05, vTrait.x) * step(1.5, kind);
+          float asleep = (1.0 - smoothstep(0.05, 0.35, vTrait.x)) * step(1.5, kind);
           colour = mix(colour, lidColour, asleep * smoothstep(0.05, 0.07, vEdge));
           float lash = abs(fract(vLocal.x * 3.2 + 0.5) - 0.5) + 0.22 * smoothstep(0.62, 0.72, abs(vLocal.x));
-          colour = mix(colour, ink, asleep * step(1.5, vPart) * smoothstep(0.11, 0.07, lash) * smoothstep(0.17, 0.14, vEdge));
+          colour = mix(colour, ink, asleep * step(1.5, vPart) * (1.0 - smoothstep(0.07, 0.11, lash)) * (1.0 - smoothstep(0.14, 0.17, vEdge)));
           colour = mix(ink, colour, smoothstep(mix(0.07, 0.03, asleep), mix(0.13, 0.06, asleep), vEdge));
         }
         colour *= 1.0 + gloryPassed(vWorld) * 0.25;

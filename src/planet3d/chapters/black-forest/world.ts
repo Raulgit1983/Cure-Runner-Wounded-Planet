@@ -95,8 +95,8 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
           void main() {
             vec3 ray = normalize(vWorld - cameraPosition);
             float closest = length(cross(cameraPosition, ray)) / ${PLANET_RADIUS.toFixed(1)};
-            float shell = clamp((1.20 - closest) / 0.20, 0.0, 1.0);
-            gl_FragColor = vec4(uAtmosphere * pow(shell, 2.8) * (0.20 + 0.20 * uProgress + 0.03 * uPulse), 1.0);
+            float shell = (1.20 - closest) / 0.20;
+            gl_FragColor = vec4(uAtmosphere * pow(clamp(shell, 0.0, 1.0), 2.8) * (0.20 + 0.20 * uProgress + 0.03 * uPulse), 1.0);
           }`
       })
     )

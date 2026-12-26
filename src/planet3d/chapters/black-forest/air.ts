@@ -26,7 +26,7 @@ const pointFragment = /* glsl */ `
   varying float vPower; varying vec3 vTone;
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
-    float light = smoothstep(0.34, 0.20, r) + exp(-r * r * 6.0) * 0.55 * smoothstep(1.0, 0.7, r);
+    float light = (1.0 - smoothstep(0.20, 0.34, r)) + exp(-r * r * 6.0) * 0.55 * (1.0 - smoothstep(0.7, 1.0, r));
     gl_FragColor = vec4(vTone * light * vPower, 1.0);
   }`;
 
@@ -65,16 +65,18 @@ export const createForestAir = (uniforms: WorldUniforms, disposer: Disposer): Fo
     return points;
   };
   const four = () => [random(), random(), random(), random()] as const;
+  // `draw`: a point in the plane of the camera is never seen, but it may not divide by zero.
   const head = /* glsl */ `
     uniform float uTime; uniform float uPulse; uniform float uProgress; uniform float uPointScale; uniform vec3 uMouth; uniform float uBreath; uniform float uFinale; uniform float uCalm; uniform float uTravel; uniform float uAway;
     attribute vec4 aSeed; varying float vPower; varying vec3 vTone;
     void draw(vec3 at, float size) {
       vec4 view = viewMatrix * vec4(at, 1.0);
       gl_Position = projectionMatrix * view;
-      gl_PointSize = clamp(size * uPointScale / -view.z, 0.0, 60.0);
+      gl_PointSize = clamp(size * uPointScale / max(-view.z, 0.01), 0.0, 60.0);
     }`;
 
   // They stay in the air while the ground goes by, and are met again.
+  // A sine may fall a hair under -1 on a phone, so `swell` is multiplied out, never `pow`.
   const fireflies = cloud(
     'forest-fireflies', FIREFLIES, four,
     () => [between(random, -7, 13), between(random, 0.5, 4.6), between(random, -9, -2.2)],
@@ -84,8 +86,9 @@ export const createForestAir = (uniforms: WorldUniforms, disposer: Disposer): Fo
         float x = mod(position.x + 7.0 - uTravel * 3.4, 20.0) - 7.0;
         vec3 at = vec3(x, 10.0 + position.y - x * x * 0.045, position.z);
         at += vec3(sin(uTime * 0.5 + aSeed.x * 6.3), cos(uTime * 0.7 + aSeed.y * 6.3), sin(uTime * 0.4 + aSeed.z * 6.3)) * 0.42 * (1.0 - 0.7 * uCalm);
-        float breathe = mix(pow(0.5 + 0.5 * sin(uTime * (0.8 + aSeed.w) + aSeed.x * 40.0), 3.0), 0.5, uCalm);
-        vPower = breathe * step(aSeed.y, 0.30 + 0.70 * uProgress) * smoothstep(-7.0, -5.0, x) * smoothstep(13.0, 10.0, x) * (1.0 - uAway) * 0.75;
+        float swell = 0.5 + 0.5 * sin(uTime * (0.8 + aSeed.w) + aSeed.x * 40.0);
+        float breathe = mix(swell * swell * swell, 0.5, uCalm);
+        vPower = breathe * step(aSeed.y, 0.30 + 0.70 * uProgress) * smoothstep(-7.0, -5.0, x) * (1.0 - smoothstep(10.0, 13.0, x)) * (1.0 - uAway) * 0.75;
         vTone = vec3(0.50, 1.0, 0.80);
         draw(at, 0.16 + 0.10 * aSeed.z);
       }`
