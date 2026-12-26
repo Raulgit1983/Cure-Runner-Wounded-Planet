@@ -234,6 +234,9 @@ describe('three bands for one planet', () => {
     expect(a.length).toBeGreaterThan(1000);
     expect(b).toEqual(a);
     expect(c).toEqual(a);
+    // Tune, answers, chords, figure, bells and ending: C, D, E, G and A.
+    const sounding = a.flatMap(({ midi, midis = [] }) => (midi === undefined ? midis : [midi]));
+    expect(new Set(sounding.map((midi) => midi % 12))).toEqual(new Set([0, 2, 4, 7, 9]));
   }, 30000);
 });
 

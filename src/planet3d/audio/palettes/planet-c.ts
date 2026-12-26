@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: -0.5,
+  trim: -0.1,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
@@ -29,7 +29,7 @@ export const planetC: Palette = {
   memory: [
     { plays: 'clarinet', only: 'shadow', level: 0.043, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
-      plays: 'clarinet', only: 'alone', level: 0.061, pan: -0.37, dark: [1400, 16000],
+      plays: 'clarinet', only: 'alone', level: 0.061, pan: -0.37, dark: [800, 16000],
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
       body: { rest: 0.53, settle: 100, attack: 58, bright: [9, 5.2] },
       breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] },

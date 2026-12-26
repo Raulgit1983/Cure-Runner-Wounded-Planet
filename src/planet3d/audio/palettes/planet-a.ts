@@ -10,7 +10,7 @@ import type { Palette } from '../palette';
  */
 export const planetA: Palette = {
   volume: 0.6,
-  trim: -1.45,
+  trim: -1.05,
   space: {
     room: 'nook',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },

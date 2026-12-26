@@ -297,25 +297,29 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     }
   };
   /** A puff of the one noise everybody shares. */
-  const air = ({ air: [hertz, q, gain, attack, end] }: Extract<Layer, { plays: 'air' }>): Instrument => (to, { at, seconds, level }) => {
-    const start = kit.soon(at);
-    const lasts = Math.max(0.012, Math.min(end / 1000, seconds * LONGEST_PUFF));
-    const source = context.createBufferSource();
-    const band = context.createBiquadFilter();
-    const envelope = context.createGain();
-    source.buffer = kit.noise;
-    source.loop = true;
-    // The noise always starts at its beginning: another speed is another breath.
-    source.playbackRate.value = 1 + 0.18 * next();
-    band.type = 'bandpass';
-    band.frequency.value = hertz;
-    band.Q.value = q;
-    const top = level * gain;
-    envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(top, start + Math.min(attack / 1000, lasts * 0.5));
-    envelope.gain.exponentialRampToValueAtTime(top * GONE, start + lasts);
-    source.connect(band).connect(envelope).connect(to);
-    kit.run(source, start, start + lasts + 0.01, [band, envelope]);
+  const air = ({ air: [hertz, q, gain, attack, end] }: Extract<Layer, { plays: 'air' }>): Instrument => {
+    // Its own chance: a tune with air in it, caught or missed, does not move the hands of the band.
+    const breaths = seeded(Math.round(hertz));
+    return (to, { at, seconds, level }) => {
+      const start = kit.soon(at);
+      const lasts = Math.max(0.012, Math.min(end / 1000, seconds * LONGEST_PUFF));
+      const source = context.createBufferSource();
+      const band = context.createBiquadFilter();
+      const envelope = context.createGain();
+      source.buffer = kit.noise;
+      source.loop = true;
+      // The noise always starts at its beginning: another speed is another breath.
+      source.playbackRate.value = 1 + 0.18 * breaths();
+      band.type = 'bandpass';
+      band.frequency.value = hertz;
+      band.Q.value = q;
+      const top = level * gain;
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(top, start + Math.min(attack / 1000, lasts * 0.5));
+      envelope.gain.exponentialRampToValueAtTime(top * GONE, start + lasts);
+      source.connect(band).connect(envelope).connect(to);
+      kit.run(source, start, start + lasts + 0.01, [band, envelope]);
+    };
   };
   /**
    * A finger on what still rings: the note goes through a volume of its own.
