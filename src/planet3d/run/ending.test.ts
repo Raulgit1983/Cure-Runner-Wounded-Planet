@@ -118,7 +118,7 @@ describe('the words of the end', () => {
   });
 
   it('whoever goes on drumming to the music hears it to its end', () => {
-    for (const every of [0.15, 0.25, 0.5, 0.9]) {
+    for (const every of [0.15, 0.25, 0.6, 1.25]) {
       const { line, card } = watch(everyTime(every), 21.4);
       expect(card).toBeCloseTo(21.4, 1);
       expect(card - line).toBeGreaterThan(10);

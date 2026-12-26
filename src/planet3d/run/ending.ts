@@ -61,7 +61,7 @@ export type Haste = 'none' | 'words' | 'card';
 /** Until here a tap is still the end of the run: he was jumping. */
 const HURRY_AFTER = 2;
 /** After this long without a touch, in seconds, a tap is meant: it is not a thumb still jumping. */
-const MEANT_AFTER = 1;
+const MEANT_AFTER = 1.5;
 
 /**
  * A tap brings the words sooner. It never takes their time away, and it does
