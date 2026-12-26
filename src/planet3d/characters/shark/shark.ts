@@ -134,12 +134,14 @@ export const createShark: CreateShark = (kit) => {
     const high = lens[5] / away;
     const { x, y } = at.applyMatrix4(camera.projectionMatrix);
     const half = ROOM.side * scale * wide;
-    const beneath = smoothstep(roof.left - half * 1.8, roof.left - half * 0.8, x);
+    const edge = Math.max(SOFT, 1 - half);
+    // Where he will be seen, not where he comes from: that may be out of the picture.
+    const beneath = smoothstep(roof.left - half * 1.8, roof.left - half * 0.8, Math.sign(x) * under(Math.abs(x), edge));
     const top = under(y, mix(roof.bar, roof.paper, beneath) - ROOM.up * scale * high);
     const lack = Math.max(0, y - top) / high;
     moved = clamp01(lack);
     const aside = x + lack * GIVES_WAY * wide;
-    const across = Math.sign(aside) * under(Math.abs(aside), Math.max(SOFT, 1 - half));
+    const across = Math.sign(aside) * under(Math.abs(aside), edge);
     root.position
       .addScaledVector(right, (across - x) / wide)
       .addScaledVector(seen.setFromMatrixColumn(camera.matrixWorld, 1), (top - y) / high);
