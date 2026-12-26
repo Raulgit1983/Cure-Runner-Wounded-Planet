@@ -41,6 +41,8 @@ const VIOLET_LIGHT = '#b98ae0';
 /** How long the line stays wide and pale once «¡Ahora!» has come. */
 const CUE_SECONDS = CUE_LEAD + 0.3;
 const CUE_COMES_SECONDS = 0.08;
+/** The wave is born with some height: a flat one would be nothing but its black outline. */
+const WAVE_LEAST = 0.25;
 
 const createLane = ({ uniforms, disposer }: Kit) => {
   const own = {
@@ -268,7 +270,7 @@ export const createBreath = (kit: Kit): Breath => {
         const size = smoothstep(0, 0.12, s.phaseProgress) * smoothstep(1, 0.86, s.phaseProgress);
         root.position.set(x, groundAt(x, 0), 0);
         root.rotation.z = -x / PLANET_RADIUS + (calm ? 0 : Math.sin(time * 13) * 0.05);
-        root.scale.set(1, size * (calm ? 1 : 1 + Math.sin(time * 9) * 0.05), 0.9 + 0.1 * size);
+        root.scale.set(1, mix(WAVE_LEAST, 1, size) * (calm ? 1 : 1 + Math.sin(time * 9) * 0.05), 0.9 + 0.1 * size);
         toy.pose();
         for (let i = 0; i < 14; i += 1) {
           const trait = traits[i];
