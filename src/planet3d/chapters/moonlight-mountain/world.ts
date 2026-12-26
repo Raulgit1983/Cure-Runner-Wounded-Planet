@@ -215,6 +215,7 @@ export const createMountainWorld = async (kit: Kit): Promise<MountainWorld> => {
       own.uHeroTint.value.copy(tints[heroId]);
       own.uHeroHornTint.value.copy(hornTints[heroId]);
       own.uHeroHorn.value = heroHorn[heroId];
+      own.uHeroThere.value = 1 - rig.entry;
       joy += (Math.min(1, cues.inARow / 16) - joy) * (1 - Math.exp(-seconds * 2));
       glints.update(travel, particles, joy, calm);
       const whole = rig.away > 0 || spin !== 0;
