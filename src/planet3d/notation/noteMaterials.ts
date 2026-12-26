@@ -3,7 +3,6 @@ import type { Kit } from '../contracts';
 import { PLANET_RADIUS, planetPalette } from '../content/worldConfig';
 import { lightingGlsl } from '../render/inkMaterials';
 
-/** How the written music is painted: gold, its ink line, halos, threads, bands. */
 /**
  * What is caught keeps its place on the screen but is measured a step nearer:
  * the hero stands on it, and the written shape must stay whole while it sounds.
@@ -16,13 +15,14 @@ const forwardGlsl = /* glsl */ `
     return clip;
   }`;
 
+/** How the written music is painted: gold, its ink line, halos, threads, bands. */
 export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
-  /** aTone.x: 0 = gold, 1 = sounding. aTone.y: 1 = passed by, matte and dark; 2 = a rest, matte and pale. */
   /**
    * How much nearer to the lens a sounding note is measured, so that whoever
    * stands on it does not cover it. 0: he does, and the note passes behind him.
    */
   const nearer = { value: 1.5 };
+  /** aTone.x: 0 = gold, 1 = sounding. aTone.y: 1 = passed by, matte and dark; 2 = a rest, matte and pale. */
   const gold = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-note',
