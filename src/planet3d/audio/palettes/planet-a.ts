@@ -72,8 +72,9 @@ export const planetA: Palette = {
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
+    // The floor of it leaves with the bass; the skin comes a step forward, so that the beat is still counted on a phone.
     { plays: 'drumLow', level: 0.17, answers: -9 },
-    { plays: 'drumSkin', level: 0.52, dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.06 } }
+    { plays: 'drumSkin', answers: 2.5, level: 0.52, dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.06 } }
   ],
   shake: [{ plays: 'shaker', level: 0.27, pan: 0.5, dark: [4200, 15000], light: [[0, 0.25], [1, 1]], send: { room: 0.1 } }],
   knock: [

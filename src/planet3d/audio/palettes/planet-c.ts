@@ -29,7 +29,7 @@ export const planetC: Palette = {
   memory: [
     { plays: 'clarinet', only: 'shadow', level: 0.043, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
-      plays: 'clarinet', only: 'alone', level: 0.061, pan: -0.37, dark: [800, 16000],
+      plays: 'clarinet', only: 'alone', level: 0.061, light: [[0.2, 0.94], [0.4, 1]], pan: -0.37, dark: [800, 16000],
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
       body: { rest: 0.53, settle: 100, attack: 58, bright: [9, 5.2] },
       breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] },
@@ -58,12 +58,12 @@ export const planetC: Palette = {
     { plays: 'analogue', level: 0.35, light: [[0, 0.9], [0.3, 1], [1, 0.45]], opens: 145, closes: 20, tone: [240, 800, 1.3], eq: [[170, -4, 0.8], [350, -5, 0.8], [900, -4, 0.6]], seats: [0, 0.9, -0.9], send: { room: 0.1 } }
   ],
   dips: { by: 1.5, back: 240 },
-  // His numbers, at every answer. The skin of the heart and the shaker stay as they are.
+  // His numbers, at every answer. The shaker stays as it is, and the skin of the heart comes a step forward to be counted.
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
     { plays: 'drumLow', level: 0.19, answers: -9 },
-    { plays: 'drumSkin', level: 0.42, dark: 500, thin: 190, eq: [[330, -7, 0.9]], send: { room: 0.05 } }
+    { plays: 'drumSkin', answers: 2.5, level: 0.42, dark: 500, thin: 190, eq: [[330, -7, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
     { plays: 'shaker', level: 0.2, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 } },
