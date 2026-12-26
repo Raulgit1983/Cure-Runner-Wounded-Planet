@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, Group, IcosahedronGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, Vector3, type Object3D } from 'three';
+import { AdditiveBlending, BackSide, Group, IcosahedronGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, Vector3, type Object3D, type PerspectiveCamera } from 'three';
 import type { Direction, Kit, World } from '../../contracts';
 import { PLANET_RADIUS } from '../../content/worldConfig';
 import { clamp01, createRandom, smoothstep } from '../../core/random';
@@ -45,6 +45,8 @@ const TREE_KINDS: readonly TreeKind[] = ['great', 'eye', 'mushroom'];
 const DEGREE = Math.PI / 180;
 /** The valleys of the forest, a little more than their depth. */
 const SINKS = 0.1;
+/** Farther than this from the centre, the camera sees no outlines on small plants. */
+const INKED_WITHIN = PLANET_RADIUS * 2.55;
 
 /** A thing on the ground: its place for good, and what it takes to know if it is seen. */
 interface Grown {
@@ -316,13 +318,14 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
     return matrix;
   };
 
-  const placeGrowth = (pulse: number, away: number, camera: Matrix4) => {
+  const placeGrowth = (pulse: number, away: number, { matrixWorld, position }: PerspectiveCamera) => {
     // The top of the picture, as the turning ground sees it.
-    lifted.setFromMatrixColumn(camera, 1);
+    lifted.setFromMatrixColumn(matrixWorld, 1);
     lifted.set(lifted.x * cos + lifted.y * sin, lifted.y * cos - lifted.x * sin, lifted.z);
     lift = LIFT * (1 - away);
     // From far away their outlines would only be noise.
-    for (const flock of small) flock.setInk(detail < 1 && away < 0.3);
+    const near = position.length() < INKED_WITHIN;
+    for (const flock of small) flock.setInk(detail < 1 && near);
     for (const flock of small) flock.begin();
     threads.begin();
     leafFlock.begin();
@@ -484,7 +487,7 @@ export const createForestWorld = (kit: Kit): ForestWorld => {
       eyes.begin();
       air.breath = -1;
       placeTrees(beats, calm, away, cues.finale, camera.position);
-      placeGrowth(pulse, away, camera.matrixWorld);
+      placeGrowth(pulse, away, camera);
       eyes.end();
       air.update(time, travel, cues.finale, calm, detail < 2 ? particles : 0, away);
       earthArc.show(travel + spin, away > 0 || spin !== 0);

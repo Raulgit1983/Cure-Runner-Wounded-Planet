@@ -128,5 +128,10 @@ describe('the far side of a world', () => {
     expect(ball.geometry).toBe(geometry);
     createFarSide(0).update(ground, 'opening', [new Vector3(0, 40, 0)]);
     expect(ball.geometry).not.toBe(geometry);
+    // What grows on it counts too: a bare ground under many plants is not light.
+    ball.geometry = geometry;
+    ground.add(new InstancedMesh(new SphereGeometry(0.1, 32, 16), undefined, 60));
+    createFarSide().update(ground, 'opening', [new Vector3(0, 40, 0)]);
+    expect(ball.geometry).not.toBe(geometry);
   });
 });

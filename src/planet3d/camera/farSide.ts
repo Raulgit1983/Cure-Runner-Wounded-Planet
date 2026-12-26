@@ -1,4 +1,4 @@
-import { BackSide, BufferAttribute, BufferGeometry, FrontSide, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
+import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedMesh, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
 import { PLANET_RADIUS } from '../content/worldConfig';
 
 /**
@@ -30,11 +30,12 @@ export type FarShot = 'none' | 'opening' | 'near' | 'far' | 'out';
 /** Fewer triangles than this are not worth it. */
 const WORTH = 1500;
 /**
- * A ground with fewer triangles than this in all is always drawn whole: it is
- * far inside what a picture may cost. Chomper's shore turns a long way in its
- * opening, and what is chosen for one stand of it is not right for the next.
+ * A ground with fewer triangles than this in all, every copy of its plants
+ * included, is always drawn whole: it is far inside what a picture may cost.
+ * Chomper's shore turns a long way in its opening, and what is chosen for one
+ * stand of it is not right for the next.
  */
-const LIGHT_WORLD = 60_000;
+const LIGHT_WORLD = 40_000;
 /** Of the ball that hides things. Smaller than the ground: a margin at the edge. */
 const HIDES: Readonly<Record<FarShot, number>> = {
   none: 0,
@@ -97,10 +98,13 @@ export const createFarSide = (lightWorld = LIGHT_WORLD): FarSide => {
 
   const collect = (ground: Object3D) => {
     const found = new Map<string, Entry>();
+    let triangles = 0;
     ground.traverse((object) => {
-      if (!(object instanceof Mesh) || 'isInstancedMesh' in object) return;
+      if (!(object instanceof Mesh)) return;
       const full: BufferGeometry = object.geometry;
-      if (!full.index || full.index.count / 3 < WORTH) return;
+      const copies = object instanceof InstancedMesh ? object.instanceMatrix.count : 1;
+      triangles += ((full.index ?? full.attributes.position).count / 3) * copies;
+      if (object instanceof InstancedMesh || !full.index || full.index.count / 3 < WORTH) return;
       const { side: drawn } = object.material as Material;
       const side = drawn === FrontSide ? 1 : drawn === BackSide ? -1 : 0;
       const key = `${full.uuid} ${side}`;
@@ -108,10 +112,7 @@ export const createFarSide = (lightWorld = LIGHT_WORLD): FarSide => {
       entry.meshes.push(object);
       found.set(key, entry);
     });
-    const all = [...found.values()];
-    let triangles = 0;
-    for (const { full, meshes } of all) triangles += ((full.index?.count ?? 0) / 3) * meshes.length;
-    return triangles < lightWorld ? [] : all;
+    return triangles < lightWorld ? [] : [...found.values()];
   };
   const restore = () => {
     for (const { meshes, full } of entries ?? []) for (const mesh of meshes) mesh.geometry = full;
