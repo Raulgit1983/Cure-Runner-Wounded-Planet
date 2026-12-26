@@ -83,6 +83,8 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
         depthWrite: false,
         blending: AdditiveBlending,
         uniforms: shared,
+        // A length in beats is never negative, so the edges of `ringing` rise.
+        // A note still to come goes out of the picture: a point of size 0 is one pixel on some phones.
         vertexShader: /* glsl */ `
           uniform float uBeat; uniform float uScale; uniform float uCalm; uniform float uTime;
           attribute vec3 aSound; attribute vec4 aHome; varying float vPower; varying float vRing; varying float vMine;
@@ -90,7 +92,7 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
             float since = uBeat - aSound.x;
             float on = smoothstep(-0.02, 0.12, since);
             // Swells while it sounds, then stays as a small steady star.
-            float ringing = on * smoothstep(aSound.y + 0.5, aSound.y * 0.4, since);
+            float ringing = on * (1.0 - smoothstep(aSound.y * 0.4, aSound.y + 0.5, since));
             float twinkle = 1.0 - 0.18 * (1.0 - uCalm) * (0.5 + 0.5 * sin(uTime * 1.7 + aSound.x * 5.0));
             vPower = on * (0.8 * twinkle + 0.7 * ringing);
             vRing = ringing; vMine = aSound.z;
@@ -99,16 +101,17 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
             vPower *= 1.0 - smoothstep(0.7 * goes, 1.0, gone);
             vec2 at = mix(position.xy, aHome.xy, goes * gone * gone);
             gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 0.0, 1.0);
-            gl_PointSize = uScale * (0.030 + 0.008 * min(aSound.y, 4.0)) * (1.0 + 0.7 * ringing * (1.0 - 0.6 * uCalm)) * step(0.001, on);
+            gl_PointSize = uScale * (0.030 + 0.008 * min(aSound.y, 4.0)) * (1.0 + 0.7 * ringing * (1.0 - 0.6 * uCalm));
+            if (on < 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; }
           }`,
         fragmentShader: /* glsl */ `
           varying float vPower; varying float vRing; varying float vMine;
           void main() {
             vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
             float r = length(p);
-            float core = smoothstep(0.34, 0.20, r);
-            float rays = smoothstep(0.10, 0.0, p.x * p.y * 3.0 + (p.x + p.y) * 0.08) * smoothstep(1.0, 0.25, max(p.x, p.y));
-            float halo = exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r) * 0.55;
+            float core = 1.0 - smoothstep(0.20, 0.34, r);
+            float rays = (1.0 - smoothstep(0.0, 0.10, p.x * p.y * 3.0 + (p.x + p.y) * 0.08)) * (1.0 - smoothstep(0.25, 1.0, max(p.x, p.y)));
+            float halo = exp(-r * r * 5.0) * (1.0 - smoothstep(0.7, 1.0, r)) * 0.55;
             vec3 tone = mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.86, 0.50), vMine);
             gl_FragColor = vec4(tone * (core * 1.1 + rays * 0.7 + halo * (0.5 + vRing)) * vPower, 1.0);
           }`
@@ -131,8 +134,8 @@ export const createSongLights = ({ uniforms, disposer }: Kit): SongLights => {
         depthWrite: false,
         uniforms: shared,
         vertexShader: `uniform float uBeat; attribute vec2 aBeat; varying float vOn;
-          void main() { vOn = smoothstep(-0.05, 0.25, uBeat - aBeat.x) * smoothstep(0.7, 0.0, uBeat - aBeat.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `varying float vOn; void main() { gl_FragColor = vec4(1.0, 0.95, 0.86, vOn * 0.42); }`
+          void main() { vOn = smoothstep(-0.05, 0.25, uBeat - aBeat.x) * (1.0 - smoothstep(0.0, 0.7, uBeat - aBeat.y)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `varying float vOn; void main() { gl_FragColor = vec4(1.0, 0.95, 0.86, clamp(vOn * 0.42, 0.0, 1.0)); }`
       })
     )
   );

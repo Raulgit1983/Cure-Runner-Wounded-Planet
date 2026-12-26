@@ -67,6 +67,7 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             vWorld = world.xyz; vNormalW = normalize(mat3(modelMatrix) * normal);
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
+        // Between two dashes the pen has no width, and its two edges would be one.
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           ${wavesGlsl}
@@ -80,7 +81,7 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             for (int i = 0; i < 3; i++) {
               float age = fract(uTime * 0.11 + float(i) / 3.0 + seed);
               float line = abs(away - (0.7 + age * 3.4));
-              sum += smoothstep(0.055, 0.012, line) * (1.0 - age) * smoothstep(0.0, 0.12, age);
+              sum += (1.0 - smoothstep(0.012, 0.055, line)) * (1.0 - age) * smoothstep(0.0, 0.12, age);
             }
             return sum;
           }
@@ -91,10 +92,10 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             float chance = fract(sin(row * 12.9898 + seed) * 43758.5453);
             float along_ = fract(at.x * (0.16 + 0.10 * chance) + chance * 7.0 + uTime * 0.006 * (chance - 0.5));
             float reach = 0.22 + 0.4 * fract(chance * 17.0);
-            float taper = smoothstep(0.0, reach * 0.5, along_) * smoothstep(reach, reach * 0.5, along_);
+            float taper = smoothstep(0.0, reach * 0.5, along_) * (1.0 - smoothstep(reach * 0.5, reach, along_));
             float away = abs(fract(bent) - 0.5);
-            float pen = fwidth(bent) * 0.8 + 0.035 * taper;
-            return smoothstep(pen, pen * 0.3, away) * taper * smoothstep(0.9, 0.35, fwidth(bent));
+            float pen = max(fwidth(bent) * 0.8 + 0.035 * taper, 0.0001);
+            return (1.0 - smoothstep(pen * 0.3, pen, away)) * taper * (1.0 - smoothstep(0.35, 0.9, fwidth(bent)));
           }
           void main() {
             vec3 n = normalize(vNormalW);
@@ -107,7 +108,7 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
 
             // Water: nearly black, with long level strokes that drift.
             float swell = texture2D(uDetail, vec2(at.x * 0.06 + uTime * 0.004, at.y * 0.33 + 0.02 * sin(uTime * 0.5 + at.x))).r;
-            float glance = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.2);
+            float glance = pow(clamp(1.0 - dot(n, view), 0.0, 1.0), 2.2);
             vec3 water = mix(vec3(0.010, 0.030, 0.050), vec3(0.030, 0.085, 0.115), cloud * 0.8);
             vec3 sky = mix(uSkyMid, uSkyLow, clamp(glance * 1.6, 0.0, 1.0));
             water += sky * (0.04 + 0.72 * glance) * (0.7 + 0.6 * cloud);
@@ -119,7 +120,7 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
 
             // Earth: the path band of the forest, always lighter than the rest.
             vec3 earth = mix(vec3(0.030, 0.075, 0.095), vec3(0.055, 0.125, 0.140), smoothstep(0.3, 0.7, cloud));
-            earth = mix(earth, vec3(0.085, 0.165, 0.170), smoothstep(1.3, 0.2, abs(at.y)) * 0.75);
+            earth = mix(earth, vec3(0.085, 0.165, 0.170), (1.0 - smoothstep(0.2, 1.3, abs(at.y))) * 0.75);
             earth *= 1.0 - fine.x * 0.34;
             earth = pencilLight(earth, n, view, fine) * 1.25;
 
@@ -127,9 +128,9 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             vec3 colour = mix(water, earth, ashore);
             // One ink line round the land and one of foam outside it.
             float pen = fwidth(land) * 1.2 + 0.006;
-            colour *= 1.0 - 0.75 * smoothstep(pen * 1.6, pen * 0.4, abs(land - 0.004));
+            colour *= 1.0 - 0.75 * (1.0 - smoothstep(pen * 0.4, pen * 1.6, abs(land - 0.004)));
             float foam = -0.055 - 0.02 * sin(uTime * 0.7 + at.x * 1.3);
-            colour += (sky * 0.5 + 0.03) * smoothstep(pen * 1.3, pen * 0.3, abs(land - foam)) * (0.5 + 0.5 * marks.x);
+            colour += (sky * 0.5 + 0.03) * (1.0 - smoothstep(pen * 0.3, pen * 1.3, abs(land - foam))) * (0.5 + 0.5 * marks.x);
 
             // Two still pools of light: under the hero, and where Chomper rises.
             float hero = length(at);
@@ -311,6 +312,7 @@ const createGrowth = ({ uniforms, disposer }: Kit) => {
             vGlow = aLight.x < 0.0 ? 0.0 : uLight[int(aLight.x + 0.5)] * smoothstep(0.15, 1.0, aAlong);
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
+        // Multisampling reads the normal outside the triangle, where it can shrink to nothing.
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           uniform sampler2D uDetail; uniform vec3 uCore;
@@ -318,7 +320,7 @@ const createGrowth = ({ uniforms, disposer }: Kit) => {
           void main() {
             vec3 marks = texture2D(uDetail, vMark * 0.8).rgb;
             vec3 albedo = vColour * (1.04 - marks.x * 0.34);
-            vec3 lit = pencilLight(albedo, normalize(vNormalW), normalize(cameraPosition - vWorld), marks);
+            vec3 lit = pencilLight(albedo, vNormalW / max(length(vNormalW), 0.000001), normalize(cameraPosition - vWorld), marks);
             lit += uCore * vGlow * (0.42 + 0.16 * uPulse) * (1.0 - marks.x * 0.5);
             gl_FragColor = vec4(lit, 1.0);
           }`
@@ -363,6 +365,7 @@ const createFireflies = ({ uniforms, disposer }: Kit) => {
         depthWrite: false,
         blending: AdditiveBlending,
         uniforms: { uTime: uniforms.uTime, uProgress: uniforms.uProgress, uScale: scale, uCalm: calm },
+        // The camera cuts off whatever is nearer than 0.3: the floor is only for what is not drawn.
         vertexShader: /* glsl */ `
           uniform float uTime; uniform float uScale; uniform float uCalm; attribute vec2 aTraits; varying float vPower;
           void main() {
@@ -371,14 +374,14 @@ const createFireflies = ({ uniforms, disposer }: Kit) => {
             vPower = 0.35 + 0.65 * smoothstep(-0.2, 1.0, sin(t * 0.9 + aTraits.x * 3.0));
             vec4 view = viewMatrix * vec4(p, 1.0);
             gl_Position = projectionMatrix * view;
-            gl_PointSize = aTraits.y * uScale / -view.z;
+            gl_PointSize = aTraits.y * uScale / max(-view.z, 0.01);
           }`,
         fragmentShader: /* glsl */ `
           uniform float uProgress; varying float vPower;
           void main() {
             float r = length(gl_PointCoord - 0.5) * 2.0;
             vec3 tone = mix(vec3(0.45, 0.95, 0.80), vec3(1.0, 0.78, 0.42), uProgress);
-            gl_FragColor = vec4(tone * exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r) * vPower * 0.75, 1.0);
+            gl_FragColor = vec4(tone * exp(-r * r * 5.0) * (1.0 - smoothstep(0.7, 1.0, r)) * vPower * 0.75, 1.0);
           }`
       })
     )
@@ -410,7 +413,7 @@ const createBacklight = ({ uniforms, disposer }: Kit) => {
           void main() {
             float r = length(vAt);
             float strokes = texture2D(uDetail, vAt * vec2(0.5, 0.9)).r;
-            float power = exp(-r * r * 3.2) * smoothstep(1.0, 0.6, r) * (1.0 - strokes * 0.35);
+            float power = exp(-r * r * 3.2) * (1.0 - smoothstep(0.6, 1.0, r)) * (1.0 - strokes * 0.35);
             gl_FragColor = vec4(mix(vec3(0.05, 0.17, 0.20), uSkyGlow * 0.5, uProgress) * power, 1.0);
           }`
       })

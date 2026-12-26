@@ -74,8 +74,8 @@ const createLane = ({ uniforms, disposer }: Kit) => {
             float share = position.x + 0.5;
             float x = mix(uLane[0], uLane[1], share);
             float across = position.y * uLane[3];
-            float depth = -across * sqrt(1.0 - uStand * uStand);
-            float ground = sqrt(${(PLANET_RADIUS * PLANET_RADIUS).toFixed(1)} - x * x - depth * depth);
+            float depth = -across * sqrt(max(1.0 - uStand * uStand, 0.0));
+            float ground = sqrt(max(${(PLANET_RADIUS * PLANET_RADIUS).toFixed(1)} - x * x - depth * depth, 0.0));
             vec3 p = vec3(x, mix(${PLANET_RADIUS.toFixed(1)}, ground, uFollow) + uLane[2] + across * uStand, depth);
             vAt = vec2(share, position.y); vAhead = x;
             gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -98,12 +98,12 @@ const createLane = ({ uniforms, disposer }: Kit) => {
             }
             // A drawn ring on the ground: here he may stay.
             float round = length(vec2(vAt.x * 2.0 - 1.0, side));
-            float ring = smoothstep(0.80, 0.86, round) * smoothstep(1.0, 0.94, round);
-            if (uKind > 1.5) shape = ring + 0.28 * smoothstep(0.84, 0.5, round);
-            float filled = smoothstep(uFill + 0.02, uFill - 0.02, vAt.x);
+            float ring = smoothstep(0.80, 0.86, round) * (1.0 - smoothstep(0.94, 1.0, round));
+            if (uKind > 1.5) shape = ring + 0.28 * (1.0 - smoothstep(0.5, 0.84, round));
+            float filled = 1.0 - smoothstep(uFill - 0.02, uFill + 0.02, vAt.x);
             vec3 ink = mix(vec3(0.60, 0.36, 0.86), vec3(1.0, 0.97, 0.90), uPale);
-            float ends = smoothstep(0.0, 0.03, vAt.x) * smoothstep(1.0, 0.94, vAt.x);
-            gl_FragColor = vec4(ink * (0.85 + 0.3 * filled), shape * ends * (0.20 + 0.75 * filled) * uAlpha * (1.0 - marks * 0.35));
+            float ends = smoothstep(0.0, 0.03, vAt.x) * (1.0 - smoothstep(0.94, 1.0, vAt.x));
+            gl_FragColor = vec4(ink * (0.85 + 0.3 * filled), clamp(shape * ends * (0.20 + 0.75 * filled) * uAlpha * (1.0 - marks * 0.35), 0.0, 1.0));
           }`
       })
     )

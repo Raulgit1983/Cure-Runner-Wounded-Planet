@@ -76,6 +76,7 @@ export const createBody = ({ uniforms, disposer }: Kit): ChomperBody => {
       side: FrontSide,
       vertexColors: true,
       uniforms: { ...uniforms, uWarm: { value: new Color('#ffd873') }, uBreath: { value: new Color('#a873cf') } },
+      // A vertebra that points straight at the viewer has no width: its turn has empty columns.
       vertexShader: /* glsl */ `
         attribute float aBone; attribute vec2 aMark; attribute vec4 aState;
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vMark;
@@ -85,9 +86,11 @@ export const createBody = ({ uniforms, disposer }: Kit): ChomperBody => {
           mat3 turn = mat3(place);
           vec4 world = place * vec4(position, 1.0);
           vWorld = world.xyz; vLocal = position; vColour = color; vMark = aMark + aState.x * 7.3; vState = aState; vPiece = aBone;
-          vNormalW = normalize(turn * (normal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]))));
+          vec3 turned = turn * (normal / max(vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2])), vec3(0.000000001)));
+          vNormalW = turned / max(length(turned), 0.000001);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
+      // On the axis of a vertebra there is no angle to ask for. Multisampling reads the normal outside the triangle.
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
         uniform sampler2D uDetail; uniform vec3 uWarm; uniform vec3 uBreath;
@@ -100,20 +103,20 @@ export const createBody = ({ uniforms, disposer }: Kit): ChomperBody => {
           vec2 cell = vec2(fract(at.x + 0.5 * mod(row, 2.0)) - 0.5, fract(at.y));
           float edge = abs(length(vec2(cell.x, cell.y * 0.92)) - 0.5);
           float pen = fwidth(at.y) * 0.75 + 0.035;
-          float line = smoothstep(pen, pen * 0.35, edge) * step(0.0, cell.y);
-          return line * smoothstep(0.75, 0.25, fwidth(at.y));
+          float line = (1.0 - smoothstep(pen * 0.35, pen, edge)) * step(0.0, cell.y);
+          return line * (1.0 - smoothstep(0.25, 0.75, fwidth(at.y)));
         }
         void main() {
           vec3 marks = texture2D(uDetail, vMark * 0.7).rgb;
           vec3 albedo = vColour * (1.06 - marks.x * 0.34);
           float belly = 1.0 - step(0.5, abs(vPiece - 1.0));
           float body = 1.0 - step(0.5, vPiece);
-          float around = atan(vLocal.z, -vLocal.x) / 6.2832 * 13.0;
+          float around = atan(vLocal.z, dot(vLocal.xz, vLocal.xz) > 0.000000000001 ? -vLocal.x : 1.0) / 6.2832 * 13.0;
           float drawn = scales(vec2(around, (vLocal.y * 0.5 + 0.5) * 2.0)) * body;
           albedo *= 1.0 - 0.52 * drawn;
           // The light catches the round middle of every scale.
           albedo = max(vec3(0.0), mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 1.12));
-          vec3 lit = pencilLight(albedo, normalize(vNormalW), normalize(cameraPosition - vWorld), marks);
+          vec3 lit = pencilLight(albedo, vNormalW / max(length(vNormalW), 0.000001), normalize(cameraPosition - vWorld), marks);
           lit = mix(lit, albedo * 1.04, 0.5) * vState.w;
           lit += uWarm * belly * vState.y * (0.32 + 0.05 * uPulse);
           lit += uBreath * vState.z * (0.55 * body + 0.35 * belly);

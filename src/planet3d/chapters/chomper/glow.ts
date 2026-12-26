@@ -28,7 +28,7 @@ export const createGlows = ({ disposer }: Kit, count: number): readonly Glow[] =
           fragmentShader: `uniform float uPower; varying vec2 vAt;
           void main() {
             float r = length(vAt);
-            gl_FragColor = vec4(vec3(1.0, 0.84, 0.52) * exp(-r * r * 4.5) * smoothstep(1.0, 0.5, r) * uPower, 1.0);
+            gl_FragColor = vec4(vec3(1.0, 0.84, 0.52) * exp(-r * r * 4.5) * (1.0 - smoothstep(0.5, 1.0, r)) * uPower, 1.0);
           }`
         })
       )
