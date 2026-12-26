@@ -38,8 +38,8 @@ describe('the poses of Chomper', () => {
         return [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height] as const;
       };
       for (const [name, points] of Object.entries(poses)) {
-        // The entry card has its own camera, and these two are the bite itself.
-        if (['curious', 'asleep', 'redStage', 'redBitten'].includes(name)) continue;
+        // The entry card has its own camera.
+        if (['curious', 'asleep'].includes(name)) continue;
         const red = seen(points, 0);
         const gold = seen(points, CONTROLS - 1);
         const head = height * 0.075;

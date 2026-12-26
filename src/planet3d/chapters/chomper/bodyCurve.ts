@@ -58,6 +58,8 @@ const goldAtRest = drawn.slice(COIL_POINT);
 const redLow = drawn.slice(8, COIL_POINT + 1);
 /** The head that is not acting stays in sight: the same hook, lower. */
 const goldAside = goldAtRest.map(([x, y, z], i): Spot => [x + i * 0.04, COIL[1] + (y - COIL[1]) * 0.58, z]);
+/** While the red head goes down to bite, the gold one rises over the bend of its neck. */
+const goldAbove: Spot[] = [COIL, [3.3, 0.2, -1.65], [3.55, 1.3, -1.7], [3.75, 2.3, -1.7], [3.7, 3.0, -1.6], [3.45, 3.32, -1.45], [3.12, 3.32, -1.3]];
 
 export const poses = {
   rest: pose(redAtRest, goldAtRest),
@@ -72,8 +74,8 @@ export const poses = {
   redSpent: pose([[4.2, 3.65, -0.9], [4.6, 4.15, -1.2], [5.05, 4.3, -1.6], [5.4, 3.8, -2.0], [5.3, 2.95, -2.1], [5.1, 2.15, -2.05], ...redLow], goldAside),
   /** Bite: the whole flower shows itself first, then goes along the ground. */
   redFlower: pose([[3.95, 3.5, -0.6], [4.45, 3.7, -1.1], [4.95, 4.0, -1.6], [5.35, 3.6, -2.0], [5.3, 2.85, -2.1], [5.1, 2.15, -2.05], ...redLow], goldAside),
-  redStage: pose([[3.75, 1.0, 0], [4.25, 1.6, -0.5], [4.8, 2.4, -1.1], [5.25, 2.9, -1.7], [5.4, 2.6, -2.05], [5.35, 2.0, -2.1], ...redLow], goldAside),
-  redBitten: pose([[0.95, 0.8, 0], [1.6, 1.3, -0.05], [2.35, 2.15, -0.25], [3.2, 2.8, -0.65], [4.1, 3.0, -1.1], [4.85, 2.7, -1.6], [5.2, 2.1, -1.9], ...redLow], goldAside),
+  redStage: pose([[3.75, 1.0, 0], [4.25, 1.6, -0.5], [4.8, 2.4, -1.1], [5.25, 2.9, -1.7], [5.4, 2.6, -2.05], [5.35, 2.0, -2.1], ...redLow], goldAbove),
+  redBitten: pose([[0.95, 0.8, 0], [1.6, 1.3, -0.05], [2.35, 2.15, -0.25], [3.2, 2.8, -0.65], [4.1, 3.0, -1.1], [4.85, 2.7, -1.6], [5.2, 2.1, -1.9], ...redLow], goldAbove),
   /** On the entry screen he rises behind the three, one head over each side of his bend, to see who has come. */
   curious: pose(
     [[2.3, 4.27, -2.35], [2.94, 4.69, -2.65], [3.68, 4.96, -2.94], [4.41, 4.71, -3.24], [4.78, 3.95, -3.24], [4.83, 2.95, -3.24], [4.76, 1.93, -2.94], [4.29, 0.94, -2.5], [4.0, 0.0, -2.2], COIL],
