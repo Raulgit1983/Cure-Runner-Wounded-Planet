@@ -7,7 +7,7 @@ import type { Palette } from '../palette';
  */
 export const planetA: Palette = {
   volume: 0.6,
-  trim: -0.7,
+  trim: -0.8,
   space: {
     // A little air behind the two walls: the only room of the three bands during the run.
     room: 'nook',
@@ -18,13 +18,13 @@ export const planetA: Palette = {
 
   lead: [
     // The reed sings the written value; a finger on wood says when it began.
-    { plays: 'clarinet', level: 0.34, force: [0.55, 0.85], dark: [1000, 6500], eq: [[340, -7.5, 0.7], [1300, 5, 0.7]], body: { rest: 0.46, settle: 65, attack: 15 }, send: { room: 0.16 } },
+    { plays: 'clarinet', level: 0.34, force: [0.55, 0.85], dark: [1000, 6500], eq: [[340, -7.5, 0.7], [1300, 5, 0.7]], body: { rest: 0.46, settle: 65, attack: 11 }, send: { room: 0.16 } },
     { plays: 'kalimba', level: 0.21, rings: 220, force: 0.5, dark: [1300, 9000], eq: [[340, -6, 0.7]], send: { room: 0.16, echo: 0.105, when: 'end' } },
     // Dawn: somebody joins an octave above.
     { plays: 'flute', level: 0.075, octave: 1, pan: 0.12, light: [[0.4, 0], [0.75, 1]], body: { rest: 0.42, settle: 65, attack: 20 }, send: { room: 0.15 } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.045, pan: -0.65, force: 0.25, dark: 1200, eq: [[340, -3, 0.8]], body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.2 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.045, pan: -0.6, force: 0.25, dark: 1200, eq: [[340, -3, 0.8]], body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.2 } },
     // Two reeds in two registers. The upper one takes air, and holds.
     {
       plays: 'clarinet', only: 'alone', level: 0.067, pan: -0.37, force: 0.55,

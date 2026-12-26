@@ -7,7 +7,7 @@ import type { Palette } from '../palette';
  */
 export const planetB: Palette = {
   volume: 0.8,
-  trim: 0.6,
+  trim: 0.5,
   space: {
     room: 'walls',
     // December's echo, on every note: this band's own bet.
@@ -58,7 +58,7 @@ export const planetB: Palette = {
 
   heart: [
     { plays: 'drumLow', level: 0.14, answers: -14 },
-    { plays: 'drumSkin', level: 0.42, dark: 450, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.04 } }
+    { plays: 'drumSkin', level: 0.39, dark: 450, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.04 } }
   ],
   shake: [
     { plays: 'shaker', level: 0.16, pan: 0.5, dark: [4200, 14000], light: [[0, 0.3], [1, 1]], send: { room: 0.08 } },

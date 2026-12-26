@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: -0.1,
+  trim: -0.2,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
@@ -26,7 +26,7 @@ export const planetC: Palette = {
     { plays: 'celesta', level: 0.065, octave: 1, pan: 0.12, rings: 400, force: 0.4, light: [[0.45, 0], [0.7, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
   ],
   memory: [
-    { plays: 'clarinet', only: 'shadow', level: 0.045, pan: -0.65, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
+    { plays: 'clarinet', only: 'shadow', level: 0.036, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
       plays: 'clarinet', only: 'alone', level: 0.052, pan: -0.37,
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
@@ -41,11 +41,11 @@ export const planetC: Palette = {
   ],
   figure: [
     // A round body, a point of metal and the contact, as he tried them. In the run it is quieter.
-    { plays: 'tones', level: 0.042, tones: [[1, 1, 6, 235], [4.07, 0.148, 2, 90]], pan: 0.55, send: { room: 0.1 }, answers: 6 },
-    { plays: 'air', level: 0.042, air: [2650, 1.15, 0.2, 2, 40], pan: 0.55, answers: 6 }
+    { plays: 'tones', level: 0.042, tones: [[1, 1, 6, 235], [4.07, 0.148, 2, 90]], pan: 0.7, send: { room: 0.1 }, answers: 6 },
+    { plays: 'air', level: 0.042, air: [2650, 1.15, 0.2, 2, 40], pan: 0.7, answers: 6 }
   ],
   bell: [
-    { plays: 'celesta', level: 0.095, rings: 900, pan: 0.5, force: 0.45, send: { room: 0.1, far: 0.3 } }
+    { plays: 'celesta', level: 0.095, rings: 900, pan: 0.65, force: 0.45, send: { room: 0.1, far: 0.3 } }
   ],
   pad: [
     { plays: 'strings', level: 0.68, light: [[0, 0.23], [1, 1]], opens: 145, closes: 20, tone: [320, 1400, 1.3], eq: [[350, -7, 0.8], [900, -8, 0.6]], send: { room: 0.15 } },
