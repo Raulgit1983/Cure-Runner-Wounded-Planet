@@ -32,9 +32,9 @@ export const planetB: Palette = {
     { plays: 'vibraphone', only: 'shadow', level: 0.045, pan: -0.65, rings: 900, force: 0.3, send: { room: 0.15 } },
     // Free reeds with the odd partials in front, and the air of their bellows.
     {
-      plays: 'organ', only: 'alone', level: 0.123, pan: -0.37, dark: [1300, 14000], light: [[0.25, 0.66], [0.5, 0.93], [0.8, 1]], partials: [1, 0.2, 0.44, 0.09, 0.27, 0.06, 0.18, 0.04, 0.11, 0.03, 0.06],
+      plays: 'organ', only: 'alone', level: 0.118, pan: -0.37, dark: [1300, 14000], light: [[0.25, 0.66], [0.5, 1], [0.8, 0.97]], partials: [1, 0.2, 0.34, 0.08, 0.24, 0.06, 0.18, 0.04, 0.11, 0.03, 0.06],
       body: { rest: 0.53, settle: 100, attack: 58, bright: [8, 4] },
-      breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.22, 45] }, eq: [[330, -2, 0.7]], send: { room: 0.1 }
+      breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.22, 45] }, eq: [[330, -1.5, 0.7]], send: { room: 0.1 }
     }
   ],
   bass: [
