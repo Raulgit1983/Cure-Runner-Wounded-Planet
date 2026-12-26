@@ -223,6 +223,11 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     lost.hidden = true;
     begun = true;
     settingOff = SET_OFF_SECONDS;
+    if (calm() && rig.entry > 0) {
+      // Reduced motion: one picture gives way to the other, the camera does not travel.
+      stage.dissolve?.(0.8);
+      rig.entry = 0;
+    }
     layer.dataset.bar = 'on';
     meeting.left = 0;
     songLights.clear();
@@ -451,7 +456,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       // Out of the way before the jaws come back and the note comes out.
       : seen.phase === 'recovery' || (seen.phase === 'attack' && seen.phaseProgress > 0.4) ? 'note' : seen.attack === 'high-burst' ? 'ink' : 'free';
     // Reduced motion: his new place comes with the next picture, not by flying there.
-    const drift = calm() && place === 'rest' ? 1 : 1 - Math.exp(-seconds * 3.5);
+    const drift = calm() && (place === 'rest' || settingOff > 0) ? 1 : 1 - Math.exp(-seconds * 3.5);
     const { position } = shark.node;
     position.x += (SHARK_PLACES[place][0] - position.x) * drift;
     // He rises with every jump; over the note there is room for half of it only.
