@@ -1,6 +1,24 @@
 # Continúa aquí — instrucción vigente de Raúl, 2026-12-25
 
-## Estado al 26 de diciembre de 2026 — el viaje 3D completo (leer primero)
+## Después de la subida — el blanco del iPhone (26 de diciembre, leer primero)
+
+Raúl jugó la versión subida en su iPhone 11 Pro (Safari) y el primer mundo se le lavó a
+blanco «durante mucho rato», con relámpagos antes; tampoco veía la sombra del héroe. La
+causa (operaciones de sombreador sin definir que en Metal dan «no es un número»), el
+arreglo en dos capas, lo comprobado y lo que nadie ha podido comprobar (no hay iPhone
+aquí) están en [december-2026/iphone-whiteout.md](december-2026/iphone-whiteout.md).
+
+- El arreglo está en la rama `claude/keen-keller-vv7m60`. **No está en `main`**: la subida
+  autorizada fue una sola y ya se usó; llevarlo a la dirección del juego necesita otra
+  palabra de Raúl.
+- Regla nueva para todo sombreador de `src/planet3d`: nada sin definir (la vigila
+  `render/shaderRules.test.ts`).
+- El mismo día Raúl pidió que **el salto tenga su instrumento** (el gesto de la cuíca, un
+  grito en forma de «U» con aire, hecho por la banda de cada mundo) y que **el choque sea
+  un elemento percutivo** de esa banda (semillas como un chequeré, un platillo, un break).
+  Estado en [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md).
+
+## Estado al 26 de diciembre de 2026 — el viaje 3D completo
 
 **La palabra de Raúl.** La mañana del 26 escribió: «Súbelo cuando esté para poder verlo
 escuchar y jugarlo como lo haría mateo». Es la subida que «Súbela directa» autorizó una
