@@ -22,10 +22,10 @@ export const moon: Palette = {
     // The note is the glass, and a finger on it at once.
     { plays: 'glass', level: 0.32, force: [0.45, 0.7], touched: { rest: 0.24, settle: 70 }, send: { room: 0.15, echo: 0.12, what: 'strike', when: 'end' } },
     // Its smaller sister, an octave up: hardly a note, more a glint.
-    { plays: 'glass', level: 0.085, octave: 1, pan: 0.1, rings: 260, force: 0.6, light: [[0, 0.65], [1, 1]], send: { room: 0.15 } },
-    // What keeps its value, without any air of its own: that belongs to the moon.
+    { plays: 'glass', level: 0.1, octave: 1, pan: 0.1, rings: 260, force: 0.6, light: [[0, 0.65], [1, 1]], send: { room: 0.15 } },
+    // What keeps its value: nearly a pure tone, so that the glass flashes and then only hums. Its air belongs to the moon.
     {
-      plays: 'flute', level: 0.145, force: 0.35, partials: [1, 0.72, 0.2, 0.08, 0.03], eq: [[380, -4, 0.8]],
+      plays: 'flute', level: 0.132, force: 0.35, partials: [1, 0.22, 0.07, 0.02], eq: [[380, -4, 0.8]],
       body: { rest: 0.55, settle: 60, trembles: 700 }, breath: false, send: { room: 0.15 }
     },
     // The octave is for the arrival.
