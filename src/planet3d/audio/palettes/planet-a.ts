@@ -39,8 +39,8 @@ export const planetA: Palette = {
   ],
   figure: [
     // Short and dry: the bar, and the wood that touches it.
-    { plays: 'marimba', level: 0.045, rings: 240, touched: { rest: 0.05, settle: 45 }, pan: 0.6, force: 0.45, dark: [1800, 7000], send: { room: 0.1 }, answers: 9 },
-    { plays: 'air', level: 0.05, air: [1900, 1.15, 0.2, 2, 40], pan: 0.6, answers: 9 }
+    { plays: 'marimba', level: 0.045, rings: 240, touched: { rest: 0.05, settle: 45 }, pan: 0.6, force: 0.45, dark: [1800, 7000], send: { room: 0.1 }, answers: 8 },
+    { plays: 'air', level: 0.05, air: [1900, 1.15, 0.2, 2, 40], pan: 0.6, answers: 8 }
   ],
   bell: [
     { plays: 'vibraphone', level: 0.08, rings: 1000, pan: 0.5, force: 0.4, send: { room: 0.15, far: 0.3 } },

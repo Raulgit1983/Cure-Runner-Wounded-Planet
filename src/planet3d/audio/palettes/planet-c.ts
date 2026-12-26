@@ -8,7 +8,7 @@ import type { Palette } from '../palette';
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: 0.1,
+  trim: -0.1,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
