@@ -737,6 +737,12 @@ One constant, `HEART_IN_RESTS`, turns that off too.
 
 ### Voices (WebAudio, through `getSharedAudioOutput()`)
 
+> **Superseded on 2026-12-26.** The table below and "Levels" after it describe the
+> first voices of the 3D journey, bare oscillators that Raúl found poor. What plays
+> now is a band built in code, one palette per world:
+> [journey3d-sound.md](journey3d-sound.md). The rules of written music above and
+> below still hold. The tables stay as the record of the earlier version.
+
 Level = envelope peak before the master. Times in seconds.
 
 | Voice | Oscillators | Envelope |

@@ -1,11 +1,27 @@
 ---
 tags: [cure-runner, mateo-game, memory, ai-agent]
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Next Agent Brief
 
 Read this before touching the repo. Pair with [project-current-state.md](project-current-state.md).
+
+## Estado vigente — el viaje 3D completo, 2026-12-26 (subido a `main` por encargo de Raúl)
+
+Raúl pidió el juego entero en 3D y, la mañana del 26, que se subiera cuando estuviera
+listo «para poder verlo escuchar y jugarlo como lo haría mateo». **Si lees esto en
+`main`, esa subida se hizo**: una sola vez, no un permiso permanente. El relato, lo
+comprobado, lo que nadie ha probado (teléfono real, Safari, el sonido con oídos) y las
+decisiones que esperan a Raúl están en [CONTINUE_HERE.md](CONTINUE_HERE.md), arriba del
+todo. Diseño: [december-2026/journey3d-design.md](december-2026/journey3d-design.md).
+Sonido: [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md).
+
+En dos líneas: «Jugar» abre un viaje en 3D por los tres mundos, Chomper, la reunión de
+los amigos y el cartel (`src/planet3d/`); el juego 2D sigue entero a un botón. La sección
+siguiente describe el pase anterior del mismo día 25 y sigue siendo cierta, salvo donde
+dice que `main` no se ha tocado y que «Planeta 3D» es una escena aparte: esa escena
+creció hasta ser el viaje.
 
 ## Estado vigente — pase de diciembre, 2026-12-25 (hecho en rama; pendiente de Raúl)
 

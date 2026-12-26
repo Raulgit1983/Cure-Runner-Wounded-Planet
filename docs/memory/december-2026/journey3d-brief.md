@@ -297,3 +297,11 @@ Cómo lo aplica Claude:
    de la banda sigue siendo de Raúl, jugando.
 4. **Lo que nadie ha podido hacer por él**: escuchar el sonido y probar un teléfono de
    verdad. Su primera partida es también la primera escucha.
+
+**Cómo se cumplió (2026-12-26).** El sonido de la luna, el bosque, Chomper y la canción
+final se unió a las tres bandas del planeta. La comprobación final encontró dos fallos
+importantes, los dos corregidos antes de subir: el juego 2D se abría vacío en iPhones
+anteriores a iOS 15.4, y un gesto de «atrás» durante la reunión final cortaba la canción
+a la mitad. Si lees esto en `main`, la subida se hizo con esa versión. El detalle de lo
+comprobado y de lo que queda para el oído y el teléfono de Raúl está en
+[../CONTINUE_HERE.md](../CONTINUE_HERE.md).

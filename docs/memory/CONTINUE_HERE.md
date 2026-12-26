@@ -1,119 +1,136 @@
 # Continúa aquí — instrucción vigente de Raúl, 2026-12-25
 
-## Relevo de la noche del 25 al 26 de diciembre (leer primero)
+## Estado al 26 de diciembre de 2026 — el viaje 3D completo (leer primero)
 
-Raúl se fue a dormir y dejó a Claude a cargo: «tú encárgate de terminar todo por
-nuestra parte y terminar todo lo que podamos, lo mejor posible siempre»; «no quiero
-escuchar la música sola antes, sino con el juego integrada». Sus frases y las
-decisiones tomadas están en [december-2026/journey3d-brief.md](december-2026/journey3d-brief.md)
-(«Quinto aviso»). Esta nota es el estado a las 08:00 UTC del 26; si la sesión se
-cortó, aquí está lo que falta.
+**La palabra de Raúl.** La mañana del 26 escribió: «Súbelo cuando esté para poder verlo
+escuchar y jugarlo como lo haría mateo». Es la subida que «Súbela directa» autorizó una
+sola vez: la versión completa va a `main`, que es lo que publica la dirección del juego
+(<https://raulgit1983.github.io/Cure-Runner-Wounded-Planet/>). **Si lees esto en `main`,
+esa subida se hizo.** No es un permiso permanente: lo que venga después vuelve a una rama
+`claude/*` y espera otra palabra suya. Sus frases y cómo se aplicaron están en
+[december-2026/journey3d-brief.md](december-2026/journey3d-brief.md) (del primer al sexto
+aviso). Todo lo que más abajo diga «`main` no se ha tocado» es anterior a esta subida.
 
-**En la rama `claude/keen-keller-vv7m60` (subido, `59e2002` o posterior):** el viaje
-3D entero con la reunión de los amigos en la orilla, el encaje en pantallas, el pase
-de rendimiento, el motor nuevo de la banda (primer paso: paletas de timbre como
-datos; borradores A, B y C del primer planeta; un borrador para luna, bosque y
-Chomper) y **los arreglos de los cinco críticos**: cuatro áreas (`j3d/f1` a `f4`)
-comprobaron y corrigieron unos noventa hallazgos, cada una con su revisor, y están
-unidas con los seis parches que se pidieron entre sí. Después entraron **el segundo
-paso del motor de sonido** (`j3d/md` hasta `780d8a3`: la respuesta del mundo con su
-hueco, las tres bandas igual de fuertes a −19,9 LUFS, `?banda=` también en la versión
-construida) y **la revisión de costuras** (`j3d/v1` a `v3`: tres revisores miraron el
-juego ya unido, encontraron 15 cosas —una grave— y tres arregladores las corrigieron,
-cada uno con su comprobador). Puertas sobre el árbol unido: `npm run check` limpio,
-884 pruebas, `npm run build` pasa; un recorrido por los botones reales, de la primera
-página al cartel final, sin errores de página. Trozos (gzip): planeta 21,97 kB,
-montaña 24,39, bosque 24,91, Chomper 22,86 y la reunión 3,47 en su propio archivo
-(límite 25 por mundo); primer trozo de la página 16,02 (no debe crecer); sonido
-compartido 31,86 (límite 36).
-Nadie ha escuchado el sonido nuevo ni lo ha probado en un teléfono de verdad.
+**Qué contiene.** El juego 2D entero, como estaba, y «Jugar» abre el viaje en 3D: el
+planeta herido, la montaña de la luna, el bosque negro, el encuentro con Chomper, la
+reunión de los amigos en la orilla, la canción final y el cartel. Personajes y mundos en
+3D hechos por código a partir de los dibujos de Mateo; sus dibujos no se tocaron (ningún
+archivo bajo `src/assets` cambió). La música escrita es verdadera: cada figura suena lo
+que vale, donde la pone el pulso, y la canción se arma con lo que se recoge.
 
-Lo que arregló la revisión de costuras: un navegador sin sonido ya no dice «no puede
-abrir el 3D» (juega en silencio, también el 2D); un iPhone anterior a iOS 15.4 abre
-el juego 2D en vez de una página oscura sin salida; tocar al ritmo sobre «Inicio» ya
-no cierra el viaje (pregunta, y la pregunta no queda bajo el mismo dedo); tras
-«Seguir» en la pausa, Chomper no puede golpear durante 1,5 s y la burbuja lo enseña;
-con el teléfono tumbado o muy corto la primera página enseña «Jugar»; Tiburoncín se
-aparta a la izquierda cuando llega un silencio; el mundo pequeño de Chomper en el
-vuelo es la orilla donde se aterriza.
+- Diseño completo: [december-2026/journey3d-design.md](december-2026/journey3d-design.md).
+- **El sonido** es una banda construida por código, una paleta por mundo, sin muestras
+  grabadas: [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md). Las
+  medidas para Astra están en
+  [december-2026/escucha/2026-12-26-claude/](december-2026/escucha/2026-12-26-claude/).
 
-**Página privada de revisión (solo de Raúl):**
-<https://claude.ai/artifact/HBmKaRiG8bxjV3SjYkSwwq> — el juego completo de esta rama.
-Al abrirla pregunta qué banda toca en el primer planeta (A, B o C: las mismas notas,
-otro timbre) y una letra pequeña en la esquina dice cuál suena. En la versión
-construida `?banda=a|b|c` cambia la banda de verdad (comprobado: sin valor o con un
-valor desconocido suena A).
-Se actualiza con `make-artifact-bands.py` (copia `dist/`, quita la CSP del juego
-porque el visor pone la suya, añade el selector de bandas) y se vuelve a subir a la
-misma página. La página pública de diciembre **no se toca**: es la versión anterior
-que Raúl pidió conservar.
+**Las tres bandas del primer planeta.** Raúl pidió tres alternativas con la misma
+melodía y juzgarlas jugando, no como archivos de audio. Se eligen con la dirección y nada
+en pantalla lo dice: sin nada suena la A (madera y cañas, la más clara de leer);
+`?banda=b` al final de la dirección toca la B (caja de música); `?banda=c`, la C (barras,
+tonos electrónicos y una flauta). Cualquier otro valor toca la A. **La elección es de
+Raúl.** Cuando elija, quitar las otras dos devuelve sitio al trozo de sonido compartido,
+que está a 35,62 kB de un límite de 36.
 
-**Lo que está en marcha (ramas locales `j3d/*`, no subidas hasta que se unen):**
+**Comprobado antes de subir (26 de diciembre, commit de la subida).**
 
-1. *Sonido del primer planeta.* El segundo paso del motor ya está unido. Tres
-   orquestadores afinan ahora cada banda en `j3d/pa`, `j3d/pb` y `j3d/pc` (A banda de
-   cámara, B caja de música y mecanismo, C orgánico y mecánico = el camino elegido
-   por Astra); después se igualan dentro del juego, se revisan y se entregan en
-   `j3d/md`. Mapa para el equipo:
-   [december-2026/escucha/contraste-claude.md](december-2026/escucha/contraste-claude.md).
-   Dos peticiones pequeñas de los equipos de arreglos van en el encargo del
-   integrador de los otros mundos: en `audio/proof/render.ts` usar `noteBeat` y
-   `songStart` de `chapters/chomper/arenaSpace`, y un suelo de duración para la nota
-   rápida que se toca tarde. Una más, de la revisión de costuras: dar 30 s de límite
-   a la prueba «makes nothing in the middle of a run» de
-   `audio/chapterMusic.test.ts`, que con la máquina cargada pasa de 5 s (no es un
-   resultado malo, es lentitud).
-2. *Los otros mundos.* En `j3d/wm` (luna: vidrio y aliento), `j3d/wf` (bosque:
-   madera, lengüeta y piel) y `j3d/wc` (Chomper: una lengüeta grave con dos voces, y
-   la canción final que reúne los colores); un integrador los une en `j3d/w`, iguala
-   el volumen de todo el viaje y dos revisores miden. Guion:
-   `scratchpad/sound/wf/worlds-run.js` (no está en el repositorio).
-3. *Después:* unir `j3d/md` (las tres bandas terminadas) y `j3d/w` a la rama,
-   verificación final y actualizar la página de revisión.
+- `npm run check` limpio, 973 pruebas, `npm run build` pasa. Ensayo del despliegue: copia
+  limpia, Node 20, `npm ci`, `npm run build`; el resultado es idéntico byte a byte.
+- Trozos (gzip, como los imprime el build): primer trozo de la página 16,02 kB (no debe
+  crecer); planeta 21,97, montaña 24,40, bosque 24,91, Chomper 22,86 (límite 25 por
+  mundo); sonido compartido 35,62 (límite 36).
+- El juego ya construido (el mismo que construye el despliegue), servido bajo la misma
+  ruta que tiene en la web y recorrido en tiempo real solo con toques, en 390×844 y con
+  la banda A: primera página, los tres mundos, Chomper (perdió una vez, «Reintentar»,
+  ganó), la reunión, el cartel, «Inicio», «Sí, volver al inicio» y otra vez la primera
+  página. Sin errores de página, sin peticiones fallidas, sin pedir nada a otro
+  servidor, sin avisos de la política de seguridad, con sonido en cada mundo. Lo mismo
+  con la banda C en 360×640. La banda B hizo el recorrido entero dos commits antes y su
+  primer planeta en la versión final. Sin sonido disponible, el viaje se abre y se juega
+  en silencio.
+- Cuatro revisores independientes antes de subir (código de sonido frente a otros
+  navegadores; todo lo que la subida publica; el juego 2D y las páginas de alrededor;
+  intentos de romper el viaje con pausas, altavoz, salidas y toques a destiempo). Ningún
+  bloqueo. Dos fallos importantes, corregidos y vueltos a comprobar:
+  una línea nueva del juego 2D usaba un método que los iPhone anteriores a iOS 15.4 no
+  tienen, y en esos teléfonos la etapa se abría vacía; y un gesto de «atrás» durante la
+  reunión final dejaba la escena acelerada, cortaba la canción a la mitad y traía el
+  cartel trece segundos antes. Y una red de seguridad añadida: si la banda de un mundo
+  falla en mitad de la partida, calla y el mundo sigue (`journey/safeMusic.ts`).
+- En la máquina de comprobación el 3D se dibuja sin tarjeta gráfica, a unas 8 imágenes
+  por segundo (5 en el bosque), así que el juego va a cámara lenta allí. Por debajo de
+  10 imágenes por segundo el juego se ralentiza en vez de saltar (`runtime.ts`), y la
+  música suena entonces espaciada. Es de esa máquina, no del juego: se midió igual antes
+  y después de unir el sonido.
 
-**Decisiones que esperan a Raúl:**
+**No comprobado por nadie.** Un teléfono de verdad, Safari de verdad, la fluidez, y el
+sonido con oídos: todo lo del sonido son medidas. Tampoco la página ya desplegada: desde
+la sesión en la nube no se alcanza `github.io`.
 
-- **Subir a `main`.** Está autorizado una vez («Súbela directa») para la versión
-  completa. No se hizo de noche: es la página que Mateo puede abrir y una sorpresa
-  estropeada no se deshace. Espera su palabra.
-- **Qué banda suena por defecto** en el primer planeta (se elige jugando).
-- **Cuánto regala la canción.** Sin tocar la pantalla se recogen 113 de 126 notas
-  en el planeta (90 %), 82 de 97 en la montaña y 133 de 142 en el bosque. Propuesta
-  del equipo: bajar un poco el alcance del héroe (1,98 → 1,9) para que las notas
-  altas pidan un salto. No se cambió.
-- **El doble salto** nunca hace falta (la nota más alta está a 2,70 y un salto llega
-  a 3,33). Propuesta: dejarlo como placer libre, o colgar chispas de luz (no notas)
-  donde solo llega el doble salto. No se cambió.
-- **«Seguidas»**: el contador de notas seguidas ya estaba en diciembre. Propuesta:
-  quitarlo (desaparece tras un fallo y la partitura ya enseña lo recogido).
-- **El final** canta siempre las frases A1 a A4; un crítico propone que vuelva una
-  frase B si se guardó entera.
-- **Ajustes revisables de esta noche** (regla del proyecto: piedad y reintento):
-  tras perder con Chomper, «Reintentar» conserva las notas ya atrapadas; «¡Ahora!»
-  llega 0,25 s antes del ataque; el cartel final y los paneles esperan un toque
-  nuevo antes de responder; la última canción no se salta tocando (un dedo quieto
-  la adelanta). Los números están en `cue.ts`, `touchGuard.ts`, `hud/arming.ts` y
-  `POSTER_WAITS` de `src/ui/JourneyPoster.ts`.
-- **De la revisión de costuras:** «Salir» en la pausa e «Inicio» en la tarjeta del
-  final preguntan ahora «¿Volver al inicio?» antes de cerrar el viaje (un toque más
-  para quien de verdad quiere salir). En teléfonos cortos en vertical (menos de
-  640 px visibles) la primera página no enseña la línea pequeña «De un dibujo a un
-  mundo», para que quepan el nombre, las palabras y «Jugar». Pausar en cada ataque de
-  Chomper deja pasar cada uno sin daño (la misma piedad que en los mundos).
-  Tiburoncín se ve un cuarto más pequeño mientras llega un silencio (`HUSH.off` en
-  `run/runMode.ts`).
-- **El aspecto de Chomper** (S larga y fina, cabeza roja arriba y dorada abajo) y
-  **la montaña azul y violeta** siguen los dibujos de Mateo; conviene ponerlos al
-  lado de sus hojas.
-- **Palabras que cambiaron de sitio o son nuevas** (ninguna inventa historia):
-  «En el aire, toca otra vez.» en «Cómo jugar»; «Abriendo el mundo…» (antes
-  «Abriendo el siguiente mundo…»); la tarjeta del primer mundo ya no repite su
-  título; «Sonido» (solo leído en voz alta, botón del altavoz de la pausa);
+**Si en un iPhone no suena:** el sonido del juego respeta el interruptor de silencio del
+teléfono. No se cambió (es lo que hacía ya el juego 2D).
+
+**Página privada de revisión.** Raúl tiene una página privada con esta misma versión y un
+selector de banda al abrirla; el enlace lo tiene él y no se escribe aquí. Se actualiza
+desde una sesión con `dist/` ya construido. La página pública de diciembre es la versión
+anterior, que Raúl pidió conservar: **no se sobrescribe.**
+
+**Decisiones que esperan a Raúl.**
+
+- **Qué banda suena por defecto** en el primer planeta, y si las otras dos se quitan.
+- **El sonido de cada mundo**, con las preguntas para su oído en
+  [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md) («Para Raúl»):
+  la primera respuesta de la luna se abre mucho; la voz del bosque se parece a la banda A;
+  bajo la nota de Chomper suena otra más grave que nadie escribió; el borde de vaso que
+  queda al final.
+- **Cuánto regala la canción.** Sin tocar la pantalla se recogen 113 de 126 notas en el
+  planeta (90 %), 82 de 97 en la montaña y 133 de 142 en el bosque. Propuesta: bajar un
+  poco el alcance del héroe (1,98 → 1,9) para que las notas altas pidan un salto. No se
+  cambió.
+- **El doble salto** nunca hace falta (la nota más alta está a 2,70 y un salto llega a
+  3,33). Propuesta: dejarlo como placer libre, o colgar chispas de luz (no notas) donde
+  solo llega el doble salto. No se cambió.
+- **«Seguidas»**: el contador de notas seguidas ya estaba en diciembre. Un revisor lo
+  señala como una racha con otro nombre. Propuesta: quitarlo (desaparece tras un fallo y
+  la partitura ya enseña lo recogido).
+- **El final** canta siempre las frases A1 a A4; un crítico propone que vuelva una frase
+  B si se guardó entera.
+- **Ajustes revisables** (regla del proyecto: piedad y reintento): tras perder con
+  Chomper, «Reintentar» conserva las notas ya atrapadas; «¡Ahora!» llega 0,25 s antes
+  del ataque; el cartel final y los paneles esperan un toque nuevo antes de responder; la
+  última canción no se salta tocando (un dedo quieto la adelanta). Los números están en
+  `cue.ts`, `touchGuard.ts`, `hud/arming.ts` y `POSTER_WAITS` de
+  `src/ui/JourneyPoster.ts`.
+- **Salir pregunta.** «Salir» en la pausa e «Inicio» en la tarjeta del final y en el
+  cartel preguntan «¿Volver al inicio?» antes de cerrar el viaje. En teléfonos cortos en
+  vertical (menos de 640 px visibles) la primera página no enseña la línea pequeña «De
+  un dibujo a un mundo», para que quepan el nombre, las palabras y «Jugar». Pausar en
+  cada ataque de Chomper deja pasar cada uno sin daño. Tiburoncín se ve un cuarto más
+  pequeño mientras llega un silencio (`HUSH.off` en `run/runMode.ts`).
+- **El aspecto de Chomper** (S larga y fina, cabeza roja arriba y dorada abajo) y **la
+  montaña azul y violeta** siguen los dibujos de Mateo; conviene ponerlos al lado de sus
+  hojas.
+- **Palabras nuevas o que cambiaron de sitio** (ninguna inventa historia): «En el aire,
+  toca otra vez.» en «Cómo jugar»; «Abriendo el mundo…»; la tarjeta del primer mundo ya
+  no repite su título; «Sonido» (solo leído en voz alta, botón del altavoz de la pausa);
   «corchea y dos semicorcheas» y «dos semicorcheas y corchea» en la página de notas;
   «Este dispositivo no puede abrir el planeta en 3D.» también en la primera página.
+- **Lo que este repositorio público cuenta de él**: que paga una suscripción y frases
+  suyas de trabajo (ninguna habla de su situación familiar más de lo que `main` ya
+  decía). Si prefiere quitarlas, se recortan en un commit posterior; el historial las
+  conserva.
 
-**No hacer:** sobrescribir la página pública de diciembre (se conserva como versión
-anterior); tocar `src/assets` o `public`; añadir palabras en pantalla sin Raúl.
+**Riesgos conocidos.** El primer trozo de la página y el trozo de sonido compartido
+están en su límite. Las bandas B y C del planeta tienen picos de −1,8 dBTP (se quería
+−3; ninguna satura). En 360×640 el último silencio de la montaña roza a Tiburoncín. La
+página «Contar mi idea» no devuelve a su tamaño una vista ampliada. Un iPhone anterior a
+iOS 15.4 no abre «Las notas» ni «Los dibujos» (sí juega en 2D). Con el teléfono tumbado
+el juego 2D es una franja estrecha. `fight.ts` escribe el campo privado
+`invulnerability`.
+
+**No hacer:** sobrescribir la página pública de diciembre; tocar `src/assets` o
+`public`; añadir palabras en pantalla sin Raúl; volver a subir a `main` sin otra palabra
+suya.
 
 ## Estado vigente — pase de diciembre, 2026-12-25 (hecho en rama; pendiente de Raúl)
 
