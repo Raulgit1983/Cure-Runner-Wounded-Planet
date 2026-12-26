@@ -181,19 +181,20 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
           if (vKind < 0.5) {
             vec3 albedo = vColour * (1.18 + texture2D(uPatina, paper * 0.4).r * 0.34) * (1.0 - marks.x * 0.26 - fine.x * 0.12);
             // His plate is blue on the left tip and violet below.
-            albedo = mix(albedo, albedo * mix(vec3(1.16, 0.92, 1.26), vec3(0.72, 0.98, 1.34), smoothstep(-0.05, -0.32, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.95);
+            albedo = mix(albedo, albedo * mix(vec3(1.16, 0.92, 1.26), vec3(0.72, 0.98, 1.34), 1.0 - smoothstep(-0.32, -0.05, vAt.x + (0.5 - vAt.y) * 0.3)), uProgress * 0.95);
             colour = pencilLight(albedo, n, view, marks) * (1.0 + 0.04 * uProgress);
             // One more face catches the moon with every quarter of light.
             float quarter = floor(vFace.x * 4.0) * 0.25 + 0.16;
             float caught = smoothstep(quarter, quarter + 0.14, uProgress) * step(0.45, fract(vFace.x * 7.0));
             colour += uMoonlight * albedo * caught * (0.34 + 0.36 * uMoonBeat);
             vec3 width = fwidth(vEdge) + 0.0001;
-            vec3 lines = smoothstep(width * 1.9, width * 0.7, vEdge);
+            vec3 lines = 1.0 - smoothstep(width * 0.7, width * 1.9, vEdge);
             float line = max(lines.x, max(lines.y, lines.z)) * (0.45 + 0.55 * smoothstep(0.1, 0.5, fine.x + 0.25));
             vec3 ridge = mix(vec3(0.030, 0.040, 0.076), uMoonlight * 0.80, clamp(smoothstep(0.55, 1.0, uProgress) * 0.55 + reached * 0.65, 0.0, 1.0));
             colour = mix(colour, ridge, line * 0.8);
             // The ending: light climbs both sides and gathers below the notch.
-            float crest = exp(-pow((vAt.y - uClimb) * 9.0, 2.0)) * step(0.001, uClimb) * step(uClimb, 1.19);
+            float off = (vAt.y - uClimb) * 9.0;
+            float crest = exp(-off * off) * step(0.001, uClimb) * step(uClimb, 1.19);
             colour += uMoonlight * (crest * 0.55 + reached * albedo * 0.9);
             float gap = length((vAt.xy - vec2(${NOTCH.x.toFixed(2)}, ${NOTCH.y.toFixed(2)} + 0.06)) * vec2(1.0, 0.9));
             // Moonlight in the notch falls on the rock around it.
@@ -203,13 +204,13 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             vec3 albedo = vColour * mix(vec3(0.42, 0.47, 0.60), vec3(0.98), woken) * (1.0 - marks.x * 0.28);
             colour = pencilLight(albedo, n, view, marks);
             float bar = abs(fract((vAt.x + vAt.y * 0.7) * 3.1 + vFace.x) - 0.5);
-            if (vKind > 1.5) colour += (uSkyGlow * 0.4 + 0.3) * smoothstep(0.07, 0.05, bar) * (0.05 + 0.18 * woken);
+            if (vKind > 1.5) colour += (uSkyGlow * 0.4 + 0.3) * (1.0 - smoothstep(0.05, 0.07, bar)) * (0.05 + 0.18 * woken);
             colour += uCore * woken * (0.05 + 0.07 * uMoonBeat);
           }
           // It stands far away: the air between lifts its foot into the sky.
-          float mist = smoothstep(mix(0.50, 0.66, uAfar), mix(-0.02, 0.12, uAfar), vAt.y);
+          float mist = 1.0 - smoothstep(mix(-0.02, 0.12, uAfar), mix(0.50, 0.66, uAfar), vAt.y);
           colour = mix(colour, mix(uSkyLow, uSkyMid, 0.35), mist * mist * (vKind < 0.5 ? mix(0.72, 0.94, uAfar) : 0.30) + 0.05);
-          gl_FragColor = vec4(colour, solid(vAt.y, vKind));
+          gl_FragColor = vec4(colour, clamp(solid(vAt.y, vKind), 0.0, 1.0));
         }`
     })
   );
@@ -230,7 +231,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
       fragmentShader: `
         uniform vec3 uInk; uniform vec3 uSkyMid; varying float vHeight; flat varying float vKind;
         ${footGlsl}
-        void main() { gl_FragColor = vec4(mix(uInk, uSkyMid, smoothstep(mix(0.35, 0.62, uAfar), mix(-0.02, 0.16, uAfar), vHeight) * mix(0.6, 1.0, uAfar)), solid(vHeight - 0.22 * uAfar, vKind)); }`
+        void main() { gl_FragColor = vec4(mix(uInk, uSkyMid, (1.0 - smoothstep(mix(-0.02, 0.16, uAfar), mix(0.35, 0.62, uAfar), vHeight)) * mix(0.6, 1.0, uAfar)), clamp(solid(vHeight - 0.22 * uAfar, vKind), 0.0, 1.0)); }`
     })
   );
   for (const geometry of [disposer.add(createPeaks()), disposer.add(createFoot())]) {
@@ -261,12 +262,12 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
             // Level of the light: from the bottom of the notch to the left tip.
             float level = mix(-0.02, 0.095, uNotch);
             // Never past the left tip.
-            float held = smoothstep(-0.105, -0.075, vAt.x) * smoothstep(0.17, 0.12, vAt.x);
-            float fill = smoothstep(level + 0.012, level - 0.012, vAt.y) * held * smoothstep(-0.10, -0.03, vAt.y);
-            float glow = exp(-length(vAt - vec2(0.0, 0.05)) * 11.0) * smoothstep(0.31, 0.2, length(vAt));
-            float brim = smoothstep(0.014, 0.004, abs(vAt.y - level)) * held;
+            float held = smoothstep(-0.105, -0.075, vAt.x) * (1.0 - smoothstep(0.12, 0.17, vAt.x));
+            float fill = (1.0 - smoothstep(level - 0.012, level + 0.012, vAt.y)) * held * smoothstep(-0.10, -0.03, vAt.y);
+            float glow = exp(-length(vAt - vec2(0.0, 0.05)) * 11.0) * (1.0 - smoothstep(0.2, 0.31, length(vAt)));
+            float brim = (1.0 - smoothstep(0.004, 0.014, abs(vAt.y - level))) * held;
             float white = clamp(fill * 0.9 + glow * (0.45 + 0.35 * uMoonBeat), 0.0, 1.0) * uNotch;
-            gl_FragColor = vec4(vec3(1.0, 0.985, 0.94) * white * 1.18 + vec3(0.6, 0.7, 0.9) * brim * uNotch * 0.5, white);
+            gl_FragColor = vec4(vec3(1.0, 0.985, 0.94) * white * 1.18 + vec3(0.6, 0.7, 0.9) * brim * uNotch * 0.5, clamp(white, 0.0, 1.0));
           }`
       })
     )
@@ -320,7 +321,7 @@ export const createLandmark = ({ uniforms, disposer }: Kit, own: MountainUniform
         fragmentShader: /* glsl */ `
           uniform float uRays; uniform float uMoonBeat; uniform sampler2D uDetail; varying float vAlong; varying vec2 vAt;
           void main() {
-            float drawn = smoothstep(uRays * 1.2, uRays * 1.2 - 0.2, vAlong);
+            float drawn = 1.0 - smoothstep(uRays * 1.2 - 0.2, uRays * 1.2, vAlong);
             float pencil = 0.45 + 0.55 * texture2D(uDetail, vAt * 5.0).b;
             gl_FragColor = vec4(vec3(0.72, 0.86, 0.55) * drawn * pencil * uRays * (0.34 + 0.26 * uMoonBeat), 1.0);
           }`

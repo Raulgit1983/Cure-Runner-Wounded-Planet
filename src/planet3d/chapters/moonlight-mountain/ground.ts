@@ -188,6 +188,9 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
             vNormalW = normalize(mat3(modelMatrix) * normal);
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
+        // `along`, not vAlong: multisampling reads this outside the triangle, and the exponential below then runs away.
+        // Only the ink lines keep vAlong: STAYS_INK is 3 on purpose, so that no light ever reaches it.
+        // The length of the normal has a floor: around a sharp corner of a slab it is blended from two far apart.
         fragmentShader: /* glsl */ `
           ${lightingGlsl}
           ${wavesGlsl}
@@ -197,7 +200,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
           varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vMark;
           varying float vLight; flat varying float vKind; varying float vAlong;
           void main() {
-            vec3 n = normalize(vNormalW);
+            vec3 n = vNormalW / max(length(vNormalW), 0.000001);
             // How far this world has turned into the plate Mateo coloured: violet and blue.
             float plate = smoothstep(0.42, 0.95, uProgress);
             // Light in ice: mint and a cold blue, never yellow.
@@ -207,6 +210,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
             float wave = lightWaves(normalize(vLocal));
             vec2 run = runningLight(vWorld);
             float light = vLight * run.y;
+            float along = clamp(vAlong, 0.0, 1.0);
             vec3 colour;
             if (vKind < 0.5) {
               vec3 marks = texture2D(uDetail, vMark * 0.3).rgb;
@@ -228,21 +232,21 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
               vec3 marks = texture2D(uDetail, vMark * 0.42).rgb;
               vec3 seen = mirrored(vWorld, r, 0.27);
               // Asleep: smoked glass, a thin memory of the sky. Awake: a mirror.
-              float open = smoothstep(vAlong * 0.55, vAlong * 0.55 + 0.45, light);
+              float open = smoothstep(along * 0.55, along * 0.55 + 0.45, light);
               vec3 smoked = vColour * vec3(0.14, 0.17, 0.25) + seen * 0.16;
               vec3 clear = seen * (0.62 + vColour * 0.70) + vColour * (0.20 + 0.06 * uMoonBeat);
               colour = mix(smoked, clear, open) * (1.04 - marks.x * 0.22);
               float bar = vMark.x + vMark.y * 0.6 + vWorld.x * 0.35;
               bar = abs(fract(bar * 0.42) - 0.5);
-              colour += (uSkyGlow * 0.5 + 0.3) * (smoothstep(0.055, 0.035, bar) + smoothstep(0.012, 0.004, abs(bar - 0.10))) * (0.07 + 0.16 * open) * (1.0 - marks.x * 0.5);
+              colour += (uSkyGlow * 0.5 + 0.3) * (2.0 - smoothstep(0.035, 0.055, bar) - smoothstep(0.004, 0.012, abs(bar - 0.10))) * (0.07 + 0.16 * open) * (1.0 - marks.x * 0.5);
               colour += uCore * (wave * 0.45 + run.x * 0.7);
-              colour += uCore * open * exp(-(1.0 - vAlong) * 9.0) * (0.14 + 0.12 * uMoonBeat);
+              colour += uCore * open * exp(-(1.0 - along) * 9.0) * (0.14 + 0.12 * uMoonBeat);
             } else if (vKind < 2.5) {
               // Ink, until light runs through it.
               float open = smoothstep(vAlong * 0.6, vAlong * 0.6 + 0.4, light);
               colour = mix(vColour, seam * (0.40 + 0.20 * uMoonBeat), open * 0.5) + uCore * (wave * 0.5 + run.x * 0.5);
             } else {
-              colour = mix(vColour * (0.55 - 0.35 * vAlong), seam * (0.26 + 0.24 * uMoonBeat + 0.22 * vAlong), light * 0.85);
+              colour = mix(vColour * (0.55 - 0.35 * along), seam * (0.26 + 0.24 * uMoonBeat + 0.22 * along), light * 0.85);
               colour += uCore * (wave * 0.8 + run.x);
             }
             gl_FragColor = vec4(colour, 1.0);
@@ -280,6 +284,7 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
         vertexShader: `
           varying vec3 vWorld;
           void main() { vec4 world = modelMatrix * vec4(position, 1.0); vWorld = world.xyz; gl_Position = projectionMatrix * viewMatrix * world; }`,
+        // `at` is divided by a floored length: the ray through the middle of the ball has no side.
         fragmentShader: /* glsl */ `
           uniform vec3 uAtmosphere; uniform vec3 uRimDir; uniform float uProgress; uniform float uMoonBeat;
           varying vec3 vWorld;
@@ -287,9 +292,10 @@ export const createGround = ({ uniforms, disposer }: Kit, own: MountainUniforms,
             vec3 ray = normalize(vWorld - cameraPosition);
             float closest = length(cross(cameraPosition, ray)) / ${PLANET_RADIUS.toFixed(1)};
             float shell = clamp((1.18 - closest) / 0.18, 0.0, 1.0);
-            vec3 at = normalize(cameraPosition - ray * dot(cameraPosition, ray));
+            vec3 at = cameraPosition - ray * dot(cameraPosition, ray);
+            at /= max(length(at), 0.000001);
             float side = 0.5 + 0.5 * smoothstep(-0.4, 0.9, dot(at, uRimDir));
-            gl_FragColor = vec4(uAtmosphere * pow(shell, 2.6) * (0.16 + 0.16 * uProgress + 0.03 * uMoonBeat) * side, 1.0);
+            gl_FragColor = vec4(uAtmosphere * pow(max(shell, 0.0), 2.6) * (0.16 + 0.16 * uProgress + 0.03 * uMoonBeat) * side, 1.0);
           }`
       })
     )

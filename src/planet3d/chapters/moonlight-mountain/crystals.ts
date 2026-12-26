@@ -216,6 +216,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           vLit = aLight.y > 1.5 ? light : smoothstep(aAlong * 0.75, aAlong * 0.75 + 0.25, light);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
+      // `lit` and `along` are bounded: multisampling reads both outside the triangle.
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
         ${wavesGlsl}
@@ -230,7 +231,8 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           vec3 marks = texture2D(uDetail, vMark * 0.45 + vPhase).rgb;
           vec2 run = runningLight(vWorld);
           float wave = lightWaves(vLocal);
-          float lit = vLit * run.y;
+          float lit = clamp(vLit, 0.0, 1.0) * run.y;
+          float along = clamp(vAlong, 0.0, 1.0);
           if (vKind > 1.5) {
             vec3 stone = vColour * (1.0 - marks.x * 0.28) * (1.0 + 0.25 * lit);
             vec3 drawn = pencilLight(stone, n, view, marks) + uCore * (wave * 0.12 + run.x * 0.15);
@@ -240,7 +242,7 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
           // Asleep: the same crystal behind smoke. Awake: Mateo's lilac, blue and mint.
           vec3 grey = vec3(dot(vColour, vec3(0.3, 0.59, 0.11)));
           vec3 asleep = mix(grey, vColour, 0.7) * vec3(0.40, 0.44, 0.56);
-          vec3 awake = vColour * mix(vec3(0.74, 0.97, 0.88), vec3(1.02, 0.98, 1.10), smoothstep(0.1, 0.8, vAlong));
+          vec3 awake = vColour * mix(vec3(0.74, 0.97, 0.88), vec3(1.02, 0.98, 1.10), smoothstep(0.1, 0.8, along));
           awake *= mix(vec3(1.0), vec3(1.16, 0.95, 1.14), smoothstep(0.42, 0.95, uProgress));
           vec3 albedo = mix(asleep, awake, lit) * (1.06 - marks.x * 0.30);
           vec3 colour = pencilLight(albedo, n, view, marks);
@@ -252,14 +254,14 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms) => 
             // Two strokes of light, as one draws a mirror. They slide as he runs past.
             float bar = vMark.x * 1.1 + vMark.y * 0.62 + vWorld.x * 0.28 + vPhase * 3.0;
             bar = abs(fract(bar * 0.36) - 0.5);
-            float strokes = smoothstep(0.075, 0.055, bar) + smoothstep(0.016, 0.008, abs(bar - 0.125));
+            float strokes = 2.0 - smoothstep(0.055, 0.075, bar) - smoothstep(0.008, 0.016, abs(bar - 0.125));
             colour += (uSkyGlow * 0.4 + 0.35) * strokes * (0.05 + 0.20 * lit) * (1.0 - marks.x * 0.6);
           }
-          float inner = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 1.6);
+          float inner = pow(max(1.0 - clamp(dot(n, view), 0.0, 1.0), 0.0), 1.6);
           vec3 glow = mix(uCore, vColour, 0.65);
-          colour += glow * lit * (0.05 + 0.13 * inner + (0.06 + 0.08 * (1.0 - vAlong)) * uMoonBeat) * (vKind > 0.5 ? 0.8 : 1.15);
+          colour += glow * lit * (0.05 + 0.13 * inner + (0.06 + 0.08 * (1.0 - along)) * uMoonBeat) * (vKind > 0.5 ? 0.8 : 1.15);
           colour += uCore * (wave * 0.30 + vNod * 0.35) + uMoonlight * run.x * 0.75;
-          colour += uMoonlight * uTip * lit * vAlong * (0.05 + 0.12 * uMoonBeat);
+          colour += uMoonlight * uTip * lit * along * (0.05 + 0.12 * uMoonBeat);
           gl_FragColor = vec4(colour, 1.0);
         }`
     })

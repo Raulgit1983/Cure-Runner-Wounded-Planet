@@ -97,18 +97,20 @@ export const createMountainFound = ({ uniforms, disposer }: Kit, own: MountainUn
         name: 'mountain-fragment',
         vertexColors: true,
         uniforms: { uGlow, uTurn, uDetail: uniforms.uDetail },
+        // Lengths have a floor: at the two ends of the crescent there are triangles without a normal.
         vertexShader: /* glsl */ `
           attribute vec2 aLight; varying vec3 vColour; varying vec3 vNormalV; varying vec2 vAt; flat varying float vKind;
           void main() {
             vColour = color; vAt = position.xy; vKind = aLight.y;
-            vNormalV = normalize(normalMatrix * normal);
+            vNormalV = normalMatrix * normal;
+            vNormalV /= max(length(vNormalV), 0.000001);
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }`,
         fragmentShader: /* glsl */ `
           uniform float uGlow; uniform float uTurn; uniform sampler2D uDetail;
           varying vec3 vColour; varying vec3 vNormalV; varying vec2 vAt; flat varying float vKind;
           void main() {
-            vec3 n = normalize(vNormalV);
+            vec3 n = vNormalV / max(length(vNormalV), 0.000001);
             float marks = texture2D(uDetail, vAt * 1.3).r;
             vec3 colour = vColour * (1.0 - marks * 0.14);
             if (vKind > 1.5) {
@@ -119,7 +121,7 @@ export const createMountainFound = ({ uniforms, disposer }: Kit, own: MountainUn
               if (vKind > 0.5) {
                 // A stroke of mirror that crosses it as it turns.
                 float at = vAt.x + vAt.y * 0.55 - uTurn * 1.5;
-                float bar = smoothstep(0.075, 0.055, abs(at + 0.08)) + smoothstep(0.022, 0.012, abs(at - 0.055));
+                float bar = 2.0 - smoothstep(0.055, 0.075, abs(at + 0.08)) - smoothstep(0.012, 0.022, abs(at - 0.055));
                 colour += vec3(0.95, 0.97, 0.88) * bar * 0.26;
                 // The crescent lights the faces around it.
                 colour += vec3(1.0, 0.88, 0.62) * exp(-length(vAt - vec2(0.01, 0.045)) * 9.0) * (0.22 + 0.30 * uGlow);
@@ -155,10 +157,10 @@ export const createMountainFound = ({ uniforms, disposer }: Kit, own: MountainUn
           uniform float uGlow; uniform float uShown; uniform vec3 uMoonlight; uniform vec3 uSkyGlow; varying vec2 vAt;
           void main() {
             float r = length(vAt);
-            float soft = exp(-r * r * 2.0) * (0.36 + 0.30 * uGlow) * smoothstep(2.1, 1.2, r);
+            float soft = exp(-r * r * 2.0) * (0.36 + 0.30 * uGlow) * (1.0 - smoothstep(1.2, 2.1, r));
             // Two thin arcs, as around the moon.
             float side = smoothstep(0.35, 0.75, abs(vAt.x) / max(r, 0.001));
-            float arcs = smoothstep(0.022, 0.006, abs(r - 0.92 - 0.10 * uGlow)) * side * 0.5;
+            float arcs = (1.0 - smoothstep(0.006, 0.022, abs(r - 0.92 - 0.10 * uGlow))) * side * 0.5;
             gl_FragColor = vec4((mix(uSkyGlow, uMoonlight, 0.6) * soft + uMoonlight * arcs) * uShown, 1.0);
           }`
       })

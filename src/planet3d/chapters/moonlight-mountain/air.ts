@@ -24,6 +24,7 @@ export const createGlints = ({ uniforms, disposer }: Kit, own: MountainUniforms)
         depthWrite: false,
         blending: AdditiveBlending,
         uniforms: { uTime: uniforms.uTime, uCore: own.uCore, uMoonlight: own.uMoonlight, uMoonBeat: own.uMoonBeat, ...local },
+        // The point size divides by a depth that is never zero: a glint nearer than 2.5 has no light anyway.
         vertexShader: /* glsl */ `
           uniform float uTime; uniform float uDrift; uniform float uPointScale; uniform float uCalm;
           attribute vec4 aSeed; varying float vPower; varying float vTone;
@@ -35,18 +36,19 @@ export const createGlints = ({ uniforms, disposer }: Kit, own: MountainUniforms)
             float z = mix(2.8, -14.0, aSeed.y);
             vec3 p = vec3(x + sin(uTime * 0.4 + aSeed.w * 40.0) * 0.3 * (1.0 - uCalm), y, z);
             vec4 view = viewMatrix * vec4(p, 1.0);
-            float turn = pow(0.5 + 0.5 * sin(uTime * (0.7 + aSeed.w) * (1.0 - uCalm) + aSeed.y * 50.0), 3.0);
-            vPower = turn * smoothstep(-9.0, -6.0, x) * smoothstep(23.0, 17.0, x) * smoothstep(2.5, 5.0, -view.z);
+            float wave = 0.5 + 0.5 * sin(uTime * (0.7 + aSeed.w) * (1.0 - uCalm) + aSeed.y * 50.0);
+            float turn = wave * wave * wave;
+            vPower = turn * smoothstep(-9.0, -6.0, x) * (1.0 - smoothstep(17.0, 23.0, x)) * smoothstep(2.5, 5.0, -view.z);
             vTone = aSeed.w;
             gl_Position = projectionMatrix * view;
-            gl_PointSize = min((0.16 + aSeed.w * 0.20) * uPointScale / -view.z, 48.0);
+            gl_PointSize = min((0.16 + aSeed.w * 0.20) * uPointScale / max(-view.z, 1.0), 48.0);
           }`,
         fragmentShader: /* glsl */ `
           uniform vec3 uCore; uniform vec3 uMoonlight; uniform float uMoonBeat; uniform float uJoy;
           varying float vPower; varying float vTone;
           void main() {
             vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
-            float star = smoothstep(0.16, 0.0, p.x * p.y * 3.4 + (p.x + p.y) * 0.12 - 0.01) * smoothstep(1.0, 0.3, max(p.x, p.y));
+            float star = (1.0 - smoothstep(0.0, 0.16, p.x * p.y * 3.4 + (p.x + p.y) * 0.12 - 0.01)) * (1.0 - smoothstep(0.3, 1.0, max(p.x, p.y)));
             float halo = exp(-dot(p, p) * 7.0) * 0.25;
             vec3 tone = mix(uMoonlight, uCore, step(0.55, vTone));
             gl_FragColor = vec4(tone * (star + halo) * vPower * (0.45 + 0.35 * uMoonBeat + 0.45 * uJoy), 1.0);

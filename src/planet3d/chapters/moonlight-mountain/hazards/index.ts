@@ -45,12 +45,14 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms, swi
           vNormalW = normalize(mat3(place) * normal);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
+      // `tone`, not vColour: multisampling reads this outside the triangle, and a needle goes from dark to white.
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
         ${mirrorGlsl}
         uniform sampler2D uDetail; uniform vec3 uCore;
         varying vec3 vColour; varying vec3 vNormalW; varying vec3 vWorld; varying vec2 vMark; varying float vAlong; varying vec3 vState; flat varying float vKind;
         void main() {
+          vec3 tone = clamp(vColour, 0.0, 1.0);
           vec3 n = normalize(vNormalW);
           vec3 view = normalize(cameraPosition - vWorld);
           vec3 marks = texture2D(uDetail, vMark * 0.8 + vState.z).rgb;
@@ -61,30 +63,30 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms, swi
             // As the mountain wakes, its ground and its light turn pale. Then danger
             // is what stays dark: slate up to two thirds, ice only at the point.
             float day = smoothstep(0.35, 0.80, uProgress) * (1.0 - safe);
-            vec3 albedo = mix(vColour, vColour * uCore * 1.05, safe) * (1.0 - marks.x * 0.24);
-            albedo = mix(albedo, vec3(0.030, 0.042, 0.105) * (1.3 - marks.x * 0.6), day * smoothstep(0.92, 0.66, vAlong));
+            vec3 albedo = mix(tone, tone * uCore * 1.05, safe) * (1.0 - marks.x * 0.24);
+            albedo = mix(albedo, vec3(0.030, 0.042, 0.105) * (1.3 - marks.x * 0.6), day * (1.0 - smoothstep(0.66, 0.92, vAlong)));
             colour = pencilLight(albedo, n, view, marks);
             // The points are the lightest thing on the path, and brighter on the beat.
             float white = smoothstep(0.42 + 0.30 * day, 0.86 + 0.10 * day, vAlong);
             colour += mix(vec3(0.86, 0.95, 1.0), uCore * 0.7, safe) * white * (0.50 + 0.26 * uMoonBeat) * (1.0 - 0.6 * safe);
-            colour += vec3(0.45, 0.68, 0.86) * pow(edge, 2.2) * 0.5 * (1.0 - safe) * (1.0 - 0.8 * day);
+            colour += vec3(0.45, 0.68, 0.86) * pow(max(edge, 0.0), 2.2) * 0.5 * (1.0 - safe) * (1.0 - 0.8 * day);
           } else if (vKind < 1.5) {
-            float rim = smoothstep(0.62, 0.86, vAlong) * smoothstep(1.0, 0.94, vAlong);
+            float rim = smoothstep(0.62, 0.86, vAlong) * (1.0 - smoothstep(0.94, 1.0, vAlong));
             colour = mix(vec3(0.020, 0.038, 0.056), mix(vec3(0.62, 0.80, 0.92), uCore, safe) * (0.42 + 0.2 * uMoonBeat), rim * 0.8);
           } else if (vKind < 2.5) {
-            colour = pencilLight(vColour * (1.0 - marks.x * 0.25), n, view, marks) + uCore * safe * 0.04;
+            colour = pencilLight(tone * (1.0 - marks.x * 0.25), n, view, marks) + uCore * safe * 0.04;
           } else if (vKind < 3.5) {
-            colour = pencilLight(vColour * (0.72 - marks.x * 0.2), n, view, marks);
-            vec3 seen = mirrored(vWorld, reflect(-view, n), 0.3) * (0.4 + vColour * 0.7);
+            colour = pencilLight(tone * (0.72 - marks.x * 0.2), n, view, marks);
+            vec3 seen = mirrored(vWorld, reflect(-view, n), 0.3) * (0.4 + tone * 0.7);
             float bar = abs(fract((vMark.x * 1.1 + vMark.y * 0.62) * 0.8 + vState.z) - 0.5);
-            colour = mix(colour, seen, 0.42) + vec3(0.6) * smoothstep(0.075, 0.055, bar) * 0.22;
+            colour = mix(colour, seen, 0.42) + vec3(0.6) * (1.0 - smoothstep(0.055, 0.075, bar)) * 0.22;
             colour += mix(vec3(0.86, 0.95, 1.0), uCore * 0.5, safe) * smoothstep(0.62, 1.0, vAlong) * (0.30 + 0.24 * uMoonBeat);
           } else {
             // A slab one may stand on: calm, broad, lit where he has stepped.
-            colour = pencilLight(vColour * (0.94 - marks.x * 0.22), n, view, marks);
+            colour = pencilLight(tone * (0.94 - marks.x * 0.22), n, view, marks);
             vec3 seen = mirrored(vWorld, reflect(-view, n), 0.34);
             colour = mix(colour, seen, step(0.9, vAlong) * 0.34);
-            colour += vColour * 0.34 * step(vAlong, 0.1) * (1.0 - marks.x * 0.4);
+            colour += tone * 0.34 * step(vAlong, 0.1) * (1.0 - marks.x * 0.4);
             colour += uCore * (safe * (0.16 + 0.16 * uMoonBeat) + 0.03) * step(0.5, vAlong);
           }
           gl_FragColor = vec4(colour, 1.0);
