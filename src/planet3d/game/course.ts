@@ -106,8 +106,9 @@ export const createCourse = (score: WrittenScore, start: number): Course => {
     const { written, start: from, index } = phrase;
     const open = gentle.has(index);
     if (!written) {
-      // World one keeps its answers as open air.
-      if (score.chapter !== 'wounded-planet') leap(from + score.meter, 'thorns', open);
+      // Nothing to catch while the world sings, but the thumb is not left idle:
+      // one leap, on the bar line in the middle.
+      leap(from + score.meter, 'thorns', open);
       return;
     }
     for (const { top, hazard } of written.leaps) leap(from + top, hazard, open);

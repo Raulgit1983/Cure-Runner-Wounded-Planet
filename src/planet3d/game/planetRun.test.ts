@@ -139,6 +139,20 @@ describe.each(cases)('course of %s', (_name, score) => {
     }
   });
 
+  it('never leaves the thumb more than two bars with nothing at all', () => {
+    const busy = [course.start, ...course.notes.map(({ beat }) => beat), ...course.hazards.map(({ beat }) => beat)].sort((a, b) => a - b);
+    busy.forEach((beat, index) => {
+      if (index) expect(beat - busy[index - 1]).toBeLessThanOrEqual(score.meter * 2);
+    });
+    // An answer is for listening: something to jump at most, and never a note.
+    for (const phrase of course.phrases) {
+      if (phrase.written) continue;
+      const inside = ({ beat }: { beat: number }) => beat >= phrase.start && beat < phrase.start + phrase.beats;
+      expect(course.notes.some(inside)).toBe(false);
+      expect(course.hazards.filter(inside).map(({ beat, form }) => [beat - phrase.start, form])).toEqual([[score.meter, 'low']]);
+    }
+  });
+
   it('gives every low hazard a wide moment to tap', () => {
     const perSecond = course.beatArc / secondsPerBeat;
     for (const hazard of low) {
