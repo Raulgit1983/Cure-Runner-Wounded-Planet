@@ -4,36 +4,62 @@ import { between, createRandom } from '../../core/random';
 import { bow, mixInk, ToyBuilder } from '../../render/toy';
 
 /**
- * What grows low: fungi (one group per light), the small plants that answer a
- * note, the pointed grass of the front of the sheet, roots and fallen leaves.
+ * What grows low: his bent trees, small (one group per light), the plants that
+ * answer a note, the pointed grass of the front of the sheet, roots and fallen leaves.
  * Friendly things are round and teal, or soft spears with pale green tips.
  * Ember colours stay for what can hurt.
  */
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-/** A cap like a pressed button on a bowed stem. `glow` parts light up. */
-const addFungus = (builder: ToyBuilder, x: number, z: number, height: number, wide: number, lean: number, sides: number) => {
+/** Triangle fan that is his torn bark: a jagged hole, wider than it is tall. */
+const WOUND: readonly (readonly [number, number])[] = [
+  [-1, 0.5], [-0.35, 0.2], [0.05, 0.95], [0.35, 0.25], [1, 0.4], [0.75, -0.2], [1, -0.8], [0.2, -0.45], [-0.25, -0.9], [-0.45, -0.35], [-1, -0.55]
+];
+
+/**
+ * The small bent tree on the left of his sheet, as low as grass: a leaning brown
+ * trunk with a torn hole, and a wide flat crown that hangs down on one side.
+ * Its light is only what shines out from under the leaves.
+ */
+const addLittleTree = (builder: ToyBuilder, x: number, z: number, height: number, wide: number, lean: number, sides: number) => {
   const top = V(x + lean, height, z);
-  builder.glow = 0.12;
+  const trunk = (t: number) => wide * (0.3 - 0.13 * Math.min(1, t * 1.6));
+  const path = bow(V(x - lean * 0.6, -0.12, z), V(x - lean * 0.5, height * 0.55, z), top, 4);
+  builder.glow = 0;
+  builder.light = [0, 0];
   builder.loft({
-    path: bow(V(x, -0.12, z), V(x - lean * 0.3, height * 0.55, z), top, 3),
-    profile: (t) => [wide * (0.34 - 0.12 * t), wide * (0.34 - 0.12 * t)],
-    sides: 5,
-    paint: (t) => mixInk('#5c6d70', '#d2d8bd', t)
+    path,
+    profile: (t) => [trunk(t), trunk(t) * 0.9],
+    sides: 6,
+    paint: (t, theta) => mixInk('#33251f', '#806250', 0.5 + 0.32 * Math.sin(theta * 5 + t * 2.4))
   });
-  // From the rim underneath, over the edge, to the top.
-  const rings = [[0.3, 0.02], [0.96, -0.12], [1.05, 0.02], [0.93, 0.36], [0.55, 0.7], [0, 0.82]] as const;
+  if (sides > 10) {
+    const middle = path[1].clone().lerp(path[2], 0.35);
+    const reach = trunk(0.45);
+    const put = (px: number, py: number) =>
+      builder.vertex(V(middle.x + px * reach * 0.72, middle.y + py * reach * 0.95, middle.z + reach * (1.04 - 0.35 * px * px)), V(0, 0, 1), new Color('#07090f'), [px, py], V(0, 0, 0.01));
+    const centre = put(0, 0);
+    const rim = WOUND.map(([px, py]) => put(px, py));
+    rim.forEach((id, i) => builder.triangle(centre, rim[(i + 1) % rim.length], id));
+  }
+  // From the shade underneath, over the edge, to the flat top. Its edge goes in and out as leaves do.
+  // Narrow from front to back: seen from above it is still the wide crown of the sheet, with its trunk below.
+  const rings = [[0.24, -0.02], [0.9, -0.2], [1.04, -0.05], [0.9, 0.16], [0.52, 0.3], [0, 0.34]] as const;
+  const side = lean < 0 ? Math.PI : 0;
   const ids = rings.map(([out, up], ring) =>
     Array.from({ length: sides + 1 }, (_, k) => {
       const theta = (k / sides) * Math.PI * 2;
+      const lobes = 1 + 0.13 * Math.sin(theta * 3 + height * 9) + 0.08 * Math.cos(theta * 2 + x * 7);
       const [cos, sin] = [Math.cos(theta), Math.sin(theta)];
-      const p = V(top.x + cos * out * wide, top.y + up * wide, top.z + sin * out * wide);
-      const normal = ring < 2 ? V(cos * 0.4, -1, sin * 0.4) : ring === 5 ? V(0, 1, 0) : V(cos * out, 0.25 + up * 1.5, sin * out);
-      builder.glow = ring < 2 ? 1 : ring === 2 ? 0.75 : 0.34;
-      // Seen from above, the cap is a disc of radius 1: there the spots are drawn.
-      const far = ring < 2 ? 3 : [0, 0, 1.15, 0.88, 0.5, 0][ring];
+      // Longer towards the side it leans to, and lower there.
+      const reach = out * wide * lobes * (1 + 0.22 * Math.cos(theta - side));
+      const p = V(top.x + cos * reach, top.y + up * wide - 0.26 * wide * out * out * (0.5 + 0.5 * Math.cos(theta - side)), top.z + sin * reach * 0.5);
+      const normal = ring < 2 ? V(cos * 0.4, -1, sin * 0.4) : ring === 5 ? V(0, 1, 0) : V(cos * out, 0.35 + up * 2, sin * out * 1.6);
+      builder.glow = [0.8, 0.8, 0.3, 0.05, 0, 0][ring];
       builder.light = [ring < 2 ? 0 : 1, 0];
-      return builder.vertex(p, normal.normalize(), mixInk('#1d4a58', '#5fa79c', ring / 5), [cos * far, sin * far]);
+      const moss = 0.5 + 0.5 * Math.sin(p.x * 9 + p.z * 6);
+      const colour = mixInk('#113340', '#357a76', 0.18 + ring * 0.17).lerp(new Color('#6f9a52'), Math.max(0, ring - 2) * 0.16 * moss);
+      return builder.vertex(p, normal.normalize(), colour, [p.x * 1.6, p.z * 1.6]);
     })
   );
   builder.light = [0, 0];
@@ -47,12 +73,12 @@ const addFungus = (builder: ToyBuilder, x: number, z: number, height: number, wi
   builder.glow = 0;
 };
 
-export const createFungi = () => {
+export const createGlade = () => {
   const builder = new ToyBuilder();
   for (const [x, z, height, wide, lean, sides] of [
-    [0, 0, 0.56, 0.3, 0.06, 16], [-0.42, 0.12, 0.34, 0.21, -0.1, 11], [0.4, 0.2, 0.26, 0.17, 0.09, 10], [0.16, -0.36, 0.42, 0.17, 0.05, 10]
+    [0.05, 0, 0.68, 0.4, -0.12, 15], [-0.5, 0.16, 0.42, 0.24, -0.1, 10], [0.5, 0.2, 0.36, 0.22, 0.09, 10]
   ] as const) {
-    addFungus(builder, x, z, height, wide, lean, sides);
+    addLittleTree(builder, x, z, height, wide, lean, sides);
   }
   return builder;
 };
