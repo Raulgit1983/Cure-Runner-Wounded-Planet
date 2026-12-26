@@ -2,8 +2,8 @@ import type { Palette } from '../palette';
 
 /**
  * The encounter: a low reed with two voices. The player has the reed: a hollow
- * one, with a pad that shuts under it like a door and a low tone that dies at
- * once, so that each note he catches stands in front of what has been gathered.
+ * one, with a pad that shuts under it like a door and a low tone that
+ * dies before it, so that each note he catches stands in front of what has been gathered.
  * What has been gathered is the other head: a soft horn in the dark. It does not
  * get louder from round to round so much as it finds company: a bow an octave
  * below, then the bell of the horn opens, and at the end a reed joins it, and
@@ -13,7 +13,7 @@ import type { Palette } from '../palette';
  */
 export const chomper: Palette = {
   volume: 0.8,
-  trim: 1.7,
+  trim: 2.2,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1500 },
@@ -24,12 +24,12 @@ export const chomper: Palette = {
     // Odd partials in front, and what moves is a lid over them.
     {
       plays: 'bassClarinet', level: 0.3, partials: [1, 0.12, 0.43, 0.045, 0.18, 0.025, 0.085, 0.015, 0.04],
-      body: { rest: 0.3, settle: 48, bright: [10, 4.5] },
-      eq: [[420, -2.5, 0.8], [1400, 3, 0.7]],
+      body: { rest: 0.3, settle: 48, bright: [6.5, 2.6] },
+      eq: [[420, -2.5, 0.8]],
       breath: { through: [1900, 0.8], peak: 0.2, shape: [6, 70, 0.2, 40], inner: 0.8 }, send: { room: 0.1 }
     },
-    // The big tube answers below the note, and is gone.
-    { plays: 'tones', level: 0.2, tones: [[0.5, 1, 6, 300], [1, 0.8, 3, 240], [3.01, 0.22, 2, 110]], send: { room: 0.08, echo: 0.1, what: 'strike', when: 'end' } },
+    // The big tube answers an octave below the note, and is gone before it. No other world has this.
+    { plays: 'tones', level: 0.2, tones: [[0.5, 1, 6, 480], [1, 0.8, 3, 240], [3.01, 0.16, 2, 90]], send: { room: 0.08, echo: 0.1, what: 'strike', when: 'end' } },
     // The pad that shuts.
     { plays: 'air', level: 0.26, air: [1150, 1.6, 0.3, 2, 45] }
   ],

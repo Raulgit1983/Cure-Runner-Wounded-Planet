@@ -30,7 +30,7 @@ export const VISITS: Readonly<Record<ChapterId, Visit>> = {
   // Its highest glass is kept for the last part.
   'moonlight-mountain': { light: 0.45, trim: 0.5, bells: -2 },
   'black-forest': { light: 0.7, trim: 0.3, bells: -6 },
-  chomper: { light: 1, trim: -1.5, bells: 0 }
+  chomper: { light: 1, trim: -1.3, bells: 0 }
 };
 /** dB for one of the three bands of the planet alone, on the way and at home: what is struck is taller than it sounds. */
 const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart, number>>>> = {
