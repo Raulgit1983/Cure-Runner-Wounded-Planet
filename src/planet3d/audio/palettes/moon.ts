@@ -9,7 +9,7 @@ import type { Palette } from '../palette';
  */
 export const moon: Palette = {
   volume: 0.8,
-  trim: 0.9,
+  trim: 1.1,
   space: {
     room: 'walls',
     // The reflection: one beat later, and only of what the moon says or a phrase ends with.
@@ -22,10 +22,10 @@ export const moon: Palette = {
     // The note is the glass, and a finger on it at once.
     { plays: 'glass', level: 0.32, force: [0.45, 0.7], touched: { rest: 0.24, settle: 70 }, send: { room: 0.15, echo: 0.12, what: 'strike', when: 'end' } },
     // Its smaller sister, an octave up: hardly a note, more a glint.
-    { plays: 'glass', level: 0.075, octave: 1, pan: 0.1, rings: 260, force: 0.6, light: [[0, 0.65], [1, 1]], send: { room: 0.15 } },
+    { plays: 'glass', level: 0.085, octave: 1, pan: 0.1, rings: 260, force: 0.6, light: [[0, 0.65], [1, 1]], send: { room: 0.15 } },
     // What keeps its value, without any air of its own: that belongs to the moon.
     {
-      plays: 'flute', level: 0.145, force: 0.35, partials: [1, 0.5, 0.16, 0.06, 0.02], eq: [[380, -4, 0.8]],
+      plays: 'flute', level: 0.145, force: 0.35, partials: [1, 0.72, 0.2, 0.08, 0.03], eq: [[380, -4, 0.8]],
       body: { rest: 0.55, settle: 60, trembles: 700 }, breath: false, send: { room: 0.15 }
     },
     // The octave is for the arrival.
@@ -41,7 +41,7 @@ export const moon: Palette = {
     { plays: 'organ', only: 'alone', level: 0.018, octave: 1, pan: 0.7, partials: [1, 0.03], body: { rest: 0.9, settle: 200, attack: 150, trembles: false }, breath: false, send: { room: 0.2, echo: 0.3 } }
   ],
   bass: [
-    { plays: 'sub', level: 0.175, dark: 420, eq: [[340, -2, 0.8]], body: { rest: 0.32, settle: 185 } },
+    { plays: 'sub', level: 0.17, dark: 420, eq: [[340, -2, 0.8]], light: [[0, 0.65], [0.5, 1]], body: { rest: 0.32, settle: 185 } },
     { plays: 'pizzicato', level: 0.11, rings: 700, force: 0.4, dark: 1100, send: { room: 0.06 } }
   ],
   figure: [
@@ -59,8 +59,8 @@ export const moon: Palette = {
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
-    { plays: 'drumLow', level: 0.155, answers: -9 },
-    { plays: 'drumSkin', level: 0.29, dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.04 } }
+    { plays: 'drumLow', level: 0.16, light: [[0, 0.7], [0.5, 1]], answers: -9 },
+    { plays: 'drumSkin', level: 0.275, light: [[0, 0.75], [0.5, 1]], dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.04 } }
   ],
   // A thimble on a glass, and its other side.
   shake: [
