@@ -350,6 +350,10 @@ export interface RenderOptions {
   player?: Player;
   /** Which child, when it is not the usual one. */
   seed?: number;
+  /** The menu is open from a second of the performance on, for so long: everything stops, and goes on again. */
+  pauses?: ReadonlyArray<readonly [at: number, seconds: number]>;
+  /** The loudspeaker of the menu is off from a second of the file on, for so long: the song goes on in silence. */
+  mutes?: ReadonlyArray<readonly [at: number, seconds: number]>;
   /** What a phone speaker keeps: nothing below 350 Hz. */
   phone?: boolean;
   /** Without the limiter at the way out, so that the parts keep their own shape. */
@@ -432,7 +436,7 @@ export const rehearse = (id: ChapterId, seed: number) => {
 };
 
 export const render = async (id: ChapterId, options: RenderOptions = {}) => {
-  const { only, without, variant, flat = false, player = 'perfect', phone = false, seed } = options;
+  const { only, without, variant, flat = false, player = 'perfect', phone = false, seed, pauses = [], mutes = [] } = options;
   const mix: Mix = {};
   if (only) for (const part of PARTS) mix[part] = part === only ? 1 : 0;
   for (const part of [without ?? []].flat()) mix[part] = 0;
@@ -460,7 +464,8 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
   plan.music.dispose();
   volumes.length = 0;
 
-  const context = new OfflineAudioContext(2, Math.ceil(plan.song.seconds * RATE), RATE);
+  const seconds = plan.song.seconds + pauses.reduce((sum, [, length]) => sum + length, 0);
+  const context = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   withoutSome(context, options);
   const sounding = countSources(context);
   /** How far the limiter at the way out was pressed, in dB, picture by picture. */
@@ -482,28 +487,48 @@ export const render = async (id: ChapterId, options: RenderOptions = {}) => {
       out = filter;
     }
   }
-  const { song } = perform(context, out, true);
-  for (let picture = 0; picture < Math.floor(plan.song.seconds * PICTURES); picture += 1) {
+  if (mutes.length) {
+    const speaker = context.createGain();
+    for (const [at, length] of mutes) {
+      speaker.gain.setTargetAtTime(0, at, 0.03);
+      speaker.gain.setTargetAtTime(1, at + length, 0.03);
+    }
+    speaker.connect(out);
+    out = speaker;
+  }
+  const { music, song } = perform(context, out, true);
+  let played = 0;
+  let stopped = 0;
+  const left = [...pauses];
+  for (let picture = 0; picture < Math.floor(seconds * PICTURES); picture += 1) {
     void context.suspend(picture / PICTURES).then(() => {
-      if (picture) for (let step = 0; step < 60 / PICTURES; step += 1) song.step();
-      song.frame(picture / PICTURES);
+      if (left.length && played >= left[0][0] * PICTURES) {
+        stopped = Math.round((left.shift() as readonly [number, number])[1] * PICTURES);
+        music.quiet();
+      }
+      if (stopped > 0) stopped -= 1;
+      else {
+        if (played) for (let step = 0; step < 60 / PICTURES; step += 1) song.step();
+        song.frame(picture / PICTURES);
+        played += 1;
+      }
       // Its needle falls from the end of the scale during the first seconds of any render.
       if (picture > 3 * PICTURES) held.push(Math.max(0, ...limiters.map(({ reduction }) => -(reduction || 0))));
       void context.resume();
     });
   }
   const buffer = await context.startRendering();
-  const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+  const [l, r] = [buffer.getChannelData(0), buffer.getChannelData(1)];
   /** What one single speaker says. */
-  const data = left.map((value, i) => (value + right[i]) / 2);
+  const data = l.map((value, i) => (value + r[i]) / 2);
   const { lead, memory, stretches, story, finaleAt } = song;
   return {
-    left, right, data, lead, memory, stretches, story, finaleAt, seconds: plan.song.seconds,
+    left: l, right: r, data, lead, memory, stretches, story, finaleAt, seconds,
     /** Nothing may be left hanging when it is over. */
     after: {
       volumes: volumes.length,
       away: volumes.filter(({ stands, left }) => Math.abs(left / stands - 1) > 0.001).length,
-      ...sounding(plan.song.seconds),
+      ...sounding(seconds),
       held: { most: Math.max(...held), share: held.filter((decibels) => decibels > 0.5).length / held.length }
     }
   };
