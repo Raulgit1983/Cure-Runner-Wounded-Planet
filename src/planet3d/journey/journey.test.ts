@@ -83,9 +83,9 @@ describe('the back gesture', () => {
     for (const place of ['poster', 'card', 'entry', 'arrive', 'moving'] as const) expect(backFrom(at(place), false)).toBe('ask');
   });
 
-  it('pauses the game first, and leaves from the pause', () => {
+  it('pauses the game first, and asks from the pause', () => {
     expect(backFrom(at('play'), true)).toBe('pause');
-    expect(backFrom(at('play', true), true)).toBe('leave');
+    for (const canPause of [true, false]) expect(backFrom(at('play', true), canPause)).toBe('ask');
     // Between two attempts there is nothing to pause.
     expect(backFrom(at('play'), false)).toBe('ask');
   });

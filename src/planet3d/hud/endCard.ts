@@ -1,7 +1,12 @@
 import { FINISH_CONTINUE_BUTTON_LABEL, HOME_BUTTON_LABEL } from '@/game/content/overlayText';
 import { planetText } from '../content/planetText';
-import { armPanel } from './arming';
+import { APPEARED, armPanel } from './arming';
 import { button, focusQuietly, make } from './dom';
+
+/** The words before it go first (planet3d.css): it can be seen 200 ms later. */
+const AFTER_THE_LINE = { ...APPEARED, first: APPEARED.first + 200 };
+/** Everybody has kept the beat until here: writing an idea wants a real rest before it. */
+const RESTED = { ...AFTER_THE_LINE, again: 900 };
 
 /** After a world: one line over the lit picture, then the card. */
 export interface EndCard {
@@ -33,7 +38,8 @@ export const createEndCard = (
   card.append(title, body, forward, others, idea);
   node.append(line, card);
   layer.append(node);
-  const arming = armPanel(card);
+  const arming = armPanel(card, AFTER_THE_LINE);
+  const ideaArming = armPanel(idea, RESTED);
   return {
     line(text) {
       // In sight first: a hidden status is not read aloud.
@@ -45,12 +51,14 @@ export const createEndCard = (
       body.textContent = content.body;
       node.dataset.end = 'card';
       arming.show();
+      ideaArming.show();
       focusQuietly(forward);
     },
     hide() {
       node.dataset.end = 'off';
       line.textContent = '';
       arming.hide();
+      ideaArming.hide();
     }
   };
 };

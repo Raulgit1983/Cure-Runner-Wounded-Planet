@@ -48,6 +48,8 @@ const reducedMotion = () => forcedCalm ?? prefersReducedMotion();
  */
 export async function openJourney3D(options: OpenJourney3DOptions = {}): Promise<void> {
   if (openShell) return;
+  // Safari before 15.4: there is nothing to show the journey in.
+  if (!document.createElement('dialog').showModal) return options.playIn2D?.(true);
   const shell = createShell();
   openShell = shell;
   const cleanup: Array<() => void> = [];

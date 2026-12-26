@@ -121,4 +121,14 @@ describe('ReactiveAudioLayer', () => {
     expect(bus.gain.value).toBe(1);
     expect(bus.connect).toHaveBeenCalledWith(FakeContext.last.destination);
   });
+
+  it('is silent, and breaks nothing, where the browser refuses a context', async () => {
+    vi.stubGlobal('window', { AudioContext: class { constructor() { throw new Error('no audio'); } } });
+    const { audioCueBus, getSharedAudioOutput } = await load();
+    expect(() => {
+      audioCueBus.unlockFromGesture();
+      audioCueBus.emit({ type: 'spark_collect', intensity: 1, chain: 3 });
+    }).not.toThrow();
+    expect(getSharedAudioOutput()).toBeNull();
+  });
 });

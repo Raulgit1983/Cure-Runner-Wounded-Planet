@@ -34,3 +34,145 @@
     padding-top: 112px;
   }
 }
+
+/* Its page is being fetched. */
+.entry-shell__quick-action[aria-busy='true'] {
+  opacity: 0.5;
+  animation: entry-coming 900ms ease-in-out infinite alternate;
+}
+
+@keyframes entry-coming {
+  to {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-shell__quick-action[aria-busy='true'] {
+    animation: none;
+  }
+}
+
+/* There the frame is the whole screen, also from 720 px on: a margin around it
+   would push its lower edge, with the button on it, off the glass. */
+@media (hover: none) and (pointer: coarse) {
+  .app-shell {
+    padding: 0;
+  }
+}
+
+/* A phone on its side: name and button on the left, words on the right, all of it in sight. */
+@media (min-width: 560px) and (max-height: 540px) {
+  .entry-flow__title-stage,
+  .entry-shell__stage {
+    min-height: 300px;
+  }
+
+  .entry-flow__copy-stack {
+    --side: calc(14px + env(safe-area-inset-right, 0px));
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    right: var(--side);
+    left: auto;
+    width: min(340px, calc(100% - 244px - var(--side)));
+    transform: none;
+  }
+
+  .entry-flow__welcome-card {
+    padding: 14px 16px;
+  }
+
+  .entry-flow__cta-stage {
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    transform: none;
+  }
+
+  .entry-flow__cta {
+    min-width: 200px;
+  }
+}
+
+/* A short phone upright, as with the bars of its browser: the name in one line,
+   the words right under it and the button in sight, one below the other. */
+@media (max-width: 559.98px) and (max-height: 639.98px) {
+  .entry-flow__title-stage,
+  .entry-shell__stage {
+    min-height: 400px;
+  }
+
+  .entry-flow__eyebrow {
+    display: none;
+  }
+
+  .entry-flow__game-title {
+    max-width: none;
+    font-size: 30px;
+    white-space: nowrap;
+  }
+
+  .entry-flow__copy-stack {
+    top: calc(130px + env(safe-area-inset-top, 0px));
+    transform: translateX(-50%);
+  }
+
+  .entry-flow__welcome-card {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 340px) and (max-height: 639.98px) {
+  .entry-flow__title-stage,
+  .entry-shell__stage {
+    min-height: 440px;
+  }
+
+  .entry-flow__game-title {
+    font-size: 28px;
+  }
+
+  .entry-flow__copy-stack {
+    top: calc(182px + env(safe-area-inset-top, 0px));
+  }
+
+  .entry-flow__welcome-card {
+    padding: 10px 14px;
+  }
+}
+
+/* The smallest one on its side, with the bars of its browser. */
+@media (min-width: 560px) and (max-height: 299.98px) {
+  .entry-flow__title-stage,
+  .entry-shell__stage {
+    min-height: 230px;
+  }
+
+  .entry-flow__eyebrow {
+    display: none;
+  }
+
+  .entry-flow__game-title {
+    max-width: none;
+    font-size: 28px;
+    white-space: nowrap;
+  }
+
+  .entry-flow__welcome-card {
+    padding: 10px 14px;
+  }
+
+  .entry-flow__lead {
+    font-size: 17px;
+  }
+
+  .entry-flow__body {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .entry-flow__support {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+}
