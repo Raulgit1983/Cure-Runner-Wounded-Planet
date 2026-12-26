@@ -173,7 +173,13 @@ class ReactiveAudioLayer {
       return null;
     }
 
-    const context = new ContextCtor();
+    let context: AudioContext;
+    try {
+      context = new ContextCtor();
+    } catch {
+      // No sound to be had here: both games are played without it.
+      return null;
+    }
     const master = createCueOutput(context);
     const externalBus = context.createGain();
 

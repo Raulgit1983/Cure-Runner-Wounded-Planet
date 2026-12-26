@@ -129,10 +129,17 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
 
   // ------------------------------------------------------------------ sound
+  /** The world whose band this browser could not build: it is played in silence. */
+  let soundless: ChapterModule | null = null;
   const openSound = () => {
-    if (music || !module) return;
-    const output = getSharedAudioOutput();
-    if (output) music = module.music.create(output.context, output.destination);
+    if (music || !module || module === soundless) return;
+    try {
+      const output = getSharedAudioOutput();
+      if (output) music = module.music.create(output.context, output.destination);
+    } catch (error) {
+      soundless = module;
+      if (import.meta.env.DEV) console.error('[planet3d]', error);
+    }
   };
   /** From a tap: the first one may be what lets the browser make sound. */
   const wakeSound = () => {
