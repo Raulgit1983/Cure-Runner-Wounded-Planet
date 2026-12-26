@@ -49,8 +49,8 @@ export const chomper: Palette = {
   ],
   // The back of the bow on a muffled string.
   figure: [
-    { plays: 'pizzicato', level: 0.05, rings: 260, pan: -0.5, swings: true, force: 0.35, send: { room: 0.1, echo: 0.16 } },
-    { plays: 'air', level: 0.05, air: [1500, 2.2, 0.5, 1, 26], pan: -0.5, swings: true }
+    { plays: 'pizzicato', level: 0.09, rings: 260, pan: -0.5, swings: true, force: 0.35, send: { room: 0.1, echo: 0.16 } },
+    { plays: 'air', level: 0.085, air: [1500, 2.2, 0.5, 1, 26], pan: -0.5, swings: true }
   ],
   bell: [{ plays: 'bell', third: 'minor', level: 0.05, octave: -1, rings: 1800, pan: 0.22, force: 0.35, send: { far: 0.2 } }],
   pad: [
@@ -61,8 +61,8 @@ export const chomper: Palette = {
     { plays: 'drumLow', level: 0.13 },
     { plays: 'drumSkin', level: 0.3, dark: 420, thin: 120, eq: [[330, -4, 0.9]], send: { room: 0.06 } }
   ],
-  shake: [{ plays: 'shaker', level: 0.07, pan: 0.45, dark: [3000, 9000], send: { room: 0.1 } }],
-  knock: [{ plays: 'knock', level: 0.1, pan: -0.35, send: { room: 0.14 } }],
+  shake: [{ plays: 'shaker', level: 0.12, pan: 0.45, dark: [3000, 9000], send: { room: 0.1 } }],
+  knock: [{ plays: 'knock', level: 0.16, pan: -0.35, send: { room: 0.14 } }],
   swell: [{ plays: 'swell', level: 0.14, dark: 2600, send: { room: 0.12 } }],
   stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
   shield: [{ plays: 'bubble', level: 0.13, send: { room: 0.1 } }],
