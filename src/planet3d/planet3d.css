@@ -323,7 +323,8 @@ html:not([data-zoomed]) .planet3d__entry {
 }
 
 /* It has just come up and does not answer yet (hud/arming.ts). */
-[data-waiting] button {
+[data-waiting] button,
+button[data-waiting] {
   opacity: 0.55;
 }
 

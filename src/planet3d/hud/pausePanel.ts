@@ -15,18 +15,19 @@ const LOUDSPEAKER =
 
 export const createPausePanel = (
   layer: HTMLElement,
-  actions: { resume(): void; again(): void; symbols(): void; leave(): void; sound(on: boolean): void }
+  actions: { resume(): void; again(): void; symbols(): void; leave(from: HTMLElement): void; sound(on: boolean): void }
 ): PausePanel => {
   const panel = make('div', 'planet3d__panel');
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', PAUSE_TITLE);
   const resume = button(planetText.resume, () => actions.resume());
+  const leave = button(planetText.leave, () => actions.leave(leave), true);
   const choices = make('div', 'planet3d__panel-actions');
   choices.append(
     resume,
     button(planetText.again, () => actions.again(), true),
     button(planetText.symbols, () => actions.symbols(), true),
-    button(planetText.leave, () => actions.leave(), true)
+    leave
   );
   const sound = make('button', 'planet3d__sound');
   sound.type = 'button';

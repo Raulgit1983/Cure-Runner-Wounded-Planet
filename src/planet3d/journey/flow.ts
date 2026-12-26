@@ -6,8 +6,10 @@ import { localPreferenceStore } from '@/game/services/persistence/localPreferenc
 import { openCollaborationMessage } from '@/ui/CollaborationMessage';
 import { confirmExit } from '@/ui/confirmExit';
 import { JourneyPoster } from '@/ui/JourneyPoster';
+import { askToLeave } from '../chapters/chomper/leaveQuestion';
 import { chapterOrder, chapters, firstChapter } from '../chapters/registry';
 import type { ChapterId, ChapterMode, ChapterModule, ChapterMusic, ModeHost, ModeMoment } from '../contracts';
+import { armPanel, ASKED_FOR } from '../hud/arming';
 import { make } from '../hud/dom';
 import { createEndCard } from '../hud/endCard';
 import { createEntryCard } from '../hud/entryCard';
@@ -169,7 +171,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     resume: () => resume(),
     again: () => again(),
     symbols: () => symbols(),
-    leave,
+    leave: (from) => ask(from),
     sound: (on) => mute(!on)
   });
   const end = createEndCard(layer, {
@@ -178,7 +180,8 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
       if (next !== 'poster') void travel(next);
     },
     again: () => again(),
-    leave,
+    // Never at once: this button lies under the thumb that kept the beat until now.
+    leave: () => ask(),
     idea: () => {
       const { chapter } = state;
       if (chapter !== 'chomper') openCollaborationMessage(chapter);
@@ -419,6 +422,8 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const symbols = () => {
     page = openSymbolsPage(() => {
       page = null;
+      // The page may have been made larger; the panel behind it is not to be read like that.
+      naturalSize();
     });
     return page;
   };
@@ -444,10 +449,21 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   /**
    * The question may be asked while the camera comes down. If the entry card
    * came up behind it, whoever stays goes on from there and not from the picture.
+   * `from`: the button that asks, where "stay" will be; without it, in the middle.
    */
-  const ask = () => {
-    confirmExit(undefined, leave);
-    document.querySelector('.exit-confirmation')?.addEventListener('close', () => state.place === 'entry' && !disposed && entry.focus());
+  const ask = (from?: HTMLElement) => {
+    if (document.querySelector('.exit-confirmation')) return;
+    if (from) askToLeave(from, leave);
+    else confirmExit(undefined, leave);
+    const question = document.querySelector<HTMLElement>('.exit-confirmation');
+    if (!question) return;
+    // The second half of a double tap is no answer, neither yes nor no.
+    const arming = armPanel(question, ASKED_FOR);
+    arming.show();
+    question.addEventListener('close', () => {
+      arming.hide();
+      if (state.place === 'entry' && !disposed) entry.focus();
+    });
   };
 
   const flow: JourneyFlow = {
