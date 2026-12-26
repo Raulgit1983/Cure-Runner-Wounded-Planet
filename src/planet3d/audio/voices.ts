@@ -15,6 +15,7 @@ import {
 import { createPercussion, type DrumPart, type Percussion, type Table } from './instruments/percussion';
 import { seeded } from './instruments/seeded';
 import { createCello, createHarp, createPizzicato, createStringEnsemble } from './instruments/strings';
+import { createComb, createPin, createWorks, type Work, type Works } from './instruments/works';
 import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass, type Reed } from './instruments/winds';
 import {
   isHeld,
@@ -173,7 +174,8 @@ const SOFT = 0.4;
 const reedOf = ({ partials, force }: { partials?: readonly number[]; force?: HeldLayer['force'] }): Reed =>
   ({ partials, plain: force !== undefined && Math.max(...[force].flat() as number[]) <= SOFT });
 /** Which tables a hand plays from. */
-const TABLES: Record<HandLayer['plays'], Table> = {
+const TABLES: Record<HandLayer['plays'], Table | Work> = {
+  tick: 'tick', lever: 'lever', key: 'key',
   frameDrum: 'all', drumLow: 'low', drumSkin: 'skin', shaker: 'shake', brush: 'brush', knock: 'knock', swell: 'swell', stumble: 'stumble', bubble: 'shield'
 };
 
@@ -209,8 +211,16 @@ const createStand = (kit: InstrumentKit) => {
   };
   let hands: Percussion | null = null;
   const handsOf = () => (hands ??= createPercussion(kit));
+  let works: Works | null = null;
+  const worksOf = () => (works ??= createWorks(kit));
   return {
     hands: handsOf,
+    works: worksOf,
+    /** Computes one of the tables of either. */
+    table(name: Table | Work) {
+      if (name === 'tick' || name === 'lever' || name === 'key') worksOf().steps[name]();
+      else handsOf().steps[name]();
+    },
     /** Whoever blows or bows has his own breath: a new one for each layer. */
     held(name: HeldLayer['plays'], reed: Reed = {}): Prepared {
       switch (name) {
@@ -236,6 +246,8 @@ const createStand = (kit: InstrumentKit) => {
         case 'pizzicato': return once(plays, () => createPizzicato(kit));
         case 'harp': return once(plays, () => createHarp(kit));
         case 'piano': return once(plays, () => createFeltPiano(kit));
+        case 'comb': return once(plays, () => createComb(kit));
+        case 'pin': return once(plays, () => createPin(kit));
       }
     }
   };
@@ -326,6 +338,8 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
     };
   };
   const hand = ({ plays }: HandLayer) => (to: AudioNode, at: number, level: number, { grows = 1, level: firm }: Call) => {
+    if (plays === 'tick' || plays === 'lever') return stand.works()[plays](to, at, level);
+    if (plays === 'key') return stand.works().key(to, at, level, grows);
     const hands = stand.hands();
     const drum: DrumPart | null = plays === 'frameDrum' ? 'all' : plays === 'drumLow' ? 'low' : plays === 'drumSkin' ? 'skin' : null;
     if (drum) hands.heart(to, at, level, firm, drum);
@@ -572,7 +586,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
         });
       }
       const played = new Set([heart, shake, knock, swell, stumble, shield].flat().map(({ plays }) => TABLES[plays as HandLayer['plays']]));
-      for (const table of played) if (table) work.push(stand.hands().steps[table]);
+      for (const table of played) if (table) work.push(() => stand.table(table));
       work.push(() => {
         standingOf();
       });

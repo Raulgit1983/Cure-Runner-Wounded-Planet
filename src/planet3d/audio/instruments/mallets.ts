@@ -267,7 +267,7 @@ export const strikeTable = (bar: Bar, midi: number, rate: number): Float32Array 
   }
   sines.push(...bar.case);
   const noises = bar.buzz ? [bar.knock, bar.buzz] : [bar.knock];
-  const lasts = Math.max(...[...sines, ...noises].map(({ level, seconds }) => (seconds * Math.log(level / FAINT)) / FALL));
+  const lasts = Math.max(...[...sines, ...noises].map(({ level, seconds }) => (seconds * Math.log(Math.abs(level) / FAINT)) / FALL));
   const table = new Float32Array(Math.ceil(rate * Math.min(bar.table, lasts)));
 
   // A sine that fades is a number that turns and shrinks: two products per sample.
@@ -356,7 +356,8 @@ interface Motor {
   depth: number;
 }
 
-const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
+/** Any bar at all, played as this one is written. */
+export const createBar = (kit: InstrumentKit, bar: Bar, motor?: Motor): Prepared => {
   const { context } = kit;
   const { sampleRate } = context;
   // Some browsers refuse buffers under 22050.

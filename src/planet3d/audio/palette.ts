@@ -17,10 +17,17 @@ import type { EchoSpec, PlaceName } from './space';
 export const HELD = ['clarinet', 'bassClarinet', 'flute', 'brass', 'organ', 'cello', 'sub'] as const;
 /** Struck or plucked: they speak at once and die away. */
 export const STRUCK = [
-  'kalimba', 'marimba', 'vibraphone', 'musicBox', 'celesta', 'glockenspiel', 'bell', 'pizzicato', 'harp', 'piano'
+  'kalimba', 'marimba', 'vibraphone', 'musicBox', 'celesta', 'glockenspiel', 'bell', 'pizzicato', 'harp', 'piano',
+  // The long tines of a musical box, and its short ones.
+  'comb', 'pin'
 ] as const;
-/** The hands of the band. They have no pitch to be told. The heart is the whole drum, or its low sweep and its skin apart. */
-export const HANDS = ['frameDrum', 'drumLow', 'drumSkin', 'shaker', 'brush', 'knock', 'swell', 'stumble', 'bubble'] as const;
+/**
+ * The hands of the band. They have no pitch to be told. The heart is the whole drum, or its low sweep and its skin apart.
+ * The last three are a mechanism: its tick and tock, a lever that falls, and the key that winds it, for a `swell`.
+ */
+export const HANDS = [
+  'frameDrum', 'drumLow', 'drumSkin', 'shaker', 'brush', 'knock', 'swell', 'stumble', 'bubble', 'tick', 'lever', 'key'
+] as const;
 
 /** Pairs of light and share, from dark to lit; straight lines between them. */
 export type Curve = ReadonlyArray<readonly [light: number, share: number]>;
