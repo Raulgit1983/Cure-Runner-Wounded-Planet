@@ -10,6 +10,8 @@ const PALE = '#dfe8e0';
 /** Whole height of the ring, in units. */
 const SIZE = 0.9;
 const HALO = 3.2;
+/** On a phone held sideways he meets it in front of the eye tree: half a ring to the right it has sky behind it. */
+const SIDEWAYS = { right: SIZE * 0.62, up: SIZE * 0.12 };
 
 export const createFound = ({ disposer }: Kit): FoundObject => {
   const node = new Group();
@@ -53,6 +55,9 @@ export const createFound = ({ disposer }: Kit): FoundObject => {
     update(time, _seconds, camera, calm) {
       node.visible = this.shown > 0.01;
       node.quaternion.copy(camera.quaternion);
+      const aside = camera.aspect > 1.2 ? 1 : 0;
+      turning.position.set(SIDEWAYS.right * aside, SIDEWAYS.up * aside, 0);
+      halo.position.copy(turning.position);
       turning.rotation.y = calm ? 0 : Math.sin(time * 1.1) * 0.4;
       turning.rotation.x = calm ? 0 : Math.sin(time * 0.8) * 0.18;
       power.value = 0.4 + 0.6 * this.glow;
