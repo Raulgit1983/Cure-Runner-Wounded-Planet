@@ -3,12 +3,12 @@ import type { Palette } from '../palette';
 /**
  * C. Players and machines in one band, neither above the other: an engineer's
  * own path, his numbers rebuilt with instruments that breathe. Every note of the
- * tune is reed and bar at once; the world answers with one reed that takes air,
+ * tune is a bar and an engineer's tones, with a reed that holds them; the world answers with one reed that takes air,
  * and something small and hard is struck beside it.
  */
 export const planetC: Palette = {
   volume: 0.75,
-  trim: -0.1,
+  trim: 0.89,
   space: {
     room: 'walls',
     echo: { beats: 0.75, again: 0.22, tone: 1800 },
@@ -17,11 +17,11 @@ export const planetC: Palette = {
   loose: { level: 0.1, late: 7 },
 
   lead: [
-    { plays: 'clarinet', level: 0.33, force: [0.5, 0.8], breath: false, dark: [860, 9000], eq: [[340, -8, 0.7], [1300, 5, 0.7]], body: { rest: 0.245, settle: 45, attack: 14 }, send: { room: 0.1 } },
+    { plays: 'clarinet', level: 0.2, force: [0.5, 0.8], breath: false, dark: [1300, 9000], eq: [[340, -8, 0.7], [1300, 5, 0.7]], body: { rest: 0.36, settle: 45, attack: 14, swell: 0.1 }, send: { room: 0.1 } },
     // The bar is struck and touched at once, so that it withdraws with the reed.
-    { plays: 'vibraphone', level: 0.31, touched: { rest: 0.7, settle: 24 }, force: 0.55, dark: [1000, 10000], eq: [[340, -10, 0.7], [1300, 4, 0.7]], send: { room: 0.1 } },
+    { plays: 'vibraphone', level: 0.42, touched: { rest: 0.42, settle: 24 }, force: 0.55, dark: [1300, 10000], eq: [[340, -10, 0.7], [1300, 4, 0.7]], send: { room: 0.1 } },
     // An engineer's strike: the octave, never longer than the note, and a flash.
-    { plays: 'tones', level: 0.34, tones: [[2, 0.28, 3, 300], [5.4, 0.095, 1, 50]], send: { room: 0.1, echo: 0.105, when: 'end' } },
+    { plays: 'tones', level: 0.4, tones: [[2, 0.28, 3, 300], [5.4, 0.095, 1, 50]], send: { room: 0.1, echo: 0.105, when: 'end' } },
     { plays: 'air', level: 0.36, air: [3100, 0.87, 0.091, 9, 280], send: { room: 0.1 } },
     // Two octaves up, glass: the doubling climbs with the light.
     { plays: 'tones', level: 0.06, tones: [[4, 1, 2, 240]], pan: 0.12, light: [[0.4, 0], [0.8, 1]], send: { room: 0.1, echo: 0.105, when: 'end' } }
@@ -29,7 +29,7 @@ export const planetC: Palette = {
   memory: [
     { plays: 'clarinet', only: 'shadow', level: 0.043, pan: -0.4, force: 0.25, dark: 1200, body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.1 } },
     {
-      plays: 'clarinet', only: 'alone', level: 0.061, light: [[0.2, 0.94], [0.4, 1]], pan: -0.37, dark: [800, 16000],
+      plays: 'clarinet', only: 'alone', level: 0.061, light: [[0.2, 0.86], [0.4, 0.97]], pan: -0.37, dark: [1700, 16000],
       partials: [1, 0.115, 0.32, 0.045, 0.15, 0.025, 0.062, 0.015, 0.025],
       body: { rest: 0.53, settle: 100, attack: 58, bright: [9, 5.2] },
       breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] },
@@ -37,8 +37,8 @@ export const planetC: Palette = {
     }
   ],
   bass: [
-    { plays: 'bassClarinet', level: 0.11, force: 0.4, dark: 480, body: { rest: 0.32, settle: 185, attack: 24 }, breath: false, send: { room: 0.05 } },
-    { plays: 'sub', level: 0.13, dark: 400, body: { rest: 0.32, settle: 185 } },
+    { plays: 'bassClarinet', level: 0.07, force: 0.4, dark: 480, body: { rest: 0.32, settle: 185, attack: 24 }, breath: false, send: { room: 0.05 } },
+    { plays: 'sub', level: 0.16, dark: 400, body: { rest: 0.32, settle: 185 } },
     { plays: 'cello', only: 'bar', octave: 1, level: 0.05, force: 0.3, dark: 900, light: [[0.45, 0], [0.8, 1]], body: { rest: 0.6, settle: 250, attack: 90, trembles: false }, send: { room: 0.1 } }
   ],
   figure: [
@@ -48,17 +48,17 @@ export const planetC: Palette = {
     { plays: 'air', level: 0.02, air: [2650, 1.15, 0.2, 2, 40], pan: 0.6, answers: 12 },
     // The machine says it again from the other side, one semicorchea later: the wood on
     // every corchea and the current in between, two halves of one wheel.
-    { plays: 'tones', level: 0.036, octave: 1, after: 0.25, tones: [[1, 1, 7, 125]], pan: -0.65, light: [[0.4, 0], [0.8, 1]], answers: -24 }
+    { plays: 'tones', level: 0.022, octave: 1, after: 0.25, tones: [[1, 1, 7, 125]], pan: -0.65, light: [[0.12, 0], [0.45, 1]], answers: -24 }
   ],
   bell: [
     { plays: 'celesta', level: 0.078, rings: 900, pan: 0.65, force: 0.45, send: { room: 0.1, far: 0.3 } }
   ],
   pad: [
-    { plays: 'strings', level: 0.71, light: [[0, 0.14], [1, 1]], opens: 145, closes: 20, tone: [300, 1700, 1.3], eq: [[350, -9, 0.8], [900, -8, 0.6]], send: { room: 0.15 } },
-    { plays: 'analogue', level: 0.35, light: [[0, 0.9], [0.3, 1], [1, 0.45]], opens: 145, closes: 20, tone: [240, 800, 1.3], eq: [[170, -4, 0.8], [350, -5, 0.8], [900, -4, 0.6]], seats: [0, 0.9, -0.9], send: { room: 0.1 } }
+    { plays: 'strings', level: 0.71, light: [[0, 0.12], [1, 0.8]], opens: 145, closes: 20, tone: [300, 1700, 1.3], eq: [[350, -9, 0.8], [900, -8, 0.6]], send: { room: 0.15 } },
+    { plays: 'analogue', level: 0.35, light: [[0, 0.65], [0.3, 0.75], [1, 0.45]], opens: 145, closes: 20, tone: [240, 800, 1.3], eq: [[170, -4, 0.8], [350, -5, 0.8], [900, -4, 0.6]], seats: [0, 0.9, -0.9], send: { room: 0.1 }, answers: -7 }
   ],
-  dips: { by: 1.5, back: 240 },
-  // His numbers, at every answer. The shaker stays as it is, and the skin of the heart comes a step forward to be counted.
+  dips: { by: 3, back: 240 },
+  // His numbers, at every answer. The shaker steps back a little, and the skin of the heart comes a step forward to be counted.
   answer: { by: { bass: -12, knock: -5, pad: -3 }, goes: 90, returns: 55 },
 
   heart: [
@@ -66,9 +66,9 @@ export const planetC: Palette = {
     { plays: 'drumSkin', answers: 2.5, level: 0.42, dark: 500, thin: 190, eq: [[330, -7, 0.9]], send: { room: 0.05 } }
   ],
   shake: [
-    { plays: 'shaker', level: 0.2, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 } },
+    { plays: 'shaker', level: 0.145, pan: 0.5, dark: [4200, 14000], light: [[0, 0.35], [1, 1]], send: { room: 0.1 }, answers: -4 },
     // The machine half: a wheel with a tooth on every step, one side and the other.
-    { plays: 'tones', level: 0.07, hertz: 3150, tones: [[1, 1, 1, 22]], light: [[0.2, 0], [0.75, 1]], pan: 0.65, swings: true }
+    { plays: 'tones', level: 0.07, hertz: 3150, tones: [[1, 1, 1, 22]], light: [[0, 0.6], [0.6, 1]], pan: 0.65, swings: true }
   ],
   knock: [
     { plays: 'knock', level: 0.19, pan: -0.35, send: { room: 0.12 } },
