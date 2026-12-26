@@ -35,13 +35,13 @@ export const planetA: Palette = {
     { plays: 'clarinet', only: 'shadow', level: 0.045, pan: -0.6, force: 0.25, dark: 1200, eq: [[300, -5, 0.7]], body: { rest: 0.55, settle: 120, attack: 42, trembles: 410 }, breath: false, send: { room: 0.2 } },
     // The one that takes air, and holds.
     {
-      plays: 'clarinet', only: 'alone', level: 0.113, light: [[0.15, 0.85], [0.6, 1]], pan: -0.37, force: [0.35, 0.8], dark: [1000, 9000], eq: [[330, -6, 0.7], [1200, 3, 0.7]],
+      plays: 'clarinet', only: 'alone', level: 0.113, light: [[0.15, 0.85], [0.6, 1]], pan: -0.37, force: [0.35, 0.8], dark: [1400, 9000], eq: [[330, -6, 0.7], [1200, 3, 0.7]],
       body: { rest: 0.53, settle: 100, attack: 58, trembles: 410, bright: [9, 5.2] },
       breath: { through: [2700, 0.86], peak: 0.14, shape: [12, 125, 0.18, 45] }, send: { room: 0.16 }
     },
-    // The second time there are two of them, in two registers.
+    // The second time there are two of them, in two registers. The low one leaves its floor empty.
     {
-      plays: 'bassClarinet', only: 'alone', octave: -1, level: 0.034, pan: -0.15, force: 0.35, dark: 900, light: [[0.25, 0], [0.4, 1]],
+      plays: 'bassClarinet', only: 'alone', octave: -1, level: 0.034, pan: -0.15, force: 0.35, dark: 900, thin: 200, light: [[0.25, 0], [0.4, 1]],
       body: { rest: 0.6, settle: 130, attack: 70, trembles: false }, send: { room: 0.16 }
     }
   ],
@@ -74,12 +74,12 @@ export const planetA: Palette = {
   heart: [
     // The floor of it leaves with the bass; the skin comes a step forward, so that the beat is still counted on a phone.
     { plays: 'drumLow', level: 0.17, answers: -9 },
-    { plays: 'drumSkin', answers: 2.5, level: 0.52, dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.06 } }
+    { plays: 'drumSkin', answers: 4, level: 0.52, dark: 500, thin: 190, eq: [[330, -4, 0.9]], send: { room: 0.06 } }
   ],
-  shake: [{ plays: 'shaker', level: 0.27, pan: 0.5, dark: [4200, 15000], light: [[0, 0.25], [1, 1]], send: { room: 0.1 } }],
+  shake: [{ plays: 'shaker', level: 0.2, pan: 0.5, dark: [4200, 15000], light: [[0, 0.25], [1, 1]], send: { room: 0.1 }, answers: -4 }],
   knock: [
     { plays: 'knock', level: 0.19, pan: -0.35, send: { room: 0.12 } },
-    { plays: 'brush', level: 0.15, pan: 0.4, send: { room: 0.1 } }
+    { plays: 'brush', level: 0.12, pan: 0.4, send: { room: 0.1 } }
   ],
   swell: [{ plays: 'swell', level: 0.18, send: { room: 0.1 } }],
   stumble: [{ plays: 'stumble', level: 0.3, send: { room: 0.1 } }],
