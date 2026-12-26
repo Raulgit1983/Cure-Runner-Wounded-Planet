@@ -1,4 +1,4 @@
-import { fadeOf, midiToHz, openingOf, type Closing, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
+import { endOf, fadeOf, midiToHz, openingOf, shut, type Closing, type Instrument, type InstrumentKit, type Manner, type Note, type Prepared } from './kit';
 import {
   addModes,
   addPuff,
@@ -172,11 +172,11 @@ export const createStrings = (kit: InstrumentKit): Prepared => {
   const { context } = kit;
   const play: Prepared = (to, note) => {
     const start = kit.soon(note.at);
-    const end = Math.max(start + 0.05, note.at + note.seconds);
+    const end = endOf(start, note);
     const release = releaseOf(note.seconds);
     const { source } = sectionSource(kit, note.midi);
     const tone = context.createBiquadFilter();
-    const envelope = context.createGain();
+    const envelope = shut(context);
     tone.type = 'lowpass';
     tone.Q.value = -2;
     tone.frequency.value = Math.min(8000, midiToHz(note.midi) * 2 + 900 + 6000 * forceOf(note) ** 1.5);
@@ -245,7 +245,7 @@ export const createStringEnsemble = (kit: InstrumentKit, to: AudioNode, level = 
 
   const begin = (midi: number, start: number, rise: number) => {
     const { source, rate } = sectionSource(kit, midi);
-    const volume = context.createGain();
+    const volume = shut(context);
     volume.gain.setValueAtTime(0, start);
     volume.gain.setTargetAtTime(level * 0.62, start, rise);
     source.connect(volume).connect(tone);
@@ -371,7 +371,7 @@ export const createCello = (kit: InstrumentKit): Instrument => {
   return (to, note: Note) => {
     const { at, seconds, midi } = note;
     const start = kit.soon(at);
-    const end = Math.max(start + 0.06, at + seconds);
+    const end = endOf(start, note);
     const release = releaseOf(seconds);
     const force = forceOf(note);
     const pitch = midiToHz(midi);
@@ -380,7 +380,7 @@ export const createCello = (kit: InstrumentKit): Instrument => {
 
     const string = context.createOscillator();
     const tone = context.createBiquadFilter();
-    const envelope = context.createGain();
+    const envelope = shut(context);
     string.setPeriodicWave(kit.wave(bowed(pitch, CELLO_BELOW, 8.4)));
     // The finger is on the note a moment after the bow.
     string.frequency.setValueAtTime(pitch * 0.994, start);
@@ -403,7 +403,7 @@ export const createCello = (kit: InstrumentKit): Instrument => {
     // Rosin: a scratch when the bow takes hold, then hardly a breath.
     const hair = context.createBufferSource();
     const rosin = context.createBiquadFilter();
-    const breath = context.createGain();
+    const breath = shut(context);
     hair.buffer = kit.noise;
     hair.loop = true;
     rosin.type = 'bandpass';
@@ -419,7 +419,7 @@ export const createCello = (kit: InstrumentKit): Instrument => {
     const trembles = note.body?.trembles ?? 0.3;
     if (seconds > trembles + 0.25) {
       const hand = context.createOscillator();
-      const depth = context.createGain();
+      const depth = shut(context);
       const speed = 5.4 + 0.35 * chance();
       const from = start + trembles;
       hand.frequency.setValueAtTime(speed * 0.92, from);
@@ -520,7 +520,7 @@ const plucked = (kit: InstrumentKit, { every, rate, table, soft, hard, sharp }: 
     const force = forceOf(note);
     const { source, rate: speed, buffer } = tables.source(note.midi);
     const finger = context.createBiquadFilter();
-    const envelope = context.createGain();
+    const envelope = shut(context);
     finger.type = 'lowpass';
     finger.Q.value = -2;
     finger.frequency.value = Math.min(10000, midiToHz(note.midi) * 2 + soft + (hard - soft) * force ** 1.6);

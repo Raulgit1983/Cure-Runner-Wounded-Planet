@@ -28,6 +28,12 @@ interface Volume {
 }
 /** However late it is told, a volume never jumps, seconds. */
 const LEAST = 0.012;
+/**
+ * It stands there for good. A volume nobody plays through is asleep in some
+ * browsers, and one that fell asleep on its way would stay where it was: only
+ * this kind of order is still looked at when it wakes up.
+ */
+const stand = (param: AudioParam, value: number, at: number) => param.setTargetAtTime(value, at, LEAST);
 
 const shareAt = ({ from, to, begins, ends }: Volume, time: number) =>
   time < begins ? from : time >= ends ? to : from + ((to - from) * (time - begins)) / (ends - begins);
@@ -65,6 +71,7 @@ export const createAnswerRoom = (
         param.cancelScheduledValues(begins);
         param.setValueAtTime(from * stands, begins);
         param.linearRampToValueAtTime(to * stands, ends);
+        stand(param, to * stands, ends);
         Object.assign(volume, { from, to, begins, ends });
       }
     },
@@ -76,6 +83,7 @@ export const createAnswerRoom = (
         const from = shareAt(volume, at);
         param.cancelScheduledValues(at);
         param.setValueAtTime(stands, at);
+        stand(param, stands, at);
         Object.assign(volume, { from, to: 1, begins: at, ends: at });
       }
     }

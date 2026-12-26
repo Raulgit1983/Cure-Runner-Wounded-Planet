@@ -19,6 +19,8 @@ import {
   type Place
 } from './arrangement';
 import type { Answer } from './answerRoom';
+import type { ClosingPart } from './palettes/closing';
+import { secondsUntil } from './stumble';
 import { createVoices, type VoicesOptions } from './voices';
 
 /**
@@ -46,6 +48,8 @@ const MOST_LATENCY = 0.08;
 export const ENGINE_DELAY = 0.006;
 /** The band gets ready in slices of about this many ms, so that no picture waits for it. */
 const SLICE_MS = 6;
+/** Seconds from a pause until whatever still sounds behind the closed door is cut. */
+const CUT = 0.18;
 /** Being ready for a shield is a smaller piece of news than having found something. */
 const SMALL_NEWS = 0.6;
 
@@ -83,6 +87,8 @@ export const createChapterMusic = (
   const goesRound = score.chapter === 'chomper';
 
   let sounding = false;
+  /** The way out stays shut until here: what a pause cut has to be gone. */
+  let cutAt = 0;
   let nextStep = 0;
   let offset = 0;
   let latency = 0;
@@ -90,7 +96,7 @@ export const createChapterMusic = (
   /** One line places every sound: `at(beat)`. Set by `frame`. */
   let here = 0;
   let beatsNow = 0;
-  let beatSeconds = 60 / score.bpm;
+  const beatSeconds = 60 / score.bpm;
   let songStart = Number.POSITIVE_INFINITY;
   /** A song that has been announced and waits for the clock to come to it. */
   let nextSong = Number.POSITIVE_INFINITY;
@@ -109,15 +115,14 @@ export const createChapterMusic = (
   let joinedAt = -1;
   let light = 0;
   /** Whose instruments are playing: the closing song passes through all four worlds. */
-  let wearing = score.chapter;
+  let wearing: string = score.chapter;
   /** The last note he sang: a pause in the middle of it does not take it away. */
   let singing: Waiting | null = null;
-  const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
-  /**
-   * A stumble slows the clock down for less than a second. A value asked for in
-   * that moment is still what the song says it is: it does not grow with it.
-   */
-  const lasting = (beats: number) => beats * Math.min(beatSeconds, 60 / score.bpm);
+  /** A stumble slows the clock down for less than a second: `at` knows how it comes back. */
+  let speed = 1;
+  const at = (beat: number) => here + secondsUntil((beat - beatsNow) * beatSeconds, speed);
+  /** A value is as long as the way from its beat to its end, slow moments and all. */
+  const lasting = (from: number, beats: number) => at(from + beats) - at(from);
 
   // The world's own notes first; then the first phrase of each world that visits the ending.
   const home = parts[parts.length - 1];
@@ -128,7 +133,7 @@ export const createChapterMusic = (
     for (const part of parts) {
       chores.push(...voices.prepare(part.score.chapter, {
         ...pitchesOf({ ...part.score, phrases: { only: part.phrase } }), ...(part === home ? { exit } : {})
-      }));
+      }, part === home ? 'gathers' : 'passes'));
     }
   }
   let slice = 0;
@@ -150,16 +155,17 @@ export const createChapterMusic = (
     const heads = place?.phrase.notes ?? [];
     const begins = place !== null && place.at < heads[0].at + 0.01;
     const ends = place !== null && place.at > heads[heads.length - 1].at - 0.01;
-    const sung = { at: at(beat), seconds: lasting(beats), midi, accent, begins, ends };
+    const sung = { at: at(beat), seconds: lasting(beat, beats), midi, accent, begins, ends };
     if (voice === 'lead') {
       singing = note;
       voices.lead(sung);
     } else voices.memory(sung, share);
   };
-  const wear = (id: ChapterId) => {
-    if (id === wearing) return;
-    wearing = id;
-    voices.palette(id);
+  const wear = (id: ChapterId, part?: ClosingPart) => {
+    const who = part ? `${id} ${part}` : id;
+    if (who === wearing) return;
+    wearing = who;
+    voices.palette(id, part);
   };
   /** By the event in the score, never by the clock: every answer, in every lap. */
   const hearAnswer = (start: number, next: Answer) => {
@@ -252,16 +258,17 @@ export const createChapterMusic = (
     }
 
     const { score: written, phrase, at: inside, entry } = place;
-    wear(written.chapter);
+    if (ending && goesRound) wear(written.chapter, entry === parts.length - 1 ? 'gathers' : 'passes');
+    else wear(written.chapter);
     if (ending) players = Number.POSITIVE_INFINITY;
     else letIn(entry);
 
     // Whatever rings is damped where a silence is written.
     const silence = Math.min(...phrase.rests.filter((rest) => rest > inside)) - inside;
-    const most = Number.isFinite(silence) ? lasting(silence) : undefined;
+    const most = Number.isFinite(silence) ? lasting(beat, silence) : undefined;
     for (const stroke of strokesAt(place, players, light)) {
       if (stroke.role === 'heart') voices.heart(start, stroke.level);
-      else if (stroke.role === 'bass') voices.bass(start, lasting(stroke.beats), stroke.midi, inside % written.meter === 0);
+      else if (stroke.role === 'bass') voices.bass(start, lasting(beat, stroke.beats), stroke.midi, inside % written.meter === 0);
       else if (stroke.role === 'figure') voices.figure(start, stroke.midi, most);
       else if (stroke.role === 'bell') voices.bell(start, stroke.midi, 0.8, stroke.far, most);
       else voices.brush(start, stroke.role, stroke.level);
@@ -273,14 +280,14 @@ export const createChapterMusic = (
         // One silence after another is one long silence.
         let beats = 1;
         while (isRest(phrase, inside + beats)) beats += 1;
-        if (!inside || !isRest(phrase, inside - 1)) voices.rest(start, lasting(beats));
+        if (!inside || !isRest(phrase, inside - 1)) voices.rest(start, lasting(beat, beats));
       }
     } else if (plays(written, players, 'pad')) {
       const chord = chordAt(written, phrase, inside);
       const chordStart = beat - (inside - chord.from);
       if (padChord !== chordStart) {
         const left = Math.min(chord.to - inside, untilRest(written, phrase, inside));
-        voices.pad.chord(start, voicingOf(written, chord.degree).pad, lasting(left));
+        voices.pad.chord(start, voicingOf(written, chord.degree).pad, lasting(beat, left));
       }
       padChord = chordStart;
       if (!padOpen) voices.pad.open(start);
@@ -289,9 +296,9 @@ export const createChapterMusic = (
 
     if (inside === 0 && !ending && goesRound) repeatWhatCameBack(beat);
     if (ending && entry === parts.length - 1 && inside === written.meter) {
-      // Home: the last bar opens like a small harp.
+      // Home: the last bar opens like a small harp. Quietly: it falls together with the tune, and in most worlds with its last note.
       [0, 2, 4, 7].forEach((rung, index) =>
-        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 1.1, index === 3)
+        voices.bell(start + index * 0.05, midiOf(written, rung) + 12, 0.65, index === 3)
       );
     }
     if (ending && entry === parts.length - 1 && inside === last.at) voices.exit(start, at(beat + last.beats), exit[0]);
@@ -350,11 +357,11 @@ export const createChapterMusic = (
         sounding = true;
         // A pause ended the pad: let its chord come back at once.
         padChord = -1;
-        master.gain.cancelScheduledValues(now);
-        master.gain.setTargetAtTime(1, now, steady ? 0.05 : 0.5);
+        // What was cut is over before the door opens again, however soon that is.
+        master.gain.setTargetAtTime(1, Math.max(now, cutAt), steady ? 0.05 : 0.5);
       }
       steady = true;
-      beatSeconds = 60 / Math.max(30, tempo);
+      speed = Math.max(0.25, tempo / score.bpm);
       beatsNow = beats;
       here = time + offset - latency - ENGINE_DELAY;
       if (back) takeUp(beats);
@@ -363,7 +370,7 @@ export const createChapterMusic = (
       voices.light(now, light);
 
       // Steps already gone by (a hitch) are skipped, never bunched up.
-      nextStep = Math.max(nextStep, Math.floor((beats - 0.06 / beatSeconds) * STEPS_PER_BEAT));
+      nextStep = Math.max(nextStep, Math.floor((beats - (0.06 * speed) / beatSeconds) * STEPS_PER_BEAT));
       while (at(nextStep / STEPS_PER_BEAT) <= now + LOOKAHEAD) {
         // What was written before this step is still played by the world before it.
         flush(now, nextStep / STEPS_PER_BEAT);
@@ -430,7 +437,8 @@ export const createChapterMusic = (
       const now = context.currentTime;
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(0, now, 0.03);
-      voices.hush(now + 0.18);
+      voices.hush(now + CUT);
+      cutAt = now + CUT + 0.01;
     },
     dispose() {
       clearTimeout(slice);

@@ -279,7 +279,7 @@ describe.each(['a', 'b', 'c'])('the planet as a child plays it, with band %s', (
       const { beat, beats } = taken[index];
       expect(Math.abs(at - passes(beat))).toBeLessThan(0.03);
       const end = passes(beat + beats);
-      expect(at + seconds, `the note on beat ${beat}`).toBeLessThan(end + 0.06);
+      expect(at + seconds, `the note on beat ${beat}`).toBeLessThan(end + 0.02);
       // What he trips over while it sounds could not be known.
       expect(at + seconds).toBeGreaterThan(end - 0.3);
       for (const source of sources) expect(source.endsAt).toBeLessThan(at + seconds + 0.08);
@@ -313,42 +313,41 @@ describe.each(['a', 'b', 'c'])('the planet as a child plays it, with band %s', (
 });
 
 describe('a band that is ready', () => {
-  it.each(['a', 'b', 'c'])('makes nothing in the middle of a run: %s', (variant) => {
-    for (const id of ['wounded-planet', 'moonlight-mountain', 'black-forest', 'chomper'] as const) {
-      if (id !== 'wounded-planet' && variant !== 'a') continue;
-      const score = songs[id];
-      const context = new FakeContext();
-      const music = createChapterMusic(score, context.asContext, context.out, { variant, atOnce: true });
-      const [tables, fixed] = [context.buffers.length, context.nodes.length];
-      const memory = createSongMemory(score);
-      for (const phrase of Object.values(score.phrases)) phrase.notes.forEach((_, index) => memory.caught(phrase, index));
-      let beat = 7.9;
-      const frame = (to: number, light: number) => {
-        for (; beat < to; beat += 0.1) {
-          context.goTo(((beat - 7.9) * 60) / score.bpm);
-          music.frame({ time: ((beat - 7.9) * 60) / score.bpm, beats: beat, tempo: score.bpm, light });
-        }
-      };
-      music.begin(8, memory);
-      score.form.forEach((_, index) => {
-        music.phrase(index, 8 + index * 2 * score.meter);
-        frame(8 + (index + 1) * 2 * score.meter - 0.1, index / score.form.length);
-      });
-      for (const kind of ['stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
-      const finale = Math.ceil(beat / 4 + 1) * 4;
-      music.finale(finale, memory.ending());
-      frame(finale + 48, 1);
-      expect(all(context, 'lead', 'memory', 'bass', 'figure', 'bell', 'cue').length).toBeGreaterThan(60);
-      expect(context.buffers.length).toBe(tables);
-      // Whatever was built for a note has been taken apart; only the air of a world goes round.
-      music.quiet();
-      context.goTo(1e6);
-      const loose = context.nodes.slice(fixed).filter((node) => context.sources.includes(node) && node.connected && !(node.loop && node.endsAt === Number.POSITIVE_INFINITY));
-      expect(loose).toHaveLength(0);
-      music.dispose();
-      context.goTo(2e6);
-      expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
-    }
+  it.each([
+    ['wounded-planet', 'a'], ['wounded-planet', 'b'], ['wounded-planet', 'c'], ['moonlight-mountain', 'a'], ['black-forest', 'a'], ['chomper', 'a']
+  ] as const)('makes nothing in the middle of a run: %s %s', (id, variant) => {
+    const score = songs[id];
+    const context = new FakeContext();
+    const music = createChapterMusic(score, context.asContext, context.out, { variant, atOnce: true });
+    const [tables, fixed] = [context.buffers.length, context.nodes.length];
+    const memory = createSongMemory(score);
+    for (const phrase of Object.values(score.phrases)) phrase.notes.forEach((_, index) => memory.caught(phrase, index));
+    let beat = 7.9;
+    const frame = (to: number, light: number) => {
+      for (; beat < to; beat += 0.1) {
+        context.goTo(((beat - 7.9) * 60) / score.bpm);
+        music.frame({ time: ((beat - 7.9) * 60) / score.bpm, beats: beat, tempo: score.bpm, light });
+      }
+    };
+    music.begin(8, memory);
+    score.form.forEach((_, index) => {
+      music.phrase(index, 8 + index * 2 * score.meter);
+      frame(8 + (index + 1) * 2 * score.meter - 0.1, index / score.form.length);
+    });
+    for (const kind of ['stumble', 'shield-ready', 'shielded', 'found'] as const) music.cue(kind);
+    const finale = Math.ceil(beat / 4 + 1) * 4;
+    music.finale(finale, memory.ending());
+    frame(finale + 48, 1);
+    expect(all(context, 'lead', 'memory', 'bass', 'figure', 'bell', 'cue').length).toBeGreaterThan(60);
+    expect(context.buffers.length).toBe(tables);
+    // Whatever was built for a note has been taken apart; only the air of a world goes round.
+    music.quiet();
+    context.goTo(1e6);
+    const loose = context.nodes.slice(fixed).filter((node) => context.sources.includes(node) && node.connected && !(node.loop && node.endsAt === Number.POSITIVE_INFINITY));
+    expect(loose).toHaveLength(0);
+    music.dispose();
+    context.goTo(2e6);
+    expect(context.nodes.filter(({ connected, to }) => connected && to.length)).toHaveLength(0);
   });
 
   it('gets ready in small pieces while nobody plays, and stops if the world is left', () => {
@@ -413,6 +412,27 @@ describe('the clock of the song', () => {
     const end = 20 + (3.1 * 60) / score.bpm - ENGINE_DELAY;
     expect(lead[1].at + (lead[1].seconds ?? 0)).toBeCloseTo(end, 2);
     expect(heard(lead[1], end)).toBeLessThan(heard(lead[1], end - 0.05) * 0.1);
+  });
+
+  it('opens the door again only when what it cut is gone, however soon he comes back', () => {
+    const score = songs['moonlight-mountain'];
+    const context = new FakeContext();
+    const music = createChapterMusic(score, context.asContext, context.out);
+    const [door] = context.nodes;
+    music.frame({ time: 0, beats: 7.9, tempo: score.bpm, light: 0 });
+    music.note({ beat: 8, beats: 6, midi: 65 }, 1);
+    const frame = (time: number) => {
+      context.goTo(time);
+      music.frame({ time, beats: 7.9 + (time * score.bpm) / 60, tempo: score.bpm, light: 0 });
+    };
+    frame(1);
+    const cut = context.sources.filter(({ startsAt, endsAt }) => startsAt < 1 && endsAt > 1.3);
+    music.quiet();
+    for (const back of [1.02, 1.05, 1.1]) frame(back);
+    const last = Math.max(...cut.map(({ endsAt }) => endsAt).filter(Number.isFinite));
+    expect(last).toBeCloseTo(1.18, 6);
+    for (let time = last - 0.05; time < last + 0.009; time += 0.003) expect(door.gain.read(time)).toBeLessThan(0.02);
+    expect(door.gain.read(last + 0.4)).toBeGreaterThan(0.95);
   });
 
   it('turns no knob while nothing changes', () => {

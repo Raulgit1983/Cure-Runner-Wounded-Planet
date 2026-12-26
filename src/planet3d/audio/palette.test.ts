@@ -70,8 +70,10 @@ describe.each(palettes)('the palette of %s', (name, palette) => {
       // A second step behind the beat belongs to the hands of the works; the only one with a pitch is known by name.
       if (layer.after && role !== 'shake') expect([role, layer.plays, layer.octave, layer.answers]).toEqual(['figure', 'tones', 1, -24]);
       // Whatever rings long enough to have a pitch is the note or its octaves, a hair apart at most.
+      // Only the big tube of the encounter answers below it.
+      const octaves = name === 'chomper' ? [0.5, 1, 2, 4] : [1, 2, 4];
       if (layer.plays !== 'tones' || layer.hertz) continue;
-      for (const [ratio, , , end] of layer.tones) if (end > 100) expect(Math.min(...[1, 2, 4].map((whole) => Math.abs(ratio / whole - 1))), `${role}: ${ratio}`).toBeLessThan(0.01);
+      for (const [ratio, , , end] of layer.tones) if (end > 100) expect(Math.min(...octaves.map((whole) => Math.abs(ratio / whole - 1))), `${role}: ${ratio}`).toBeLessThan(0.01);
     }
     // And the octaves of the tune stay under it, in every light.
     const own = palette.lead.filter(({ octave = 0 }) => octave === 0);

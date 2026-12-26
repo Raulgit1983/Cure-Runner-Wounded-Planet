@@ -1,4 +1,4 @@
-import { breathe, midiToHz, underLid, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
+import { breathe, endOf, midiToHz, shut, underLid, type Body, type InstrumentKit, type Note, type Prepared } from './kit';
 
 /**
  * The winds of the band: clarinet, bass clarinet, flute, soft brass and a small
@@ -250,8 +250,8 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
 
   const play = (to: AudioNode, note: Note) => {
     const start = kit.soon(note.at);
-    const seconds = Math.max(0.06, note.at + note.seconds - start);
-    const end = start + seconds;
+    const end = endOf(start, note);
+    const seconds = end - start;
     const follows = Math.abs(start - lastEnd) < 0.03;
     lastEnd = end;
     const pressure = pressureOf(note);
@@ -277,7 +277,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const lid = out === to ? [] : [out];
     const reed = tables.map((buffer, index) => {
       const source = context.createBufferSource();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.buffer = buffer;
       source.loop = true;
       source.playbackRate.value = rates[0];
@@ -301,7 +301,7 @@ const createWind = (kit: InstrumentKit, wind: Wind): Prepared => {
     const inhale = start - early * shape.step;
     const air = context.createBufferSource();
     const beating = context.createGain();
-    const breath = context.createGain();
+    const breath = shut(context);
     air.buffer = kit.noise;
     air.loop = true;
     air.playbackRate.value = speed;
@@ -504,7 +504,7 @@ export const createReedOrgan = (kit: InstrumentKit, { partials }: Reed = {}): Pr
   const play = (to: AudioNode, note: Note) => {
     const { at, seconds: written, midi, level, body, air } = note;
     const start = kit.soon(at);
-    const seconds = Math.max(0.06, at + written - start);
+    const seconds = endOf(start, note) - start;
     const { buffers, peak } = tablesOf(midi);
     const out = underLid(kit, to, note, start);
     // As with a wind: all there when it has made 95 % of its way, and then it withdraws.
@@ -524,7 +524,7 @@ export const createReedOrgan = (kit: InstrumentKit, { partials }: Reed = {}): Pr
         curve[i] = (level / peak) * (index ? SECOND_REED : 1) * speaks * stays(t) * bellows * fall;
       }
       const source = context.createBufferSource();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.buffer = buffer;
       source.loop = true;
       source.playbackRate.value = (midiToHz(midi) * 2 ** ((index ? REED_APART : 0) / 1200) * TURN) / context.sampleRate;

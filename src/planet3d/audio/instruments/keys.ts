@@ -1,4 +1,4 @@
-import { midiToHz, type InstrumentKit, type Prepared } from './kit';
+import { midiToHz, shut, type InstrumentKit, type Prepared } from './kit';
 import { addModes, addPuff, damp, finish, forceOf, releaseOf, tablesFor, type Mode } from './strung';
 
 /**
@@ -77,7 +77,7 @@ export const createFeltPiano = (kit: InstrumentKit): Prepared => {
     const force = forceOf(note);
     const { source, rate, buffer } = tables.source(midi);
     const felt = context.createBiquadFilter();
-    const envelope = context.createGain();
+    const envelope = shut(context);
     // Softly, the felt has time to swallow more.
     felt.type = 'lowpass';
     felt.Q.value = -2;

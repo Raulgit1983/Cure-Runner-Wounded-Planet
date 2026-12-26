@@ -18,6 +18,8 @@ export const HELD = ['clarinet', 'bassClarinet', 'flute', 'brass', 'organ', 'cel
 /** Struck or plucked: they speak at once and die away. */
 export const STRUCK = [
   'kalimba', 'marimba', 'vibraphone', 'musicBox', 'celesta', 'glockenspiel', 'bell', 'pizzicato', 'harp', 'piano',
+  // The bars that the moon and the forest bring.
+  'glass', 'woodBar', 'slitBlock',
   // The long tines of a musical box, and its short ones.
   'comb', 'pin'
 ] as const;

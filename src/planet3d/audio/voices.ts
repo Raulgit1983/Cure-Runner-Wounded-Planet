@@ -1,7 +1,7 @@
 import type { ChapterId } from '../contracts';
 import { createAnswerRoom, type Answer } from './answerRoom';
 import { createAir, createDust, createPad, createSub, type Bed } from './instruments/electronics';
-import { createInstrumentKit, midiToHz, type Air, type Body, type Closing, type Instrument, type InstrumentKit, type Prepared } from './instruments/kit';
+import { createInstrumentKit, midiToHz, shut, type Air, type Body, type Closing, type Instrument, type InstrumentKit, type Prepared } from './instruments/kit';
 import { createFeltPiano } from './instruments/keys';
 import {
   createBell,
@@ -15,6 +15,7 @@ import {
 import { createPercussion, type DrumPart, type Percussion, type Table } from './instruments/percussion';
 import { seeded } from './instruments/seeded';
 import { createCello, createHarp, createPizzicato, createStringEnsemble } from './instruments/strings';
+import { createGlass, createSlitBlock, createWoodBar } from './instruments/worldBars';
 import { createComb, createPin, createWorks, type Work, type Works } from './instruments/works';
 import { createBassClarinet, createClarinet, createFlute, createReedOrgan, createSoftBrass, type Reed } from './instruments/winds';
 import {
@@ -33,6 +34,7 @@ import {
   type StruckLayer
 } from './palette';
 import { paletteOf } from './palettes';
+import { closingLightOf, closingPaletteOf, type ClosingPart } from './palettes/closing';
 import { createSpace, type Space } from './space';
 import { createStrip, type Passing, type Strip } from './strip';
 
@@ -107,10 +109,13 @@ export interface Voices {
   tempo(now: number, beatSeconds: number): void;
   /** A written silence: what still rings in the room steps aside. */
   rest(at: number, seconds: number): void;
-  /** Whose instruments play whatever is asked for from now on. */
-  palette(id: ChapterId): void;
+  /**
+   * Whose instruments play whatever is asked for from now on. `part`: in the
+   * song that closes the journey, where a world only passes or all are together.
+   */
+  palette(id: ChapterId, part?: ClosingPart): void;
   /** Small pieces of work, to be done before the run: no instrument has to be made in the middle of it. */
-  prepare(id: ChapterId, pitches: Pitches): Array<() => void>;
+  prepare(id: ChapterId, pitches: Pitches, part?: ClosingPart): Array<() => void>;
   /** Everything that sounds ends at `at`. */
   hush(at: number): void;
   dispose(): void;
@@ -246,6 +251,9 @@ const createStand = (kit: InstrumentKit) => {
         case 'pizzicato': return once(plays, () => createPizzicato(kit));
         case 'harp': return once(plays, () => createHarp(kit));
         case 'piano': return once(plays, () => createFeltPiano(kit));
+        case 'glass': return once(plays, () => createGlass(kit));
+        case 'woodBar': return once(plays, () => createWoodBar(kit));
+        case 'slitBlock': return once(plays, () => createSlitBlock(kit));
         case 'comb': return once(plays, () => createComb(kit));
         case 'pin': return once(plays, () => createPin(kit));
       }
@@ -286,7 +294,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       if (hertz > context.sampleRate * 0.42) continue;
       const lasts = Math.min(seconds, end / 1000);
       const source = context.createOscillator();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.frequency.value = hertz;
       const top = level * gain;
       envelope.gain.setValueAtTime(top * GONE, start);
@@ -305,7 +313,7 @@ const createBand = (kit: InstrumentKit, space: Space, stand: Stand, palette: Pal
       const lasts = Math.max(0.012, Math.min(end / 1000, seconds * LONGEST_PUFF));
       const source = context.createBufferSource();
       const band = context.createBiquadFilter();
-      const envelope = context.createGain();
+      const envelope = shut(context);
       source.buffer = kit.noise;
       source.loop = true;
       // The noise always starts at its beginning: another speed is another breath.
@@ -622,13 +630,18 @@ export const createVoices = (
   const kit = createInstrumentKit(context);
   const space = createSpace(context, destination, later, paletteOf(world, variant).warm);
   const stand = createStand(kit);
-  const bands = new Map<ChapterId, Band>();
+  const bands = new Map<string, Band>();
   let beat = 0.5;
   let light = 0;
-  const bandOf = (id: ChapterId) => {
-    let band = bands.get(id);
+  /** In the last song every world has a small band, and a light of its own. */
+  const bandOf = (id: ChapterId, part?: ClosingPart) => {
+    const name = part ? `${id} ${part}` : id;
+    let band = bands.get(name);
     if (!band) {
-      bands.set(id, (band = createBand(kit, space, stand, paletteOf(id, variant), mix, options)));
+      const made = createBand(kit, space, stand, part ? closingPaletteOf(id, part, variant) : paletteOf(id, variant), mix, options);
+      const most = part ? closingLightOf(id, part) : 1;
+      band = most === 1 ? made : { ...made, light: (now, value) => made.light(now, value * most) };
+      bands.set(name, band);
       band.tempo(beat);
       band.light(context.currentTime, light);
     }
@@ -705,10 +718,10 @@ export const createVoices = (
       band.tempo(beatSeconds);
     },
     rest: space.rest,
-    palette(id) {
+    palette(id, part) {
       const now = context.currentTime;
       const before = band;
-      band = bandOf(id);
+      band = bandOf(id, part);
       if (band === before) return;
       band.tempo(beat);
       band.light(now, light);
@@ -716,11 +729,11 @@ export const createVoices = (
       before.stands(now, false);
       band.stands(now, true);
     },
-    prepare(id, pitches) {
+    prepare(id, pitches, part) {
       return [
-        ...bandOf(id).prepare(pitches),
+        ...bandOf(id, part).prepare(pitches),
         () => {
-          if (bandOf(id) === band) band.stands(context.currentTime, true);
+          if (bandOf(id, part) === band) band.stands(context.currentTime, true);
         }
       ];
     },
