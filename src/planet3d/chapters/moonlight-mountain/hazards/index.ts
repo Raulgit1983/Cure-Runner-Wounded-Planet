@@ -58,12 +58,16 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms, swi
           float edge = 1.0 - clamp(dot(n, view), 0.0, 1.0);
           vec3 colour;
           if (vKind < 0.5) {
+            // As the mountain wakes, its ground and its light turn pale. Then danger
+            // is what stays dark: slate up to two thirds, ice only at the point.
+            float day = smoothstep(0.35, 0.80, uProgress) * (1.0 - safe);
             vec3 albedo = mix(vColour, vColour * uCore * 1.05, safe) * (1.0 - marks.x * 0.24);
+            albedo = mix(albedo, vec3(0.030, 0.042, 0.105) * (1.3 - marks.x * 0.6), day * smoothstep(0.92, 0.66, vAlong));
             colour = pencilLight(albedo, n, view, marks);
             // The points are the lightest thing on the path, and brighter on the beat.
-            float white = smoothstep(0.42, 0.86, vAlong);
+            float white = smoothstep(0.42 + 0.30 * day, 0.86 + 0.10 * day, vAlong);
             colour += mix(vec3(0.86, 0.95, 1.0), uCore * 0.7, safe) * white * (0.50 + 0.26 * uMoonBeat) * (1.0 - 0.6 * safe);
-            colour += vec3(0.45, 0.68, 0.86) * pow(edge, 2.2) * 0.5 * (1.0 - safe);
+            colour += vec3(0.45, 0.68, 0.86) * pow(edge, 2.2) * 0.5 * (1.0 - safe) * (1.0 - 0.8 * day);
           } else if (vKind < 1.5) {
             float rim = smoothstep(0.62, 0.86, vAlong) * smoothstep(1.0, 0.94, vAlong);
             colour = mix(vec3(0.020, 0.038, 0.056), mix(vec3(0.62, 0.80, 0.92), uCore, safe) * (0.42 + 0.2 * uMoonBeat), rim * 0.8);
@@ -91,15 +95,15 @@ const createMaterials = ({ uniforms, disposer }: Kit, own: MountainUniforms, swi
     new ShaderMaterial({
       name: 'mountain-hazard-ink',
       side: BackSide,
-      uniforms: { uInk: { value: new Color(palette.ink) }, uSwing: swing },
+      uniforms: { uInk: { value: new Color(palette.ink) }, uSwing: swing, uProgress: uniforms.uProgress },
       vertexShader: /* glsl */ `
-        attribute vec3 aHull;
+        attribute vec3 aHull; uniform float uProgress;
         ${pose}
         void main() {
           mat4 place = modelMatrix * instanceMatrix;
           vec4 world = place * vec4(posed(position), 1.0);
           float away = distance(cameraPosition, world.xyz);
-          world.xyz += normalize(mat3(place) * aHull) * (0.018 + away * 0.0013);
+          world.xyz += normalize(mat3(place) * aHull) * (0.018 + away * 0.0013 + 0.014 * uProgress);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
