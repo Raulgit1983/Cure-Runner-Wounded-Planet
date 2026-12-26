@@ -1,0 +1,119 @@
+import type { ChapterId } from '../../contracts';
+import { isHeld, isStruck, volumeOf, type Exit, type Layer, type PadLayer, type Palette } from '../palette';
+import { bandAsked, paletteOf } from './index';
+
+/**
+ * Who plays the song that closes the journey. It goes through the four worlds
+ * and comes home, and every part is played by the band of its own world, read
+ * from its palette at that moment: whatever a world sounds like tomorrow, it
+ * sounds like that here, and the first planet with the band that was asked for.
+ *
+ * This is the one place to touch when the colours of the worlds have changed:
+ * how loud and how lit each part is, and who comes to the last one.
+ */
+
+/** A world on its way through, or all of them together for the last tune. */
+export type ClosingPart = 'passes' | 'gathers';
+
+interface Visit {
+  /** As if the world had this much light: from a bare beginning to all of it. */
+  light: number;
+  /** dB, so that no world is louder than the one before it. */
+  trim: number;
+  /** dB for its bells: in a phrase of two bars there is no long note to leave them alone in. */
+  bells: number;
+  /** Who stays at home. */
+  without?: ReadonlyArray<'figure' | 'bell' | 'shake' | 'knock'>;
+}
+export const VISITS: Readonly<Record<ChapterId, Visit>> = {
+  'wounded-planet': { light: 0.35, trim: 0, bells: -4, without: ['shake', 'knock'] },
+  // Its highest glass is kept for the last part.
+  'moonlight-mountain': { light: 0.45, trim: 0.5, bells: -2 },
+  'black-forest': { light: 0.7, trim: 0.3, bells: -6 },
+  chomper: { light: 1, trim: -1.3, bells: 0 }
+};
+/** dB for one of the three bands of the planet alone, on the way and at home: what is struck is taller than it sounds. */
+const BANDS: Readonly<Record<string, Readonly<Record<ClosingPart, number>>>> = {
+  b: { passes: -0.4, gathers: -1.4 },
+  c: { passes: -0.6, gathers: -0.3 }
+};
+/**
+ * The last tune is the planet's. Under it the creature sings with its own low
+ * voice, the wood of the forest runs in the gaps, and the glass of the moon
+ * answers. `dB`: on top of how loud each of them is in its own world.
+ */
+export const HOME: { light: number; trim: number; guests: Readonly<Record<'memory' | 'figure' | 'bell', readonly [world: ChapterId, dB: number]>> } = {
+  light: 1,
+  trim: 0.4,
+  guests: { memory: ['chomper', 0], figure: ['black-forest', 0], bell: ['moonlight-mountain', -8] }
+};
+
+/** What holds the chords on the way, for every world alike: it costs no tables. A bow joins it for the last part. */
+const ROAD: readonly PadLayer[] = [
+  { plays: 'analogue', level: 0.17, opens: 145, closes: 20, tone: [240, 900, 1.3], eq: [[170, -3, 0.8], [350, -4, 0.8]], seats: [0, 0.9, -0.9, 0.4] }
+];
+const ARRIVAL: readonly PadLayer[] = [
+  { ...ROAD[0], level: 0.2, tone: [240, 950, 1.3] },
+  { plays: 'cello', voices: [0], level: 0.055, pan: -0.25, force: 0.3, dark: 900, body: { rest: 0.75, settle: 250, attack: 140 }, send: { room: 0.1 } }
+];
+/** Everybody stops with the last note, and a bar of glass is still moving, very high, in a big room. */
+const EXIT: Exit = {
+  layer: { plays: 'vibraphone', level: 0.13, octave: 1, rings: 4000, pan: 0.1, force: 0.35, motor: [3.1, 0.25], send: { hall: 0.3 } },
+  after: 1200,
+  cuts: true
+};
+
+/** A phone is drawing three worlds while this plays: the first players of each role, and not the whole band. */
+const SEATS = { lead: 4, memory: 1, bass: 2, figure: 1, bell: 1, heart: 2, shake: 1, knock: 1, swell: 1 } as const;
+/** ms: what a visitor strikes does not stand in the way of the next one. */
+const RINGS = 900;
+/** Nobody is asked for these when the encounter is over. */
+const NOBODY = { stumble: [], shield: [], found: [], beds: [] } as const;
+
+/** Of all who blow, only the tune is close enough for its breath to be heard. */
+const first = (layers: readonly Layer[], seats: number, close = 0): Layer[] =>
+  layers.slice(0, seats).map((layer, index) => (isHeld(layer) && layer.breath !== false && index >= close ? { ...layer, breath: false } : layer));
+/** The song always sings under a tune here, and never alone. */
+const shadowOf = ({ memory }: Palette) => first(memory.filter(({ only }) => only !== 'alone'), SEATS.memory);
+/** The same loudness in another band. */
+const louder = <T extends { level: number }>(layers: readonly T[], share: number) => layers.map((layer) => ({ ...layer, level: layer.level * share }));
+
+export const closingPaletteOf = (id: ChapterId, part: ClosingPart, variant = bandAsked()): Palette => {
+  const world = paletteOf(id, variant);
+  const { trim, bells, without = [] }: Omit<Visit, 'light'> = part === 'gathers' ? { trim: HOME.trim, bells: 0 } : VISITS[id];
+  const seated = Object.fromEntries(
+    (Object.keys(SEATS) as Array<keyof typeof SEATS>).map((role) => [
+      role, role === 'memory' ? shadowOf(world) : (without as readonly string[]).includes(role) ? [] : first(world[role], SEATS[role], role === 'lead' ? 1 : 0)
+    ])
+  ) as unknown as Pick<Palette, keyof typeof SEATS>;
+  const band: Palette = {
+    ...world,
+    ...seated,
+    ...NOBODY,
+    bell: louder(seated.bell, 10 ** (bells / 20)),
+    trim: (world.trim ?? 0) + trim + (id === 'wounded-planet' ? (BANDS[variant]?.[part] ?? 0) : 0),
+    space: { ...world.space, room: 'walls' },
+    pad: louder(ROAD, 1 / volumeOf(world)),
+    answer: undefined,
+    exit: undefined
+  };
+  if (part === 'passes') return band;
+  const visitor = (role: keyof typeof HOME.guests): readonly Layer[] => {
+    const [from, dB] = HOME.guests[role];
+    const theirs = paletteOf(from, variant);
+    const layers = role === 'memory' ? shadowOf(theirs) : first(theirs[role], SEATS[role]);
+    return louder(layers, (volumeOf(theirs) / volumeOf(world)) * 10 ** (dB / 20))
+      .map((layer) => (isStruck(layer) ? { ...layer, rings: Math.min(layer.rings ?? RINGS, RINGS) } : layer));
+  };
+  return {
+    ...band,
+    memory: visitor('memory'),
+    figure: visitor('figure'),
+    bell: visitor('bell'),
+    pad: louder(ARRIVAL, 1 / volumeOf(world)),
+    exit: { ...EXIT, layer: louder([EXIT.layer], 1 / volumeOf(world))[0] }
+  };
+};
+
+export const closingLightOf = (id: ChapterId, part: ClosingPart) =>
+  part === 'gathers' ? HOME.light : VISITS[id].light;

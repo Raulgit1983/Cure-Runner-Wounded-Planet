@@ -124,17 +124,19 @@ for (const id of chapters) {
   if (mix.stretches.length) {
     const phrases = mix.stretches.map((stretch, index) => {
       const { from, to } = stretch;
-      return { ...stretch, label: `${index + 1} ${stretch.name}`, ...programOf(mix.path, heard, from, to) };
+      const sources = mix.after.over.slice(Math.floor(from * 50), Math.floor(to * 50)).sort((a, b) => a - b);
+      return { ...stretch, sources: { median: sources[sources.length >> 1], most: sources[sources.length - 1] }, label: `${index + 1} ${stretch.name}`, ...programOf(mix.path, heard, from, to) };
     });
-    report.astra.tramos = Object.fromEntries(phrases.map(({ label, from, to, name, answering, open, ...fields }) => [label, fields]));
-    console.log('  phrase by phrase: LUFS, bands against the whole, side against middle');
-    for (const { label, LUFS, bands, SM } of phrases) console.log(`    ${label.padEnd(8)} ${line([LUFS])}  ${line(bands)}  ${line([SM])}`);
+    report.stretches = phrases.map(({ label, from, to, sources }) => ({ label, from, to, sources }));
+    report.astra.tramos = Object.fromEntries(phrases.map(({ label, from, to, name, answering, open, sources, ...fields }) => [label, fields]));
+    console.log('  phrase by phrase: LUFS, bands against the whole, side against middle, sounds at once');
+    for (const { label, LUFS, bands, SM, sources } of phrases) console.log(`    ${label.padEnd(8)} ${line([LUFS])}  ${line(bands)}  ${line([SM])}  ${line([sources.median, sources.most], 0)}`);
     const spread = (band) => {
       const sorted = [...phrases].sort((a, b) => a.bands[band] - b.bands[band]);
       const [least, most] = [sorted[0], sorted[sorted.length - 1]];
       return { by: round(most.bands[band] - least.bands[band]), barest: least.label, brightest: most.label };
     };
-    const run = phrases.filter(({ name }) => name !== 'end');
+    const run = phrases.filter(({ name }) => !name.startsWith('end'));
     const meanOf = (list) => 10 * Math.log10(list.reduce((sum, { LUFS }) => sum + 10 ** (LUFS / 10), 0) / list.length);
     const third = Math.round(run.length / 3);
     report.arc = { presence: spread(4), air: spread(5), growth: round(meanOf(run.slice(-third)) - meanOf(run.slice(0, third))) };
@@ -223,7 +225,7 @@ for (const id of chapters) {
     }
   }
 
-  if (wantChild && id !== 'chomper') {
+  if (wantChild) {
     const child = await render(id, 'child', { player: 'child' });
     const { story, after } = child;
     const sound = readWav(child.path);

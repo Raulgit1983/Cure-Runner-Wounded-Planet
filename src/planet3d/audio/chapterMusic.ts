@@ -19,6 +19,7 @@ import {
   type Place
 } from './arrangement';
 import type { Answer } from './answerRoom';
+import type { ClosingPart } from './palettes/closing';
 import { createVoices, type VoicesOptions } from './voices';
 
 /**
@@ -109,7 +110,7 @@ export const createChapterMusic = (
   let joinedAt = -1;
   let light = 0;
   /** Whose instruments are playing: the closing song passes through all four worlds. */
-  let wearing = score.chapter;
+  let wearing: string = score.chapter;
   /** The last note he sang: a pause in the middle of it does not take it away. */
   let singing: Waiting | null = null;
   const at = (beat: number) => here + (beat - beatsNow) * beatSeconds;
@@ -123,7 +124,7 @@ export const createChapterMusic = (
     for (const part of parts) {
       chores.push(...voices.prepare(part.score.chapter, {
         ...pitchesOf({ ...part.score, phrases: { only: part.phrase } }), ...(part === home ? { exit } : {})
-      }));
+      }, part === home ? 'gathers' : 'passes'));
     }
   }
   let slice = 0;
@@ -151,10 +152,11 @@ export const createChapterMusic = (
       voices.lead(sung);
     } else voices.memory(sung, share);
   };
-  const wear = (id: ChapterId) => {
-    if (id === wearing) return;
-    wearing = id;
-    voices.palette(id);
+  const wear = (id: ChapterId, part?: ClosingPart) => {
+    const who = part ? `${id} ${part}` : id;
+    if (who === wearing) return;
+    wearing = who;
+    voices.palette(id, part);
   };
   /** By the event in the score, never by the clock: every answer, in every lap. */
   const hearAnswer = (start: number, next: Answer) => {
@@ -247,7 +249,8 @@ export const createChapterMusic = (
     }
 
     const { score: written, phrase, at: inside, entry } = place;
-    wear(written.chapter);
+    if (ending && goesRound) wear(written.chapter, entry === parts.length - 1 ? 'gathers' : 'passes');
+    else wear(written.chapter);
     if (ending) players = Number.POSITIVE_INFINITY;
     else letIn(entry);
 
