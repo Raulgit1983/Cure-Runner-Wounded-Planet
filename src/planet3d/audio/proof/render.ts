@@ -22,7 +22,8 @@ import { PARTS, type Mix, type Part } from '../voices';
 export const RATE = 44100;
 const PICTURES = 30;
 /** The first beat is one bar in; the clock of the proof starts with the run. */
-const TAIL_SECONDS = 4;
+/** Beats after the last note: the heart goes on, and its last beat is not cut while it still rings. */
+const TAIL_BEATS = 7.9;
 
 export interface Written extends Sounding {
   /** Seconds from the start of the sound file where it should begin. */
@@ -193,7 +194,7 @@ export const runOf = (id: ChapterId, music: Music, player: Player, seed = CHILD)
           music.cue('found');
           self.finaleAt = secondsOf(start);
           const last = ending[ending.length - 1];
-          self.seconds = secondsOf(start + last.beat + last.beats) + TAIL_SECONDS;
+          self.seconds = secondsOf(start + last.beat + last.beats + TAIL_BEATS);
           for (const { from, phrase, score: world } of endingOf(score)) {
             const to = secondsOf(start + from + phraseBeats(world));
             stretches.push({ name: 'end', from: secondsOf(start + from), to, answering: false, open: false });
@@ -259,7 +260,7 @@ const encounterOf = (music: Music): Performance => {
         music.finale(start, ending);
         self.finaleAt = secondsOf(start);
         const last = ending[ending.length - 1];
-        self.seconds = secondsOf(start + last.beat + last.beats) + TAIL_SECONDS;
+        self.seconds = secondsOf(start + last.beat + last.beats + TAIL_BEATS);
         for (const note of ending) {
           lead.push({ ...note, beat: start + note.beat, from: secondsOf(start + note.beat), value: valueOf(note.beats) });
         }
