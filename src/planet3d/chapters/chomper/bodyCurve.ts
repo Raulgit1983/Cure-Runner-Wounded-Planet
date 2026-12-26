@@ -22,7 +22,7 @@ const lying = (left: number, height: number, z: number): Spot => {
 export const CONTROLS = 24;
 /** Point where the two necks meet, resting in the water. */
 export const COIL_POINT = 15;
-export const COIL: Spot = [3.35, -0.7, -1.6];
+export const COIL: Spot = [3.2, -0.7, -1.6];
 export const VERTEBRAE = 36;
 const SAMPLES = 120;
 
@@ -46,60 +46,40 @@ const DRAWN: ReadonlyArray<readonly [number, number]> = [
   [435, 741], [440, 683], [414, 610], [372, 552], [341, 505], [341, 463], [372, 444], [402, 445]
 ];
 const SIZE = 0.87 / 89;
+/** Seen a little from the hero's side: as wide as on the sheet, hardly turned into the distance. */
 const drawn = DRAWN.map(([x, y], i): Spot => {
   const across = (393 - x) * SIZE;
-  const towards = i < 5 ? (5 - i) * 0.17 : i > 18 ? (i - 18) * 0.12 : 0;
-  // The red head leans in a little, so a narrow phone shows it whole.
-  const inside = Math.max(0, 7 - i) * 0.03;
-  return [COIL[0] + across * 0.76 - inside, COIL[1] + (767 - y) * SIZE, COIL[2] - across * 0.45 + towards];
+  const towards = i < 5 ? (5 - i) * 0.14 : i > 18 ? (i - 18) * 0.12 : 0;
+  return [COIL[0] + across * 0.9, COIL[1] + (767 - y) * SIZE, COIL[2] - across * 0.2 + towards];
 });
 const redAtRest = drawn.slice(0, COIL_POINT + 1);
 const goldAtRest = drawn.slice(COIL_POINT);
-
-/** Down beside the coil: the head that is not acting makes room. */
-const goldAside: readonly Spot[] = [COIL, [2.8, -0.45, -1.6], [2.8, 0.25, -1.7], [3.3, 0.95, -1.75], [3.95, 1.2, -1.6], [4.2, 0.9, -1.25], [3.9, 0.5, -1.0]];
-const redBack: readonly Spot[] = [
-  [4.5, 3.9, -1.7], [4.95, 4.25, -2.1], [5.35, 3.95, -2.5], [5.4, 3.3, -2.7], [5.05, 2.7, -2.7], [4.75, 2.05, -2.6],
-  [4.95, 1.3, -2.6], [5.1, 0.6, -2.55], [4.75, 0, -2.35], [4.1, -0.15, -2.0], COIL
-];
+/** From here down the red neck keeps the bends of the drawing in every pose. */
+const redLow = drawn.slice(8, COIL_POINT + 1);
+/** The head that is not acting stays in sight: the same hook, lower. */
+const goldAside = goldAtRest.map(([x, y, z], i): Spot => [x + i * 0.04, COIL[1] + (y - COIL[1]) * 0.58, z]);
+/** While the red head goes down to bite, the gold one rises over the bend of its neck. */
+const goldAbove: Spot[] = [COIL, [3.3, 0.2, -1.65], [3.55, 1.3, -1.7], [3.75, 2.3, -1.7], [3.7, 3.0, -1.6], [3.45, 3.32, -1.45], [3.12, 3.32, -1.3]];
 
 export const poses = {
   rest: pose(redAtRest, goldAtRest),
   /** Low wave: the gold head draws back over the water, then sweeps forward. */
-  goldDrawn: pose(redBack, [COIL, [2.8, -0.45, -1.5], [2.7, 0.3, -1.5], [3.2, 1.0, -1.5], [3.9, 1.35, -1.2], [4.25, 1.05, -0.6], [3.95, 0.55, -0.1]]),
-  goldSwept: pose(redBack, [COIL, [3.35, -0.3, -1.6], [3.75, 0.5, -1.5], [3.7, 1.2, -1.1], [3.35, 1.25, -0.6], [3.0, 0.8, -0.2], [2.65, 0.42, 0]]),
+  goldDrawn: pose(redAtRest, [COIL, [2.8, -0.45, -1.5], [2.75, 0.2, -1.5], [3.1, 0.85, -1.5], [3.65, 1.35, -1.3], [4.05, 1.35, -0.9], [3.95, 0.8, -0.4]]),
+  goldSwept: pose(redAtRest, [COIL, [3.0, -0.3, -1.6], [3.3, 0.5, -1.5], [3.55, 1.2, -1.1], [3.35, 1.35, -0.6], [3.0, 0.9, -0.2], [2.65, 0.42, 0]]),
   /** Out of breath: the head hangs, the claws loose. */
-  goldSpent: pose(redAtRest, [COIL, [3.0, -0.3, -1.5], [3.05, 0.55, -1.4], [3.35, 1.2, -1.1], [3.3, 1.5, -0.6], [2.95, 1.3, -0.2], [2.65, 0.85, 0]]),
+  goldSpent: pose(redAtRest, [COIL, [2.85, -0.3, -1.5], [2.95, 0.55, -1.4], [3.3, 1.2, -1.1], [3.3, 1.5, -0.6], [2.95, 1.3, -0.2], [2.65, 0.85, 0]]),
   /** High discharge: the neck straightens, then pours over the hero's head. */
-  redReared: pose(
-    [[4.4, 5.3, -1.5], [4.85, 5.15, -1.85], [5.0, 4.55, -2.1], [4.95, 3.75, -2.25], [4.85, 2.8, -2.35], [4.85, 1.8, -2.4], [4.9, 0.8, -2.4], [4.5, 0, -2.2], [4.0, -0.4, -1.9], COIL],
-    goldAside
-  ),
-  redPouring: pose(
-    [[3.15, 2.6, -0.1], [3.7, 3.0, -0.5], [4.35, 3.6, -1.1], [4.95, 3.65, -1.75], [5.2, 2.95, -2.2], [5.0, 2.1, -2.45], [4.95, 1.2, -2.5], [4.9, 0.4, -2.4], [4.3, -0.1, -2.1], COIL],
-    goldAside
-  ),
-  redSpent: pose(
-    [[3.9, 2.9, -0.7], [4.35, 3.45, -1.1], [4.8, 3.9, -1.7], [5.2, 3.6, -2.2], [5.2, 2.8, -2.5], [4.95, 2.0, -2.6], [5.0, 1.1, -2.55], [4.9, 0.3, -2.4], [4.3, -0.1, -2.1], COIL],
-    goldAside
-  ),
+  redReared: pose([[4.5, 5.2, -1.6], [5.0, 5.2, -1.9], [5.25, 4.7, -2.1], [5.15, 3.9, -2.15], [5.0, 3.0, -2.1], [5.0, 2.2, -2.05], ...redLow], goldAside),
+  redPouring: pose([[3.6, 3.0, -0.4], [4.1, 3.45, -0.8], [4.7, 3.9, -1.4], [5.2, 3.7, -1.9], [5.25, 3.0, -2.1], [5.1, 2.2, -2.1], ...redLow], goldAside),
+  redSpent: pose([[4.2, 3.65, -0.9], [4.6, 4.15, -1.2], [5.05, 4.3, -1.6], [5.4, 3.8, -2.0], [5.3, 2.95, -2.1], [5.1, 2.15, -2.05], ...redLow], goldAside),
   /** Bite: the whole flower shows itself first, then goes along the ground. */
-  redFlower: pose(
-    [[3.55, 3.35, -0.35], [4.1, 3.45, -1.05], [4.7, 3.75, -1.7], [5.15, 3.4, -2.2], [5.2, 2.6, -2.5], [4.95, 1.8, -2.6], [5.0, 0.9, -2.55], [4.8, 0.1, -2.35], [4.2, -0.2, -2.0], COIL],
-    goldAside
-  ),
-  redStage: pose(
-    [[3.75, 1.0, 0], [4.25, 1.5, -0.5], [4.8, 2.25, -1.1], [5.15, 2.65, -1.9], [5.1, 2.3, -2.5], [4.95, 1.5, -2.7], [4.95, 0.7, -2.6], [4.6, 0.05, -2.3], [4.1, -0.2, -2.0], COIL],
-    goldAside
-  ),
-  redBitten: pose(
-    [[0.95, 0.8, 0], [1.6, 1.2, -0.05], [2.35, 1.95, -0.25], [3.2, 2.5, -0.65], [4.1, 2.5, -1.2], [4.75, 1.9, -1.8], [4.95, 1.05, -2.2], [4.6, 0.2, -2.2], [4.1, -0.2, -2.0], COIL],
-    goldAside
-  ),
-  /** On the entry screen he leans down to see who has come. */
+  redFlower: pose([[3.95, 3.5, -0.6], [4.45, 3.7, -1.1], [4.95, 4.0, -1.6], [5.35, 3.6, -2.0], [5.3, 2.85, -2.1], [5.1, 2.15, -2.05], ...redLow], goldAside),
+  redStage: pose([[3.75, 1.0, 0], [4.25, 1.6, -0.5], [4.8, 2.4, -1.1], [5.25, 2.9, -1.7], [5.4, 2.6, -2.05], [5.35, 2.0, -2.1], ...redLow], goldAbove),
+  redBitten: pose([[0.95, 0.8, 0], [1.6, 1.3, -0.05], [2.35, 2.15, -0.25], [3.2, 2.8, -0.65], [4.1, 3.0, -1.1], [4.85, 2.7, -1.6], [5.2, 2.1, -1.9], ...redLow], goldAbove),
+  /** On the entry screen he rises behind the three, one head over each side of his bend, to see who has come. */
   curious: pose(
-    [[2.6, 2.0, -4.2], [3.3, 2.45, -4.4], [4.05, 3.05, -4.3], [4.8, 3.2, -3.9], [5.2, 2.6, -3.4], [5.1, 1.7, -3.0], [4.95, 0.8, -2.7], [4.5, 0, -2.3], COIL],
-    [COIL, [2.95, -0.35, -1.2], [3.2, 0.3, -0.9], [3.6, 0.9, -0.8], [3.7, 1.35, -0.6], [3.35, 1.5, -0.3]]
+    [[2.3, 4.27, -2.35], [2.94, 4.69, -2.65], [3.68, 4.96, -2.94], [4.41, 4.71, -3.24], [4.78, 3.95, -3.24], [4.83, 2.95, -3.24], [4.76, 1.93, -2.94], [4.29, 0.94, -2.5], [4.0, 0.0, -2.2], COIL],
+    [COIL, [3.7, 0.1, -1.7], [3.83, 1.37, -1.91], [4.07, 2.03, -2.06], [3.85, 2.54, -2.06], [3.35, 2.45, -1.91]]
   ),
   /**
    * Won: one ring on the shore. The red head lies on the ground beside the hero,

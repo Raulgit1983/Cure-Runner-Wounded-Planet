@@ -21,7 +21,7 @@ export interface FigureView {
   /** 0 between two fixed steps: nothing moves on by itself then. */
   seconds: number;
   calm: boolean;
-  /** 1 on the entry screen: he leans down to look. */
+  /** 1 on the entry screen: he looks from behind the three. */
   entry: number;
   heroHeight: number;
   /** 1 in the opening shot: seen from far away he is larger, and beside the hero. */
@@ -88,6 +88,10 @@ const BITE_FROM = 3.75;
 const BITE_LIFT = 0.34;
 /** Reduced motion: he leans towards the hero, he does not cross the picture. */
 const CALM_REACH = 0.32;
+
+/** On the entry screen he looks over the three from farther back, so both heads are seen. */
+const ENTRY_SMALLER = 0.32;
+const ENTRY_PLACE = [0.6, -0.4, -2.2] as const;
 
 const choose = (s: ChomperSnapshot, { entry, resting, calm, laid }: FigureView): Act => {
   // Reduced motion: he shows himself, and the next picture has him asleep. No way down.
@@ -203,9 +207,10 @@ export const createArenaFigure = (kit: Kit): ArenaFigure => {
       const { seconds, time, calm } = view;
       const act = choose(s, view);
       node.rotation.y = -0.95 * view.far;
-      const grown = (view.wide ? -0.15 : 0.45) * view.far;
+      const behind = smoothstep(0, 1, view.entry);
+      const grown = (view.wide ? -0.15 : 0.45) * view.far - ENTRY_SMALLER * behind;
       node.scale.setScalar(1 + grown);
-      node.position.y = -PLANET_RADIUS * grown;
+      node.position.set(ENTRY_PLACE[0] * behind, ENTRY_PLACE[1] * behind - PLANET_RADIUS * grown, ENTRY_PLACE[2] * behind);
       if (seconds > 0) {
         const rate = calm ? act.rate * 0.7 : act.rate;
         const { laid } = view;

@@ -23,6 +23,11 @@
   opacity: 1;
 }
 
+/* Before the first warning there is nothing to say: no empty pill. */
+.planet3d__instruction:empty {
+  visibility: hidden;
+}
+
 /* The staff under the line, on the hero's side: the other one is Chomper's. */
 .planet3d__encounter-staff .planet3d__staff {
   display: block;
@@ -39,6 +44,8 @@
 .planet3d__energy {
   display: grid;
   align-items: center;
+  /* Five spaces between the two counts, as on the 2D canvas. */
+  white-space: pre;
   font-size: 15px;
   line-height: 1.25;
 }

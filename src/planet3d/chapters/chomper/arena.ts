@@ -18,6 +18,7 @@ import { PLANET_RADIUS } from '../../content/worldConfig';
 import type { Direction, Kit, World } from '../../contracts';
 import { between, clamp01, createRandom, mix, smoothstep } from '../../core/random';
 import { trackPose } from '../../core/trackSpace';
+import { standOnTrack } from '../../world/standOnTrack';
 import { createInkHullMaterial, lightingGlsl, wavesGlsl } from '../../render/inkMaterials';
 import { bow, mixInk, ToyBuilder } from '../../render/toy';
 import { createMoodBlender, LIGHT_SLOTS, WAVE_SLOTS } from '../../render/worldUniforms';
@@ -102,7 +103,7 @@ const createShore = ({ uniforms, disposer, detail }: Kit) => {
             float cloud = texture2D(uPatina, at * 0.055).r;
             float land = shore(at, texture2D(uPatina, at * 0.11 + 0.4).g);
             vec3 marks = texture2D(uDetail, vec2(at.x * 0.10, at.y * 0.52)).rgb;
-            vec3 fine = texture2D(uDetail, vec2(at.x * 0.23 + 0.3, at.y * 1.1)).rgb;
+            vec3 fine = uPlain < 0.5 ? texture2D(uDetail, vec2(at.x * 0.23 + 0.3, at.y * 1.1)).rgb : marks;
 
             // Water: nearly black, with long level strokes that drift.
             float swell = texture2D(uDetail, vec2(at.x * 0.06 + uTime * 0.004, at.y * 0.33 + 0.02 * sin(uTime * 0.5 + at.x))).r;
@@ -271,10 +272,16 @@ const createGrowth = ({ uniforms, disposer }: Kit) => {
   tuft(-2.2, 6.2, 1.0, 5);
   tuft(-7.0, 1.6, 1.3, 5);
   tuft(1.6, 7.6, 0.9, 5);
+  // The near edge of the land, along the foot of an upright picture.
+  tuft(-1.15, 4.0, 0.85, 6);
+  mushrooms(0.15, 3.7, 4, 0.3);
+  tuft(1.35, 4.15, 0.7, 5);
+  tuft(2.95, 3.35, 0.95, 6);
+  mushrooms(3.75, 3.75, 3, 0.32);
   tree(-3.7, -3.6, 4.6, 0.35);
   tree(-6.2, -2.9, 3.6, -0.4);
   tree(-1.6, -6.4, 3.1, 0.3);
-  for (const [x, s, size] of [[1.65, 0.95, 0.24], [1.95, 1.2, 0.15], [1.75, -1.05, 0.2], [-0.9, 2.3, 0.26], [-1.3, 2.55, 0.16], [3.2, 5.2, 0.4], [3.75, 5.5, 0.24], [-3.0, 3.4, 0.3], [6.4, -0.6, 0.35], [0.2, 9.0, 0.45]] as const) stone(x, s, size);
+  for (const [x, s, size] of [[1.65, 0.95, 0.24], [1.95, 1.2, 0.15], [1.75, -1.05, 0.2], [-0.9, 2.3, 0.26], [-1.3, 2.55, 0.16], [3.2, 5.2, 0.4], [3.75, 5.5, 0.24], [-3.0, 3.4, 0.3], [6.4, -0.6, 0.35], [0.2, 9.0, 0.45], [0.75, 4.1, 0.3], [2.3, 3.75, 0.26], [-0.55, 4.35, 0.2]] as const) stone(x, s, size);
 
   const geometry = builder.build();
   disposer.add(geometry.body);
@@ -456,7 +463,6 @@ export const createArena = (kit: Kit): Arena => {
     awake = sum / LIGHTS;
     uniforms.uProgress.value = awake;
   };
-  const basis = { x: new Vector3(), y: new Vector3(), z: new Vector3() };
 
   return {
     shoot: null,
@@ -501,13 +507,7 @@ export const createArena = (kit: Kit): Arena => {
       nextWave = (nextWave + 1) % WAVE_SLOTS;
     },
     placeOnTrack(object, angle, height = 0, lateral = 0) {
-      const pose = trackPose(angle, height, lateral);
-      object.position.fromArray(pose.position);
-      basis.x.fromArray(pose.forward);
-      basis.y.fromArray(pose.up);
-      basis.z.crossVectors(basis.x, basis.y);
-      object.matrix.makeBasis(basis.x, basis.y, basis.z);
-      object.quaternion.setFromRotationMatrix(object.matrix);
+      standOnTrack(object, angle, height, lateral);
     },
     update(seconds) {
       const ease = 1 - Math.exp(-seconds * 2.2);
