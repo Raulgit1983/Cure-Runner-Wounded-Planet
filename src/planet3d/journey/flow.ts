@@ -17,9 +17,10 @@ import { createTravelVeil } from '../hud/travelVeil';
 import { createRunMode } from '../run/runMode';
 import type { JourneyRuntime } from '../runtime';
 import type { Spot } from '../shell/bindInput';
+import { naturalSize } from '../shell/naturalSize';
 import { askAgain } from './askAgain';
 import { createLineUp, type LineUp } from './lineUp';
-import { nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
+import { backFrom, nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
 import { reach, readReached } from './progress';
 import { wordsOf } from './words';
 
@@ -41,6 +42,9 @@ export interface JourneyFlow {
   resume(): void;
   readonly paused: boolean;
   readonly canPause: boolean;
+  /** Whether the back gesture means something here, short of leaving. */
+  readonly holds: boolean;
+  back(): void;
   /** For the debug handle: from anywhere, without the veil. */
   jump(id: ChapterId): Promise<void>;
   begin(): void;
@@ -108,10 +112,17 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   status.setAttribute('role', 'status');
   layer.append(status);
 
+  /** Where we are, for the stylesheet; and what is behind a panel cannot be reached by key. */
+  const go = (next: JourneyState) => {
+    state = next;
+    options.dialog.dataset.place = state.place;
+    layer.inert = state.place === 'poster';
+    modeLayer.inert = state.paused;
+  };
   const send = (event: JourneyEvent) => {
     const next = nextState(state, event);
     const changed = next !== state;
-    state = next;
+    if (changed) go(next);
     return changed;
   };
 
@@ -134,6 +145,19 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     if (ending) window.setTimeout(() => ending.dispose(), HUSH_MS);
   };
   const audible = () => runtime.running && getSharedAudioOutput()?.context.state === 'running';
+  /**
+   * The child's switch. The song goes on in silence, so it is in its place when
+   * it is heard again. It lasts as long as the journey: the first page never
+   * finds itself mute without knowing why.
+   */
+  let muted = false;
+  const mute = (on: boolean) => {
+    if (on === muted) return;
+    muted = on;
+    const output = getSharedAudioOutput();
+    const { gain } = (output?.destination ?? {}) as Partial<GainNode>;
+    if (output) gain?.setTargetAtTime(on ? 0 : 1, output.context.currentTime, 0.03);
+  };
 
   // ------------------------------------------------------------------ words
   const entry = createEntryCard(layer, listSelectableCharacters(), {
@@ -141,7 +165,13 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     character: (id) => chooseCharacter(id),
     world: (id) => void travel(id)
   });
-  const panel = createPausePanel(layer, { resume: () => resume(), again: () => again(), symbols: () => symbols(), leave });
+  const panel = createPausePanel(layer, {
+    resume: () => resume(),
+    again: () => again(),
+    symbols: () => symbols(),
+    leave,
+    sound: (on) => mute(!on)
+  });
   const end = createEndCard(layer, {
     forward() {
       const { next } = chapters[state.chapter];
@@ -204,9 +234,12 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const bring = async (id: ChapterId, mine: number) => {
     let loaded: ChapterModule;
     try {
-      const load = () => options.fetchWorld(id);
+      const load = async () => {
+        const world = await options.fetchWorld(id);
+        await runtime.prepare(world);
+        return world;
+      };
       loaded = await (missed.has(id) ? askAgain(load) : load());
-      await runtime.prepare(loaded);
       missed.delete(id);
     } catch (error) {
       missed.add(id);
@@ -225,7 +258,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
       layer: modeLayer,
       calm: options.reducedMotion,
       music: () => music,
-      audible,
+      audible: () => audible() && !muted,
       pause: () => flow.pause(),
       leave,
       refocus: options.refocus,
@@ -282,7 +315,8 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const travel = async (id: ChapterId) => {
     const { chapter: from, place } = state;
     if (!send({ type: 'go', chapter: id })) return;
-    wakeSound();
+    audioCueBus.unlockFromGesture();
+    naturalSize();
     trip += 1;
     const mine = trip;
     entry.hide();
@@ -294,6 +328,10 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     const finished = chapterOrder.filter((world, i) => i < chapterOrder.indexOf(readReached()) || (world === from && place === 'poster'));
     const filmed = runtime.depart(from, id, finished);
     veil.close(wordsOf(id).title, filmed);
+    // The old song goes with its world, not with the arrival of the next one:
+    // that may take long or never come, and a held chord would sound until then.
+    if (filmed) void runtime.outOfSight.then(() => mine === trip && endSound());
+    else endSound();
     if (!filmed && !options.reducedMotion()) await wait(VEIL_MS);
     try {
       await bring(id, mine);
@@ -308,9 +346,14 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
 
   // ------------------------------------------------------------------- play
+  /** From one of the panels to the game. */
+  const wakeGame = () => {
+    wakeSound();
+    naturalSize();
+  };
   const begin = () => {
     if (!mode || !send({ type: 'begin' })) return;
-    wakeSound();
+    wakeGame();
     entry.hide();
     runtime.skipIntro();
     lineUp?.leave(becomeHero());
@@ -325,7 +368,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
   const resume = () => {
     if (!send({ type: 'resume' })) return;
-    wakeSound();
+    wakeGame();
     panel.hide();
     mode?.setPaused(false);
     options.refocus();
@@ -333,7 +376,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   };
   const again = () => {
     if (!send({ type: 'again' })) return;
-    wakeSound();
+    wakeGame();
     panel.hide();
     end.hide();
     mode?.setPaused(false);
@@ -398,6 +441,15 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     poster.show();
   };
 
+  /**
+   * The question may be asked while the camera comes down. If the entry card
+   * came up behind it, whoever stays goes on from there and not from the picture.
+   */
+  const ask = () => {
+    confirmExit(undefined, leave);
+    document.querySelector('.exit-confirmation')?.addEventListener('close', () => state.place === 'entry' && !disposed && entry.focus());
+  };
+
   const flow: JourneyFlow = {
     get state() {
       return state;
@@ -416,13 +468,25 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     get canPause() {
       return state.place === 'play' && (mode?.canPause ?? false);
     },
+    get holds() {
+      return backFrom(state, flow.canPause) !== 'leave';
+    },
+    back() {
+      const means = backFrom(state, flow.canPause);
+      if (means === 'pause') flow.pause();
+      else if (means === 'hurry') flow.press();
+      else if (means === 'leave') leave();
+      // The poster asks by itself, as its own "Inicio" does.
+      else if (poster) poster.askHome();
+      else ask();
+    },
     get character() {
       return character;
     },
     press(at) {
       if (state.paused) return;
       wakeSound();
-      if (state.place === 'entry') touch = { on: at ? (lineUp?.touched(at.x, at.y) ?? null) : character, dx: 0, dy: 0 };
+      if (state.place === 'entry') touch = { on: !entry.ready ? null : at ? (lineUp?.touched(at.x, at.y) ?? null) : character, dx: 0, dy: 0 };
       else if (state.place === 'arrive') runtime.hurryIntro();
       else if (state.place === 'play' || state.place === 'ending') mode?.press();
     },
@@ -463,14 +527,16 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     symbols,
     poster() {
       if (state.place === 'poster') return;
-      state = { ...state, place: 'poster', paused: false };
+      go({ ...state, place: 'poster', paused: false });
       entry.hide();
       end.hide();
       showPoster();
     },
     dispose() {
       disposed = true;
+      mute(false);
       takeDown();
+      veil.open();
       layer.replaceChildren();
     }
   };

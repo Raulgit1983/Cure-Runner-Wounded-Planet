@@ -1,4 +1,5 @@
 import { planetText } from '../content/planetText';
+import { armPanel } from '../hud/arming';
 
 /**
  * The DOM around the canvas: a modal <dialog>, because only the top layer
@@ -22,6 +23,10 @@ export interface PlanetShell {
   /** Puts the keyboard on the game itself, away from any button. */
   focusStage(): void;
   open(): void;
+  /** The way out: whatever closes the dialog on purpose calls this. */
+  leave(): void;
+  /** Asked when the browser closed the dialog by itself: true to stay. */
+  onBackedOut(stay: (() => boolean) | null): void;
   onClosed(callback: () => void): void;
 }
 
@@ -40,6 +45,12 @@ export const createShell = (): PlanetShell => {
   const dialog = element('dialog', 'planet3d');
   dialog.setAttribute('aria-label', planetText.title);
   dialog.dataset.phase = 'loading';
+  let leaving = false;
+  let stay: (() => boolean) | null = null;
+  const leave = () => {
+    leaving = true;
+    dialog.close();
+  };
 
   const stage = element('div', 'planet3d__stage');
   const canvas = element('canvas', 'planet3d__canvas');
@@ -66,7 +77,7 @@ export const createShell = (): PlanetShell => {
   const back = element('button', 'editorial-button planet3d__back');
   back.type = 'button';
   back.textContent = planetText.back;
-  back.addEventListener('click', () => dialog.close());
+  back.addEventListener('click', () => leave());
   const again = element('button', 'editorial-button planet3d__retry');
   again.type = 'button';
   again.textContent = planetText.retry;
@@ -74,6 +85,9 @@ export const createShell = (): PlanetShell => {
   let retry: (() => void) | null = null;
   again.addEventListener('click', () => retry?.());
   unavailable.append(unavailableCopy, again, back);
+  // Both can come up under the finger that asked for the journey.
+  const arming = armPanel(unavailable);
+  const waiting = armPanel(loader);
 
   const hud = element('div', 'planet3d__hud');
 
@@ -83,7 +97,7 @@ export const createShell = (): PlanetShell => {
   const cross = element('span', 'planet3d__cross');
   cross.setAttribute('aria-hidden', 'true');
   close.append(cross);
-  close.addEventListener('click', () => dialog.close());
+  close.addEventListener('click', () => leave());
 
   dialog.append(stage, title, hud, loader, unavailable, close);
 
@@ -101,7 +115,9 @@ export const createShell = (): PlanetShell => {
     setPhase(phase) {
       if (dialog.dataset.phase === phase) return;
       dialog.dataset.phase = phase;
-      if (phase === 'unavailable') {
+      if (phase !== 'unavailable') arming.hide();
+      else {
+        arming.show();
         // Written now, not before, so the alert is announced.
         unavailableCopy.textContent = planetText.unavailable;
         again.hidden = true;
@@ -112,6 +128,7 @@ export const createShell = (): PlanetShell => {
     offerRetry(action) {
       retry = action;
       dialog.dataset.phase = 'unavailable';
+      arming.show();
       unavailableCopy.textContent = planetText.offline;
       again.hidden = false;
       back.classList.add('editorial-button--secondary');
@@ -129,6 +146,7 @@ export const createShell = (): PlanetShell => {
       others[0].hidden = true;
       slow = window.setTimeout(() => {
         others[0].hidden = false;
+        waiting.show();
       }, SLOW_MS);
     },
     setTitle(text) {
@@ -143,18 +161,25 @@ export const createShell = (): PlanetShell => {
       dialog.showModal();
       close.focus({ preventScroll: true });
     },
+    leave,
+    onBackedOut(ask) {
+      stay = ask;
+    },
     onClosed(callback) {
-      dialog.addEventListener(
-        'close',
-        () => {
-          window.clearTimeout(slow);
-          callback();
-          document.body.classList.remove(BODY_CLASS);
-          dialog.remove();
-          previous?.focus({ preventScroll: true });
-        },
-        { once: true }
-      );
+      dialog.addEventListener('close', () => {
+        if (!leaving && stay?.()) {
+          dialog.showModal();
+          stage.focus({ preventScroll: true });
+          return;
+        }
+        window.clearTimeout(slow);
+        arming.hide();
+        waiting.hide();
+        callback();
+        document.body.classList.remove(BODY_CLASS);
+        dialog.remove();
+        previous?.focus({ preventScroll: true });
+      });
     }
   };
 };

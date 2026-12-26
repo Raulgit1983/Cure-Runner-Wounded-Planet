@@ -59,3 +59,16 @@ export const nextState = (state: JourneyState, event: JourneyEvent): JourneyStat
       return paused ? { ...state, paused: false } : state;
   }
 };
+
+/**
+ * What the back gesture (or Escape) means here. It never throws an ending away
+ * and it never leaves without a question where there was something to look at.
+ * Asked again during the pause, or after a download that failed, it leaves.
+ */
+export type Back = 'pause' | 'hurry' | 'ask' | 'leave';
+
+export const backFrom = ({ place, paused }: JourneyState, canPause: boolean): Back => {
+  if (paused || place === 'failed') return 'leave';
+  if (place === 'ending') return 'hurry';
+  return place === 'play' && canPause ? 'pause' : 'ask';
+};

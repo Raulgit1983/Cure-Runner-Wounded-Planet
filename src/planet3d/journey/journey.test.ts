@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { journeyStages } from '@/game/content/journeyStages';
+import { STAGE_OVERLAY_COPY } from '@/game/content/overlayText';
 import { chapterOrder, chapters, firstChapter } from '../chapters/registry';
 import type { ChapterId } from '../contracts';
-import { nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
+import { backFrom, nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
 import { PROGRESS_KEY, reach, readReached } from './progress';
+import { wordsOf } from './words';
 
 const walk = (state: JourneyState, ...events: JourneyEvent[]) => events.reduce(nextState, state);
 const start: JourneyState = { place: 'moving', chapter: firstChapter, paused: false };
@@ -53,6 +55,43 @@ describe('the journey', () => {
     const failed = walk(start, { type: 'failed' });
     expect(failed.place).toBe('failed');
     expect(walk(failed, { type: 'go', chapter: failed.chapter }).place).toBe('moving');
+  });
+});
+
+describe('the words at the end of a world', () => {
+  it('are those of the 2D game, and never say the title twice', () => {
+    for (const id of chapterOrder) {
+      const { end } = wordsOf(id);
+      if (id === 'chomper') expect(end).toBeNull();
+      else {
+        expect(end?.finishBody).toBeTruthy();
+        expect(STAGE_OVERLAY_COPY[id].finishBody.endsWith(end?.finishBody ?? '-')).toBe(true);
+        expect(end?.finishBody).not.toContain(end?.finishTitle);
+      }
+    }
+  });
+});
+
+describe('the back gesture', () => {
+  const at = (place: JourneyState['place'], paused = false): JourneyState => ({ place, chapter: 'chomper', paused });
+
+  it('hurries an ending, like a tap, and never throws it away', () => {
+    expect(backFrom(at('ending'), false)).toBe('hurry');
+  });
+
+  it('asks before leaving a poster, a card, an opening or a flight', () => {
+    for (const place of ['poster', 'card', 'entry', 'arrive', 'moving'] as const) expect(backFrom(at(place), false)).toBe('ask');
+  });
+
+  it('pauses the game first, and leaves from the pause', () => {
+    expect(backFrom(at('play'), true)).toBe('pause');
+    expect(backFrom(at('play', true), true)).toBe('leave');
+    // Between two attempts there is nothing to pause.
+    expect(backFrom(at('play'), false)).toBe('ask');
+  });
+
+  it('leaves when the world did not come', () => {
+    expect(backFrom(at('failed'), false)).toBe('leave');
   });
 });
 

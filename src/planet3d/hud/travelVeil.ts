@@ -1,5 +1,6 @@
 import './travelVeil.css';
 import { planetText } from '../content/planetText';
+import { armPanel } from './arming';
 import { button, make } from './dom';
 
 /**
@@ -24,6 +25,7 @@ export const createTravelVeil = (layer: HTMLElement, actions: { retry(): void; l
   buttons.hidden = true;
   node.append(title, status, buttons);
   layer.append(node);
+  const arming = armPanel(buttons);
   return {
     close(name, filmed = false) {
       node.dataset.filmed = String(filmed);
@@ -31,15 +33,18 @@ export const createTravelVeil = (layer: HTMLElement, actions: { retry(): void; l
       title.textContent = name;
       status.textContent = planetText.nextWorld;
       buttons.hidden = true;
+      arming.hide();
       node.dataset.closed = 'true';
     },
     open() {
       node.dataset.closed = 'false';
+      arming.hide();
     },
     fail() {
       node.dataset.failed = 'true';
       status.textContent = planetText.worldOffline;
       buttons.hidden = false;
+      arming.show();
       retry.focus({ preventScroll: true });
     }
   };

@@ -1,6 +1,7 @@
 import { getCharacter, type PlayableCharacterId } from '@/game/content/playableCharacters';
 import type { ChapterId } from '../contracts';
 import { planetText } from '../content/planetText';
+import { armPanel } from './arming';
 import { button, focusQuietly, make } from './dom';
 
 /**
@@ -11,6 +12,10 @@ export interface EntryCard {
   show(content: EntryContent): void;
   choose(id: PlayableCharacterId): void;
   hide(): void;
+  /** The keyboard goes on from the card, if it was somewhere else. */
+  focus(): void;
+  /** False for a touch that was still hurrying the opening. */
+  readonly ready: boolean;
 }
 export interface EntryContent {
   title: string;
@@ -101,6 +106,11 @@ export const createEntryCard = (
   card.append(title, line, name, group, begin, worlds);
   node.append(card);
   layer.append(node);
+  // While the camera came down every tap hurried it: that finger is still here.
+  const arming = armPanel(node);
+  const focus = () => {
+    if (!node.contains(document.activeElement)) focusQuietly(begin);
+  };
 
   return {
     show(content) {
@@ -119,13 +129,19 @@ export const createEntryCard = (
         })
       );
       node.hidden = false;
+      arming.show();
       const here = worlds.querySelector<HTMLElement>('[aria-current]');
       if (here) worlds.scrollLeft = here.offsetLeft + here.offsetWidth / 2 - worlds.offsetLeft - worlds.clientWidth / 2;
-      focusQuietly(begin);
+      focus();
     },
     choose,
+    focus,
     hide() {
       node.hidden = true;
+      arming.hide();
+    },
+    get ready() {
+      return arming.ready;
     }
   };
 };

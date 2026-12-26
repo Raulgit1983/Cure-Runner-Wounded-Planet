@@ -51,7 +51,6 @@ body.planet3d-open .app-shell * {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
   opacity: 0;
   transition: opacity 700ms ease;
 }
@@ -59,6 +58,20 @@ body.planet3d-open .app-shell * {
 .planet3d[data-phase="intro"] .planet3d__canvas,
 .planet3d[data-phase="playing"] .planet3d__canvas {
   opacity: 1;
+}
+
+/* Words can be made larger with two fingers. Two thumbs that jump must not do it,
+   in either game, but whoever arrives enlarged can make the picture small again. */
+html:not([data-zoomed]) .planet3d__canvas,
+html:not([data-zoomed]) .game-root canvas {
+  touch-action: none;
+}
+
+/* Short panels between the fingers and the game: only what is there to be read,
+   the notes page and the poster, can be made larger. */
+html:not([data-zoomed]) .planet3d__veil,
+html:not([data-zoomed]) .planet3d__entry {
+  touch-action: pan-x pan-y;
 }
 
 .planet3d__stage:focus {
@@ -153,14 +166,17 @@ body.planet3d-open .app-shell * {
   gap: 1px;
   min-width: 84px;
   opacity: 0;
+  visibility: hidden;
   transform: translateY(-6px);
-  transition: opacity 450ms ease, transform 450ms ease;
+  transition: opacity 450ms ease, transform 450ms ease, visibility 0s 450ms;
 }
 
 .planet3d__row[data-shown="on"] {
   opacity: 1;
+  visibility: inherit;
   transform: none;
-  transition-duration: 180ms;
+  transition-duration: 180ms, 180ms, 0s;
+  transition-delay: 0s;
 }
 
 .planet3d__pause {
@@ -188,6 +204,7 @@ body.planet3d-open .app-shell * {
 }
 
 .planet3d__pause:focus-visible,
+.planet3d__sound:focus-visible,
 .planet3d .editorial-button:focus-visible {
   outline: 3px solid #fff5ea;
   outline-offset: 3px;
@@ -217,13 +234,22 @@ body.planet3d-open .app-shell * {
   line-height: 1.25;
   white-space: nowrap;
   opacity: 0;
+  visibility: hidden;
   transform: translate(-50%, 10px);
-  transition: opacity 350ms ease, transform 350ms ease;
+  transition: opacity 350ms ease, transform 350ms ease, visibility 0s 350ms;
 }
 
 .planet3d__mode[data-hint="on"] .planet3d__hint {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+
+/* What a mode tells during play goes with its bar, also for whoever listens. */
+.planet3d__mode:not([data-bar="on"]) > [role="status"] {
+  visibility: hidden;
+  transition: opacity 250ms ease, visibility 0s 250ms;
 }
 
 .planet3d__veil {
@@ -249,11 +275,65 @@ body.planet3d-open .app-shell * {
   background: #101c26;
 }
 
+.planet3d__panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.planet3d__sound {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -6px -6px -6px 0;
+  padding: 0;
+  border: 1px solid #49625f;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--planet3d-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.planet3d__sound svg {
+  width: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.planet3d__sound .body {
+  fill: currentColor;
+  stroke: none;
+}
+
+.planet3d__sound[aria-pressed="true"] .cross,
+.planet3d__sound[aria-pressed="false"] .waves {
+  display: none;
+}
+
 .planet3d .editorial-button {
   min-height: 52px;
   padding: 10px 8px;
   font-size: clamp(15px, 4.6vw, 17px);
   touch-action: manipulation;
+}
+
+/* It has just come up and does not answer yet (hud/arming.ts). */
+[data-waiting] button {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .planet3d__veil button,
+  .planet3d__entry button,
+  .planet3d__card button,
+  .journey-poster button {
+    transition: opacity 140ms ease;
+  }
 }
 
 .planet3d__end {
@@ -279,10 +359,12 @@ body.planet3d-open .app-shell * {
   line-height: 1.12;
   letter-spacing: -0.01em;
   text-wrap: balance;
-  text-shadow: 0 2px 0 rgba(43, 24, 48, 0.55), 0 3px 24px rgba(43, 24, 48, 0.85);
+  /* The first shadow keeps the edge of the letters over the dawn and the crystals. */
+  text-shadow: 0 0 6px rgba(43, 24, 48, 0.9), 0 2px 0 rgba(43, 24, 48, 0.55), 0 3px 24px rgba(43, 24, 48, 0.85);
   opacity: 0;
+  visibility: hidden;
   transform: translateY(12px);
-  transition: opacity 900ms ease, transform 1100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 900ms ease, transform 1100ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 900ms;
 }
 
 .planet3d__card {
@@ -301,7 +383,9 @@ body.planet3d-open .app-shell * {
 
 .planet3d__end[data-end="line"] .planet3d__line {
   opacity: 1;
+  visibility: visible;
   transform: none;
+  transition-delay: 0s;
 }
 
 .planet3d__end[data-end="card"] .planet3d__card {
@@ -810,10 +894,27 @@ body.planet3d-open .app-shell * {
   touch-action: manipulation;
 }
 
-/* Only while there is no pause button yet. */
-.planet3d[data-phase="intro"] .planet3d__close,
-.planet3d[data-phase="playing"] .planet3d__close {
+/* Only while there is no pause button, nor a card or a poster with its own way out. */
+.planet3d:is([data-phase="intro"], [data-phase="playing"]):is([data-place="play"], [data-place="ending"], [data-place="card"], [data-place="poster"], [data-place="failed"]) .planet3d__close {
   display: none;
+}
+
+/* A world that takes long to come: by then the words under its name are there too. */
+.planet3d:is([data-phase="intro"], [data-phase="playing"])[data-place="moving"] .planet3d__close {
+  visibility: hidden;
+  animation: planet3d-way-out 1ms 6s forwards;
+}
+
+@keyframes planet3d-way-out {
+  to { visibility: visible; }
+}
+
+/* On a wide screen the cards stand on the right. */
+@media (min-aspect-ratio: 1 / 1) {
+  .planet3d__close {
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+  }
 }
 
 .planet3d__close:focus-visible {
@@ -864,7 +965,8 @@ body.planet3d-open .app-shell * {
   .planet3d__row,
   .planet3d__line,
   .planet3d__card,
-  .planet3d__travel {
+  .planet3d__travel,
+  .planet3d__mode:not([data-bar="on"]) > [role="status"] {
     /* None at all: with even 1 ms, `visibility` is still hidden at the moment
        the script moves focus to "Otra vuelta" or "Reintentar". */
     transition: none;

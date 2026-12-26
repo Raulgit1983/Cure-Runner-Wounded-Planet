@@ -56,6 +56,8 @@ export interface JourneyRuntime extends Stage {
   player: Player | null;
   /** Downloads what a chapter shows, before anything is built. */
   prepare(chapter: ChapterModule): Promise<void>;
+  /** Settles when nothing of the old world is on screen any more. */
+  readonly outOfSight: Promise<void>;
   /** Takes the old world down, then builds the new one. */
   mount(id: ChapterId, chapter: ChapterModule): Promise<void>;
   /** Compiles the shaders and draws once behind the veil. */
@@ -491,6 +493,9 @@ export const createJourneyRuntime = async (options: RuntimeOptions): Promise<Jou
       },
       get particles() {
         return particles;
+      },
+      get outOfSight() {
+        return outOfSight;
       },
       async prepare(chapter) {
         // The flow takes the old world down after this: not while it is seen.

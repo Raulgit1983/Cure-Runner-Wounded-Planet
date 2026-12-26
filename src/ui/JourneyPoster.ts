@@ -1,13 +1,23 @@
 import { openCollaborationMessage } from './CollaborationMessage';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
 import { planetText } from '@/planet3d/content/planetText';
+import { APPEARED, armPanel, type Arming } from '@/planet3d/hud/arming';
 import { listSelectableCharacters } from '@/game/content/playableCharacters';
 import type { JourneyPosterHost } from './journeyPosterHost';
+
+/**
+ * It comes at the end of a scene that a tap may hurry, and it is the last
+ * picture of the journey: it waits longer than other panels for a new touch.
+ */
+const POSTER_WAITS = { ...APPEARED, first: 1000 };
 
 /** Shared local ending. The story stays open; composing is optional and private. */
 export class JourneyPoster {
   private readonly root: HTMLElement;
+  private readonly arming: Arming;
   private used = false;
+  /** What "Inicio" does; the back gesture of the 3D journey does the same. */
+  readonly askHome: () => void;
 
   constructor(private readonly host: JourneyPosterHost, achievement: string, replay: () => void, home: () => void) {
     this.root = document.createElement('section');
@@ -54,15 +64,17 @@ export class JourneyPoster {
         if (this.used) return;
         this.used = true;
         this.root.hidden = true;
+        this.arming.hide();
         action();
       };
       // The poster stays up behind the question, so cancelling costs nothing.
       if (action === home) this.host.confirmLeave(go);
       else go();
     };
+    this.askHome = () => follow(home);
     actions.append(button('Contar mi idea', () => openCollaborationMessage('final', this.host.scene, { label: 'Jugar otra vez', action: () => follow(replay) })),
       button('Jugar otra vez', () => follow(replay), true),
-      button('Inicio', () => follow(home), true));
+      button('Inicio', this.askHome, true));
     const gallery = button('Ver los dibujos originales', async () => {
       const { openOriginalGallery } = await import('./OriginalGallery');
       openOriginalGallery();
@@ -84,11 +96,16 @@ export class JourneyPoster {
     for (const type of ['pointerdown', 'pointerup', 'keydown']) {
       this.root.addEventListener(type, event => event.stopPropagation());
     }
-    this.host.onTeardown(() => this.root.remove());
+    this.arming = armPanel(this.root, POSTER_WAITS);
+    this.host.onTeardown(() => {
+      this.arming.hide();
+      this.root.remove();
+    });
   }
 
   show() {
     this.root.hidden = false;
+    this.arming.show();
     this.root.querySelector('h1')?.setAttribute('tabindex', '-1');
     this.root.querySelector('h1')?.focus({ preventScroll: true });
   }

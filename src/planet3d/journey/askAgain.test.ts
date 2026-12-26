@@ -41,4 +41,12 @@ describe('asking again for a world that did not arrive', () => {
     await expect(askAgain(() => Promise.reject(gone))).rejects.toBe(gone);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('does the same for a drawing, whose failure the browser tells as an event', async () => {
+    const reload = browser(async () => ({ ok: true }));
+    const event = { type: 'error' };
+    void askAgain(() => Promise.reject(event));
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    await expect(askAgain(() => Promise.reject(event))).rejects.toBe(event);
+  });
 });

@@ -59,7 +59,7 @@
 
   .planet3d__travel[data-filmed="true"][data-failed="false"] .planet3d__travel-status {
     bottom: max(4px, env(safe-area-inset-bottom));
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .planet3d__travel[data-filmed="true"] .planet3d__travel-title {

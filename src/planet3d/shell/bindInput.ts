@@ -7,14 +7,15 @@ export interface Spot {
 
 /** What the shell needs of whatever is being played. */
 export interface Playable {
-  readonly canPause: boolean;
   readonly paused: boolean;
+  /** Whether the back gesture means something here, short of leaving. */
+  readonly holds: boolean;
   /** Where: -1..1 from left to right and from bottom to top. Keys have no place. */
   press(at?: Spot): void;
   /** How far the finger has gone since, in the same units. */
   drag(dx: number, dy: number): void;
   release(): void;
-  pause(): void;
+  back(): void;
   resume(): void;
 }
 
@@ -51,17 +52,16 @@ export const bindInput = (shell: PlanetShell, game: Playable) => {
     finger = null;
     game.release();
   };
+  /** While the scene is loading or has given up, back is left to the dialog, which closes. */
+  const onScreen = () => dialog.dataset.phase === 'intro' || dialog.dataset.phase === 'playing';
   const keyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
-      // While the scene is loading or has given up there is no run to resume:
-      // Escape is left to the dialog, which closes.
-      const { phase } = dialog.dataset;
-      if (!game.canPause || phase === 'loading' || phase === 'unavailable') return;
+      if (!onScreen() || !(game.paused || game.holds)) return;
       // Prevents the dialog's own cancel: Escape pauses, and goes on again.
       event.preventDefault();
       if (event.repeat) return;
       if (game.paused) game.resume();
-      else game.pause();
+      else game.back();
       return;
     }
     if (!JUMP_KEYS.has(event.code) || game.paused) return;
@@ -75,10 +75,18 @@ export const bindInput = (shell: PlanetShell, game: Playable) => {
   };
   /** Android's back gesture arrives here without a key: first pause, then leave. */
   const cancel = (event: Event) => {
-    if (!game.canPause || game.paused) return;
+    // One that cannot be held back closes the dialog all the same: see below.
+    if (!event.cancelable || !onScreen() || !game.holds) return;
     event.preventDefault();
-    game.pause();
+    game.back();
   };
+  /** A second gesture without a touch in between closes the dialog without asking. */
+  shell.onBackedOut(() => {
+    if (!onScreen() || !game.holds) return false;
+    // Once the dialog is up again: what this opens must come over it.
+    queueMicrotask(() => game.back());
+    return true;
+  });
   const blur = () => game.release();
 
   stage.addEventListener('pointerdown', down);
@@ -98,5 +106,6 @@ export const bindInput = (shell: PlanetShell, game: Playable) => {
     dialog.removeEventListener('keydown', keyDown);
     dialog.removeEventListener('keyup', keyUp);
     dialog.removeEventListener('cancel', cancel);
+    shell.onBackedOut(null);
   };
 };
