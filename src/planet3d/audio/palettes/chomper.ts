@@ -2,7 +2,7 @@ import type { Palette } from '../palette';
 
 /** The encounter: a low reed against soft horns in the dark, and a bell far below. A first draft. */
 export const chomper: Palette = {
-  volume: 1,
+  volume: 0.66,
   space: {
     room: 'workshop',
     echo: { beats: 0.75, again: 0.22, tone: 1600, wow: 0.0006 },
@@ -26,10 +26,10 @@ export const chomper: Palette = {
   bell: [{ plays: 'bell', third: 'minor', level: 0.06, octave: -2, rings: 2600, pan: 0.22, force: 0.45, send: { hall: 0.15, far: 0.2 } }],
   pad: [
     { plays: 'brass', level: 0.04, force: 0.35, body: { rest: 0.75, settle: 300, attack: 160 }, send: { room: 0.2 } },
-    { plays: 'analogue', level: 0.08, light: [[0, 1], [1, 0.7]], opens: 145, closes: 20, tone: [380, 1500, 1.3], seats: [-0.18, 0.21, -0.06] }
+    { plays: 'analogue', level: 0.2, light: [[0, 1], [1, 0.7]], opens: 145, closes: 20, tone: [280, 1000, 1.3], eq: [[350, -4, 0.8]], seats: [0, 0.6, -0.6] }
   ],
   dips: { by: 1.5, back: 240 },
-  heart: [{ plays: 'frameDrum', level: 0.4, eq: [[330, -1.7, 0.9]], send: { room: 0.1 } }],
+  heart: [{ plays: 'frameDrum', level: 0.55, dark: 500, eq: [[330, -4, 0.9]], send: { room: 0.1 } }],
   shake: [{ plays: 'shaker', level: 0.06, pan: 0.3, send: { room: 0.15 } }],
   knock: [{ plays: 'knock', level: 0.1, pan: -0.2, send: { room: 0.25 } }],
   swell: [{ plays: 'swell', level: 0.13, send: { room: 0.2 } }],

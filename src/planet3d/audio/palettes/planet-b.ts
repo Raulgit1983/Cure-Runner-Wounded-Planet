@@ -20,7 +20,7 @@ export const planetB: Palette = {
       plays: 'tones', level: 0.38, tones: [[1, 1, 4, 560], [2, 0.28, 3, 300], [3, 0.14, 3, 260], [5.4, 0.16, 1, 60]],
       dark: [1500, 9000], eq: [[340, -5, 0.7], [1400, 5, 0.6]], send: { room: 0.14, echo: 0.24 }
     },
-    { plays: 'musicBox', level: 0.13, octave: 1, rings: 420, force: 0.5, light: [[0, 0.45], [1, 1]], dark: [2600, 14000], send: { room: 0.1, echo: 0.2 } },
+    { plays: 'musicBox', level: 0.13, octave: 1, rings: 360, force: 0.5, light: [[0, 0.45], [1, 1]], dark: [2600, 14000], send: { room: 0.1, echo: 0.2 } },
     { plays: 'clarinet', level: 0.16, force: 0.35, dark: 1700, eq: [[340, -4, 0.7]], body: { rest: 0.2, settle: 45 }, send: { room: 0.2 } },
     // The octave climbs in with the light.
     { plays: 'celesta', level: 0.11, octave: 1, pan: 0.12, rings: 500, force: 0.4, light: [[0.45, 0], [0.7, 1]], send: { room: 0.15, echo: 0.25 } }
@@ -43,7 +43,7 @@ export const planetB: Palette = {
   ],
   pad: [
     { plays: 'analogue', level: 0.24, light: [[0, 0.75], [1, 1]], opens: 145, closes: 20, tone: [240, 1000, 1.3], eq: [[350, -3, 0.8], [900, -6, 0.6]], seats: [0, 0.75, -0.7], send: { room: 0.25 } },
-    { plays: 'organ', voices: [1, 2], level: 0.02, pan: 0.45, dark: 1200, light: [[0.35, 0], [0.7, 1]], send: { room: 0.25 } }
+    { plays: 'organ', voices: [2], level: 0.028, pan: 0.45, dark: 1200, light: [[0.35, 0], [0.7, 1]], send: { room: 0.25 } }
   ],
   dips: { by: 1.5, back: 220 },
 
@@ -51,7 +51,7 @@ export const planetB: Palette = {
   shake: [
     { plays: 'shaker', level: 0.16, pan: 0.5, light: [[0, 0.5], [1, 1]], send: { room: 0.12 } },
     // The works of the toy: one tooth on each side.
-    { plays: 'air', level: 0.08, air: [6800, 2.5, 1, 1, 16], pan: 0.6, swings: true }
+    { plays: 'air', level: 0.08, air: [6800, 2.5, 1, 1, 16], odds: 0.75, pan: 0.6, swings: true }
   ],
   knock: [{ plays: 'knock', level: 0.19, pan: -0.35, send: { room: 0.2 } }],
   swell: [{ plays: 'swell', level: 0.18, send: { room: 0.15, echo: 0.1 } }],
