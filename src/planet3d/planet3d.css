@@ -743,6 +743,10 @@ button[data-waiting] {
     line-height: 1.3;
   }
 
+  .planet3d__world {
+    font-size: 13px;
+  }
+
   .planet3d__entry-name {
     position: fixed;
     left: 0;
