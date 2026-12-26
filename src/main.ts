@@ -149,8 +149,8 @@ const logStartDebug = (message: string, details?: Record<string, unknown>) => {
   console.info('[entry-start]', message, details ?? {});
 };
 
-const hud = createHud(hudRoot);
-const audioLayer = createReactiveAudioLayer();
+createHud(hudRoot);
+createReactiveAudioLayer();
 const gameFrame = document.querySelector<HTMLElement>('.game-frame');
 const entryShell = document.querySelector<HTMLElement>('#entry-shell');
 // Only the explicit CTA starts the journey. The surrounding card is a plain
@@ -458,15 +458,9 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-window.addEventListener('beforeunload', () => {
-  localProgressStore.save(sessionState.snapshot());
-  hud.destroy();
-  audioLayer.destroy();
-
-  if (typeof document !== 'undefined') {
-    document.removeEventListener('fullscreenchange', updateFullscreenButton);
-  }
-});
+// Nothing is taken down here: the browser may keep the page and bring it back
+// with the back gesture, and then it must still have its sound.
+window.addEventListener('pagehide', () => localProgressStore.save(sessionState.snapshot()));
 
 document.getElementById('entry-gallery')?.addEventListener('click', async () => {
   const { openOriginalGallery } = await import('@/ui/OriginalGallery');
