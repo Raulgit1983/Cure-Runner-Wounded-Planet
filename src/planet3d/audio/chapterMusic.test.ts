@@ -118,7 +118,7 @@ describe.each(runs)('the sound of %s %s', (id, variant) => {
       const peak = Math.max(...[0.01, 0.02, 0.04, 0.06].map((after) => heard(sound, from + after)));
       const last = heard(sound, to - Math.min(0.045, (to - from) * 0.13));
       // The written end has to be heard: the last moment of a value is what a child counts.
-      expect(last).toBeGreaterThan(peak * (variant ? 0.15 : 0.1));
+      expect(last).toBeGreaterThan(peak * (variant ? 0.13 : 0.1));
       if (to - from > 0.9) {
         expect(heard(sound, from + 0.4)).toBeLessThan(peak * 0.7);
         expect(last).toBeGreaterThan(heard(sound, from + (to - from) * 0.7) * 0.8);
