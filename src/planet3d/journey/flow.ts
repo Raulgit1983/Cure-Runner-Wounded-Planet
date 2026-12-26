@@ -214,9 +214,12 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const bring = async (id: ChapterId, mine: number) => {
     let loaded: ChapterModule;
     try {
-      const load = () => options.fetchWorld(id);
+      const load = async () => {
+        const world = await options.fetchWorld(id);
+        await runtime.prepare(world);
+        return world;
+      };
       loaded = await (missed.has(id) ? askAgain(load) : load());
-      await runtime.prepare(loaded);
       missed.delete(id);
     } catch (error) {
       missed.add(id);
@@ -292,7 +295,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const travel = async (id: ChapterId) => {
     const { chapter: from, place } = state;
     if (!send({ type: 'go', chapter: id })) return;
-    wakeSound();
+    audioCueBus.unlockFromGesture();
     trip += 1;
     const mine = trip;
     entry.hide();
@@ -304,6 +307,10 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     const finished = chapterOrder.filter((world, i) => i < chapterOrder.indexOf(readReached()) || (world === from && place === 'poster'));
     const filmed = runtime.depart(from, id, finished);
     veil.close(wordsOf(id).title, filmed);
+    // The old song goes with its world, not with the arrival of the next one:
+    // that may take long or never come, and a held chord would sound until then.
+    if (filmed) void runtime.outOfSight.then(() => mine === trip && endSound());
+    else endSound();
     if (!filmed && !options.reducedMotion()) await wait(VEIL_MS);
     try {
       await bring(id, mine);
