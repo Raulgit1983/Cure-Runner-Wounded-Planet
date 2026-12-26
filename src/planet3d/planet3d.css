@@ -978,6 +978,14 @@ button[data-waiting] {
   }
 }
 
+/* On a short phone upright the question goes up: in the middle, "Sí" would lie
+   where "Inicio" was, under a thumb that goes on tapping. */
+@media (max-width: 559.98px) and (max-height: 560px) {
+  .planet3d ~ .exit-confirmation {
+    margin-top: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .planet3d__canvas,
   .planet3d__title,
