@@ -3,7 +3,6 @@ import type { Kit } from '../contracts';
 import { PLANET_RADIUS, planetPalette } from '../content/worldConfig';
 import { lightingGlsl } from '../render/inkMaterials';
 
-/** How the written music is painted: gold, its ink line, halos, threads, bands. */
 /**
  * What is caught keeps its place on the screen but is measured a step nearer:
  * the hero stands on it, and the written shape must stay whole while it sounds.
@@ -16,14 +15,20 @@ const forwardGlsl = /* glsl */ `
     return clip;
   }`;
 
+/** How the written music is painted: gold, its ink line, halos, threads, bands. */
 export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
+  /**
+   * How much nearer to the lens a sounding note is measured, so that whoever
+   * stands on it does not cover it. 0: he does, and the note passes behind him.
+   */
+  const nearer = { value: 1.5 };
   /** aTone.x: 0 = gold, 1 = sounding. aTone.y: 1 = passed by, matte and dark; 2 = a rest, matte and pale. */
   const gold = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-note',
-      uniforms: { ...uniforms },
+      uniforms: { ...uniforms, uNearer: nearer },
       vertexShader: /* glsl */ `
-        attribute vec2 aTone; attribute float aRise;
+        uniform float uNearer; attribute vec2 aTone; attribute float aRise;
         varying float vRise;
         varying vec3 vNormalW; varying vec3 vWorld; varying vec3 vLocal; varying vec2 vTone;
         ${forwardGlsl}
@@ -32,7 +37,7 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           vec4 world = place * vec4(position, 1.0);
           vWorld = world.xyz; vLocal = position; vTone = aTone; vRise = aRise;
           vNormalW = mat3(normalize(place[0].xyz), normalize(place[1].xyz), normalize(place[2].xyz)) * normal;
-          gl_Position = forward(world.xyz, 1.5 * smoothstep(0.0, 0.12, aTone.x));
+          gl_Position = forward(world.xyz, uNearer * smoothstep(0.0, 0.12, aTone.x));
         }`,
       fragmentShader: /* glsl */ `
         ${lightingGlsl}
@@ -70,9 +75,9 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
     new ShaderMaterial({
       name: 'planet3d-note-ink',
       side: BackSide,
-      uniforms: { uInk: { value: new Color(planetPalette.ink) }, uProgress: uniforms.uProgress },
+      uniforms: { uInk: { value: new Color(planetPalette.ink) }, uProgress: uniforms.uProgress, uNearer: nearer },
       vertexShader: /* glsl */ `
-        uniform float uProgress;
+        uniform float uProgress; uniform float uNearer;
         attribute vec3 aHull; attribute vec2 aTone;
         ${forwardGlsl}
         void main() {
@@ -84,7 +89,7 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           mat3 turn = mat3(normalize(place[0].xyz), normalize(place[1].xyz), place[2].xyz / size);
           float wide = (0.011 + away * 0.0011) * (1.0 + 0.45 * smoothstep(0.62, 0.84, uProgress)) * min(1.0, size * 3.5);
           world.xyz += turn * aHull * wide;
-          gl_Position = forward(world.xyz, 1.5 * smoothstep(0.0, 0.12, aTone.x));
+          gl_Position = forward(world.xyz, uNearer * smoothstep(0.0, 0.12, aTone.x));
         }`,
       fragmentShader: `uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }`
     })
@@ -92,16 +97,16 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
 
   /** Pixels per world unit at distance one, for the points. */
   const pointScale = { value: 1 };
-  /** aLook: size, strength, how much it is sounding, and 1 for a filled head. */
+  /** aLook: size, strength, how much it is sounding, and 1 for a filled head, 0 for an open one, 2 for a rest. */
   const halo = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-note-halo',
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uPulse: uniforms.uPulse, uProgress: uniforms.uProgress, uPointScale: pointScale },
+      uniforms: { uPulse: uniforms.uPulse, uProgress: uniforms.uProgress, uPointScale: pointScale, uNearer: nearer },
       vertexShader: /* glsl */ `
-        uniform float uPointScale; uniform float uPulse; attribute vec4 aLook;
+        uniform float uPointScale; uniform float uPulse; uniform float uNearer; attribute vec4 aLook;
         varying float vPower; varying float vSounding; varying float vFull;
         void main() {
           vPower = aLook.y; vSounding = aLook.z; vFull = aLook.w;
@@ -109,7 +114,7 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           gl_PointSize = min(aLook.x * (1.0 + 0.16 * uPulse) * uPointScale / -view.z, 240.0);
           // Waiting, it shines from behind the symbol and leaves its ink alone.
           // While it sounds its light comes before the hero, still behind the symbol.
-          view.xyz *= 1.0 + mix(0.5, -1.2, min(1.0, vSounding * 4.0)) / length(view.xyz);
+          view.xyz *= 1.0 + mix(0.5, step(0.01, uNearer) * -1.7 + 0.5, min(1.0, vSounding * 4.0)) / length(view.xyz);
           gl_Position = projectionMatrix * view;
         }`,
       fragmentShader: /* glsl */ `
@@ -119,9 +124,12 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
           float dawn = 1.0 - 0.6 * smoothstep(0.62, 0.84, uProgress);
           float soft = exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r);
           // An open head must stay open while it shines: its light is a ring.
-          float core = exp(-r * r * 26.0) * vFull;
-          soft = mix(exp(-pow((r - 0.3) * 4.0, 2.0)) * 0.8, soft, vFull);
-          vec3 colour = vec3(1.0, 0.62, 0.20) * soft * 0.42 * vPower * dawn;
+          float open = 1.0 - min(1.0, vFull);
+          float core = exp(-r * r * 26.0) * (1.0 - open);
+          soft = mix(soft, exp(-pow((r - 0.3) * 4.0, 2.0)) * 0.8, open);
+          // Silence has a light too, the pale blue of its own sign.
+          vec3 own = mix(vec3(1.0, 0.62, 0.20), vec3(0.50, 0.62, 1.0), step(1.5, vFull));
+          vec3 colour = own * soft * 0.42 * vPower * dawn;
           colour += (vec3(1.0, 0.64, 0.18) * soft * 0.55 + vec3(1.0, 0.88, 0.6) * core * 0.32) * vSounding * (0.5 + 0.5 * dawn);
           gl_FragColor = vec4(colour, 1.0);
         }`
@@ -130,42 +138,49 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
 
   /**
    * From the ground up to each head. It is solid up to the home note and then
-   * has one dash per step of the scale: the higher, the more dashes.
+   * has one dash per step of the scale: the higher, the more dashes. The lines
+   * of the staff over the path are the same ribbon, lying down and whole: those
+   * come with a negative strength at the far end and theirs at the near one.
+   * Once the sky is bright they get an ink line on both sides, as the notes do.
    */
   const thread = disposer.add(
     new ShaderMaterial({
       name: 'planet3d-note-thread',
       side: DoubleSide,
       defines: { RADIUS: PLANET_RADIUS.toFixed(1) },
+      uniforms: { uProgress: uniforms.uProgress },
       transparent: true,
       depthWrite: false,
       vertexShader: /* glsl */ `
-        attribute vec4 aFoot; attribute vec4 aHead;
-        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine;
+        uniform float uProgress; attribute vec4 aFoot; attribute vec4 aHead;
+        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine; varying float vInked;
         void main() {
+          float line = step(aHead.w, 0.0);
+          vInked = line * smoothstep(0.62, 0.84, uProgress);
           vec3 foot = (modelMatrix * vec4(aFoot.xyz, 1.0)).xyz;
           vec3 head = (modelMatrix * vec4(aHead.xyz, 1.0)).xyz;
           vec3 at = mix(foot, head, position.y);
           vec3 look = cameraPosition - at;
           float away = length(look);
           vec3 side = normalize(cross(head - foot, look));
-          at += side * position.x * max(0.03, away * 0.0032);
+          at += side * position.x * mix(max(0.03, away * 0.0032), max(0.016, away * 0.0016) * (1.0 + 1.6 * vInked), line);
           // Counted from the ground, also where the thread starts on a ledge.
           vHigh = mix(length(aFoot.xyz) - RADIUS, aFoot.w, position.y);
-          vStrength = aHead.w;
+          vStrength = mix(aHead.w, mix(aFoot.w, -aHead.w, position.y), line);
           vAcross = position.x;
-          vFine = smoothstep(26.0, 16.0, away);
+          vFine = smoothstep(26.0, 16.0, away) * (1.0 - line);
           gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine;
+        varying float vHigh; varying float vStrength; varying float vAcross; varying float vFine; varying float vInked;
         void main() {
           float step_ = (vHigh - 0.62) / 0.26;
           float along = abs(fract(step_) - 0.5) * 2.0;
           float dash = smoothstep(0.86, 0.62, along);
           dash = mix(1.0, dash, step(0.0, step_) * vFine);
-          float edge = 1.0 - smoothstep(0.55, 1.0, abs(vAcross));
-          gl_FragColor = vec4(1.0, 0.95, 0.86, 0.5 * dash * edge * vStrength);
+          float edge = 1.0 - smoothstep(mix(0.55, 0.8, vInked), 1.0, abs(vAcross));
+          float ink = vInked * smoothstep(0.28, 0.5, abs(vAcross));
+          gl_FragColor = vec4(mix(vec3(1.0, 0.95, 0.86), vec3(0.10, 0.06, 0.09), ink), (0.5 + 0.35 * vInked) * dash * edge * vStrength);
         }`
     })
   );
@@ -226,5 +241,5 @@ export const createNoteMaterials = ({ uniforms, disposer }: Kit) => {
     })
   );
 
-  return { gold, ink, halo, pointScale, thread, band, beatArc };
+  return { gold, ink, halo, pointScale, thread, band, beatArc, nearer };
 };

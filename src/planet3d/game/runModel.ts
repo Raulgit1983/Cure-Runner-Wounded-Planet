@@ -60,6 +60,8 @@ export interface RunModel {
   readonly hits: number;
   readonly shield: boolean;
   readonly invulnerable: number;
+  /** Seconds left in which nothing can hit him because he has just come back. */
+  readonly grace: number;
   readonly hitLock: number;
   readonly landingLock: number;
   /** Beat where the hero comes to rest: the found object stands there. */
@@ -68,6 +70,8 @@ export interface RunModel {
   begin(): void;
   press(): void;
   release(): void;
+  /** Whoever comes back from a pause first has to find himself: nothing hits him for a moment. */
+  welcomeBack(): void;
   step(seconds: number): RunEvent[];
 }
 
@@ -83,6 +87,8 @@ export const HORIZON_BEATS = 12;
 export const HERO_HALF_WIDTH = 0.24;
 /** A note may be taken this far ahead; its sound still waits for its beat. */
 export const NOTE_REACH = 0.62;
+/** Time to look for the hero and still jump over what was already upon him. */
+export const GRACE_SECONDS = 1.5;
 const HIT_LOCK = 0.55;
 const LANDING_LOCK = 0.11;
 const SLOW_SECONDS = 0.75;
@@ -126,6 +132,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
   let recentHits: number[] = [];
   let shield = false;
   let invulnerable = 0;
+  let grace = 0;
   let hitLock = 0;
   let landingLock = 0;
   let slow = 0;
@@ -243,7 +250,7 @@ export const createRunModel = (options: RunOptions): RunModel => {
       if (ahead < -reach) {
         hazard.state = 'cleared';
         events.push({ type: 'cleared', hazard });
-      } else if (ahead <= reach && invulnerable <= 0) {
+      } else if (ahead <= reach && invulnerable <= 0 && grace <= 0) {
         const met = low
           ? feet < lowShapeOf(hazard).height
           : feet + HERO_HEIGHT > HIGH_SHAPE.underside && feet < HIGH_SHAPE.top;
@@ -320,6 +327,9 @@ export const createRunModel = (options: RunOptions): RunModel => {
     get invulnerable() {
       return invulnerable;
     },
+    get grace() {
+      return grace;
+    },
     get hitLock() {
       return hitLock;
     },
@@ -341,10 +351,14 @@ export const createRunModel = (options: RunOptions): RunModel => {
     release() {
       jumper.release();
     },
+    welcomeBack() {
+      if (phase === 'running') grace = GRACE_SECONDS;
+    },
     step(seconds) {
       events.length = 0;
       time += seconds;
       invulnerable = Math.max(0, invulnerable - seconds);
+      grace = Math.max(0, grace - seconds);
       hitLock = Math.max(0, hitLock - seconds);
       landingLock = Math.max(0, landingLock - seconds);
       slow = Math.max(0, slow - seconds);

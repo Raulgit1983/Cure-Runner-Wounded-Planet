@@ -11,11 +11,11 @@ import {
   Points,
   Vector3
 } from 'three';
-import type { CourseNote, CourseView, CreateNoteField, SymbolId } from '../contracts';
+import type { CourseNote, CourseView, Kit, NoteField, SymbolId } from '../contracts';
 import { PLANET_RADIUS } from '../content/worldConfig';
 import { clamp01, smoothstep } from '../core/random';
-import { symbols } from '../game/notation';
-import { bandOf, BEAM, DOT, dotRaise, engrave, SPACE, staffStep, STEM, type Engraving } from './engrave';
+import { soundingOf, STEP_HEIGHT, symbols } from '../game/notation';
+import { bandOf, BEAM, DOT, dotRaise, engrave, staffStep, STEM, stemsDown, type Engraving } from './engrave';
 import { createNoteMaterials } from './noteMaterials';
 import { partGeometry, type PartId } from './shapes';
 
@@ -27,7 +27,8 @@ import { partGeometry, type PartId } from './shapes';
  */
 const CAPACITY: Record<PartId, number> = { headFull: 64, headOpen: 16, headWhole: 8, bar: 120, flag: 16, rest: 8 };
 const HALOS = 96;
-const THREADS = 64;
+/** Of these the lines above the path take up to `LINES.most * 20`. */
+const THREADS = 160;
 const BANDS = 64;
 
 /** World size of a head. Semicorcheas stand closer, so theirs are a little smaller. */
@@ -56,11 +57,24 @@ const GROUP_HEADS = { few: { yaw: YAW, high: 1, deep: 1 }, quick: { yaw: 0.16, h
 const OPEN_FOOT = 0.1;
 /** A beam ends a hair outside its stems, so their sides never flicker into each other. */
 const BEAM_OVER = 0.025;
-/** A rest has no pitch: it always hangs at the same height. */
-const REST_HEIGHT = 1.5;
+/**
+ * A rest has no pitch: it always hangs at the same height, clear of the thorns
+ * that often stand under it.
+ */
+const REST_HEIGHT = 2.1;
+const REST_HALO = 1.9;
 const REST_SIZE = 0.9;
 /** Its own pale colour, see `noteMaterials.ts`. */
 const REST_TONE = 2;
+/**
+ * The lines of the staff over the path. The ground curves away and takes the
+ * climb out of a rising tune; beside a line that curves with it, higher is
+ * higher again. They are the same lines as on the paper, so what lies on the
+ * second line there lies on the second line here. In beats ahead of the hero.
+ */
+const LINES = { piece: 1 / 3, from: 0.5, near: 1.3, far: 4.6, to: 6.6, most: 4, lowest: 0.6, highest: 2.5, seen: 0.62 };
+/** What he has caught, and a rest he runs through, steps this far away from the lens. */
+const ASIDE = { by: 0.9, beats: 0.28 };
 /** Light left in a head once it has been heard. */
 const WARM = 0.2;
 /** Of a held note on the ground: half its width, its height, and one piece of it. */
@@ -81,8 +95,12 @@ interface Standing {
   ys: number[];
   engraving: Engraving;
   dot: number;
-  /** Beat at which each head was seen caught; Infinity until then. */
+  /** How long its light lies on the ground, in beats; 0 for the short ones. */
+  held: number;
+  /** Beat at which each head was seen caught, and from when to when it is heard; Infinity until then. */
   touched: number[];
+  from: number[];
+  until: number[];
 }
 
 const standing = (notes: readonly CourseNote[], first: number, count: number, course: CourseView): Standing => {
@@ -99,15 +117,21 @@ const standing = (notes: readonly CourseNote[], first: number, count: number, co
     xs.push(count === 1 ? 0 : (Math.sin(turn) * (PLANET_RADIUS + height)) / unit);
     ys.push(count === 1 ? 0 : (Math.cos(turn) * (PLANET_RADIUS + height) - PLANET_RADIUS) / unit);
   }
+  // Up or down as on the paper above: the same note is written the same way in both.
+  const down = stemsDown(xs.map((_, i) => staffStep(notes[first + i].midi)));
+  const band = bandOf(lead);
   return {
     symbol,
     unit,
     middle,
     xs,
     ys,
-    engraving: engrave(symbol, xs, ys),
+    engraving: engrave(symbol, xs, ys, down),
     dot: dotRaise(staffStep(lead.midi)),
-    touched: xs.map(() => Infinity)
+    held: band ? band.to - band.from : 0,
+    touched: xs.map(() => Infinity),
+    from: xs.map(() => Infinity),
+    until: xs.map(() => Infinity)
   };
 };
 
@@ -115,9 +139,19 @@ const standing = (notes: readonly CourseNote[], first: number, count: number, co
 const loose = (symbol: SymbolId, xs: number[], ys: number[]) => ({ symbol, xs, ys, engraving: engrave(symbol, xs, ys) });
 const LOOSE = [loose('ee', [-1.1, 1], [-1.1, -0.75]), loose('e', [0], [-1]), loose('q', [0], [-1])];
 
-export const createNoteField: CreateNoteField = (kit) => {
+export interface NoteFieldOptions {
+  /**
+   * The hero runs along the course: lines above the path show how high is high,
+   * and what he has caught passes behind him, so that nothing covers his face.
+   * Without it a caught note stays before whoever stands on it.
+   */
+  running?: boolean;
+}
+
+export const createNoteField = (kit: Kit, { running = false }: NoteFieldOptions = {}): NoteField => {
   const { disposer } = kit;
   const materials = createNoteMaterials(kit);
+  if (running) materials.nearer.value = 0;
   const node = new Group();
   const changing = (count: number, size: number) =>
     new InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(DynamicDrawUsage);
@@ -252,25 +286,34 @@ export const createNoteField: CreateNoteField = (kit) => {
     part.count += 1;
   };
   /** Stem of head `index`. Its end hides inside the beam. */
-  const putStem = ({ stems, beams }: Engraving, index: number, size: number, lit: number, grey: number, open: boolean) => {
-    const { x, to } = stems[index];
-    const from = stems[index].from + (open ? OPEN_FOOT : 0);
-    put('bar', x * size, from * size, STEM.width * size, (to - from - (beams.length ? 0.12 : 0)) * size, lit, grey, 0, 0.5 * size);
+  const putStem = (engraving: Engraving, index: number, size: number, lit: number, grey: number, open: boolean) => {
+    const stem = engraving.stems[index];
+    const foot = open ? OPEN_FOOT : 0;
+    const end = engraving.beams.length ? 0.12 : 0;
+    const low = engraving.down ? stem.to + end : stem.from + foot;
+    const high = engraving.down ? stem.from - foot : stem.to - end;
+    put('bar', stem.x * size, low * size, STEM.width * size, (high - low) * size, lit, grey, 0, 0.5 * size);
   };
   /** Beams of a group, or a lone flag. */
-  const putJoints = (symbol: SymbolId, { stems, beams }: Engraving, size: number, lit: number, grey: number, flag = FLAG_SIZE) => {
+  const putJoints = (symbol: SymbolId, engraving: Engraving, size: number, lit: number, grey: number, flag = FLAG_SIZE) => {
+    const { stems, beams, down } = engraving;
     for (let i = 0; i < beams.length; i += 1) {
-      const { x0, x1, y0, y1 } = beams[i];
-      put('bar', (x0 - BEAM_OVER) * size, (y0 - BEAM.thick) * size, (x1 - x0 + BEAM_OVER * 2) * size, BEAM.thick * size, lit, grey, (y1 - y0) * size, size);
+      const beam = beams[i];
+      // A beam grows from its outer edge towards the heads.
+      const low = down ? beam.y0 : beam.y0 - BEAM.thick;
+      put('bar', (beam.x0 - BEAM_OVER) * size, low * size, (beam.x1 - beam.x0 + BEAM_OVER * 2) * size, BEAM.thick * size, lit, grey, (beam.y1 - beam.y0) * size, size);
     }
     if (symbols[symbol].flags) {
-      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, flag.wide * size, flag.high * size, lit, grey, 0, 0.6 * size);
+      // Under a hanging stem the flag is the same one, turned over: height and depth together.
+      const way = down ? -1 : 1;
+      put('flag', (stems[0].x + STEM.width) * size, stems[0].to * size, flag.wide * size, flag.high * size * way, lit, grey, 0, 0.6 * size * way);
     }
   };
-  const halo = (at: Vector3, size: number, power: number, sounding: number, full = true) => {
+  /** `kind`: 1 for a full head, 0 for an open one, 2 for a rest. */
+  const halo = (at: Vector3, size: number, power: number, sounding: number, kind = 1) => {
     if (haloCount >= HALOS || size * (power + sounding) <= 0.02) return;
     haloPosition.setXYZ(haloCount, at.x, at.y, at.z);
-    haloLook.setXYZW(haloCount, size, power, sounding, full ? 1 : 0);
+    haloLook.setXYZW(haloCount, size, power, sounding, kind);
     haloCount += 1;
   };
   const locate = (angle: number, height: number) => {
@@ -295,7 +338,9 @@ export const createNoteField: CreateNoteField = (kit) => {
   };
   /** What the feet meet under a note: a ledge, if it is still standing, or the ground. */
   const floorUnder = (beat: number, course: CourseView) => {
-    for (const ledge of course.ledges) {
+    const { ledges } = course;
+    for (let i = 0; i < ledges.length; i += 1) {
+      const ledge = ledges[i];
       if (ledge.state !== 'folded' && beat >= ledge.from && beat <= ledge.to) return ledge.height;
     }
     return 0;
@@ -319,49 +364,71 @@ export const createNoteField: CreateNoteField = (kit) => {
       known.set(lead, (mark = standing(notes, first, count, course)));
     }
     let caught = false;
+    let firstTouch = Infinity;
     for (let i = 0; i < count; i += 1) {
-      const collected = notes[first + i].state === 'collected';
-      if (collected && mark.touched[i] === Infinity) mark.touched[i] = here;
-      caught ||= collected;
+      const note = notes[first + i];
+      if (note.state !== 'collected') continue;
+      caught = true;
+      if (mark.touched[i] === Infinity) {
+        const sound = soundingOf(note, here);
+        mark.touched[i] = here;
+        mark.from[i] = sound.beat;
+        mark.until[i] = sound.beat + sound.beats;
+      }
+      firstTouch = Math.min(firstTouch, mark.touched[i]);
     }
     const sink = caught ? clamp01(over / SINKS) : 0;
     const size = smoothstep(APPEARS, GROWN, ahead) * (caught ? 1 - sink * sink : smoothstep(LEAVES, 0.6, over));
     if (size <= 0.01) return;
     unit = mark.unit;
+    /** Behind him, whole and still lit: his face is his own. */
+    const aside = running ? ASIDE.by * smoothstep(0, ASIDE.beats, here - firstTouch) : 0;
 
     // The ground under each head, its thread and its light.
-    const band = bandOf(lead);
+    const { held } = mark;
+    const feet = threadFoot.array;
+    const heads = threadHead.array;
     for (let i = 0; i < count; i += 1) {
       const note = notes[first + i];
       const missed = note.state === 'missed';
-      const sounding = soundingNow(note, mark.touched[i], here);
+      const touched = mark.touched[i];
+      const sounding = soundingNow(mark.from[i], mark.until[i], here);
       const angle = note.beat * beatAngle - travel;
       const floor = floorUnder(note.beat, course);
       // Once caught it is only a trace: it would cross the hero's face.
-      const seen = size * (missed ? 0.3 : 1 - 0.75 * smoothstep(0, 0.2, here - mark.touched[i]));
+      const seen = size * (missed ? 0.3 : 1 - 0.75 * smoothstep(0, 0.2, here - touched));
+      const s = Math.sin(angle);
+      const c = Math.cos(angle);
+      const radius = PLANET_RADIUS + note.height * (1 - sink);
       if (threadCount < THREADS) {
-        const foot = locate(angle, floor);
-        threadFoot.setXYZW(threadCount, foot.x, foot.y, 0, note.height);
-        const head = locate(angle, note.height * (1 - sink) - 0.32 * unit);
-        threadHead.setXYZW(threadCount, head.x, head.y, 0, seen);
+        const at = threadCount * 4;
+        feet[at] = s * (PLANET_RADIUS + floor);
+        feet[at + 1] = c * (PLANET_RADIUS + floor);
+        feet[at + 2] = -aside;
+        feet[at + 3] = note.height;
+        heads[at] = s * (radius - 0.32 * unit);
+        heads[at + 1] = c * (radius - 0.32 * unit);
+        heads[at + 2] = -aside;
+        heads[at + 3] = seen;
         threadCount += 1;
       }
-      if (!band && putBand(note.beat - FOOT, 0, FOOT * 2, FOOT * 2, FOOT * beatAngle * PLANET_RADIUS, floor, travel)) {
-        const got = mark.touched[i] <= here ? 1 : 0;
+      if (!held && putBand(note.beat - FOOT, 0, FOOT * 2, FOOT * 2, FOOT * beatAngle * PLANET_RADIUS, floor, travel)) {
+        const got = touched <= here ? 1 : 0;
         bandState.setXYZW(bandCount, got * (here >= note.beat ? 9 : 0), got, missed ? 1 : 0, size);
         bandCount += 1;
       }
-      const at = locate(angle, note.height * (1 - sink));
+      spot.set(s * radius, c * radius, -aside);
       // Right after something to jump a note keeps its glow to itself until he is near.
       const quiet = note.quiet ? smoothstep(2.4, 1.2, note.beat - here) : 1;
       const waiting = note.state === 'waiting' ? quiet * (count > 1 ? 0.6 : 1) : 0;
-      halo(at, (0.95 + 0.75 * sounding) * size, waiting, sounding * size * (calm ? 0.7 : 1), spec.head === 'full');
+      halo(spot, (0.95 + 0.75 * sounding) * size, waiting, sounding * size * (calm ? 0.7 : 1), spec.head === 'full' ? 1 : 0);
     }
-    if (band) drawBand(lead, band.to - band.from, mark.touched[0], here, course, travel);
+    if (held) drawBand(lead, held, mark.touched[0], here, course, travel);
 
     const { xs, ys, engraving } = mark;
     if (count === 1) stand(mark.middle * beatAngle - travel, lead.height * (1 - sink), YAW);
     else stand(mark.middle * beatAngle - travel, 0, 0);
+    origin.z -= aside;
     let joint = 0;
     let allMissed = 1;
     const head = spec.head === 'whole' ? 'headWhole' : spec.head === 'open' ? 'headOpen' : 'headFull';
@@ -369,13 +436,13 @@ export const createNoteField: CreateNoteField = (kit) => {
     if (shape) turnParts(shape.yaw);
     for (let i = 0; i < count; i += 1) {
       const note = notes[first + i];
-      const sounding = soundingNow(note, mark.touched[i], here);
+      const sounding = soundingNow(mark.from[i], mark.until[i], here);
       const grey = note.state === 'missed' ? 1 : 0;
       if (!grey) allMissed = 0;
       // While it is heard it is nearly white; then gold again, only warmer.
       const lit = Math.max(sounding, note.state === 'collected' ? WARM : 0);
       joint = Math.max(joint, lit * 0.85);
-      const swell = size * (calm ? 1 : 1 + 0.18 * strikeOf(note, mark.touched[i], here));
+      const swell = size * (calm ? 1 : 1 + 0.18 * strikeOf(mark.from[i], here));
       const deep = spec.head === 'full' ? swell : swell * 0.7;
       put(head, xs[i] * size, ys[i] * size, swell, swell * (shape ? shape.high : 1), lit, grey, 0, deep * (shape ? shape.deep : 1));
       if (spec.dotted) {
@@ -385,13 +452,13 @@ export const createNoteField: CreateNoteField = (kit) => {
     }
     if (shape) {
       // The stems leave the turned sides of the heads, all in one plane.
-      const reach = (STEM.outer - STEM.width / 2) * unit * size;
+      const reach = (STEM.outer - STEM.width / 2) * unit * size * (engraving.down ? -1 : 1);
       origin.addScaledVector(out, reach * Math.sin(shape.yaw)).addScaledVector(right, reach * (Math.cos(shape.yaw) - 1));
       turnParts(0);
     }
     for (let i = 0; i < engraving.stems.length; i += 1) {
       const note = notes[first + i];
-      const lit = Math.max(soundingNow(note, mark.touched[i], here), note.state === 'collected' ? WARM : 0);
+      const lit = Math.max(soundingNow(mark.from[i], mark.until[i], here), note.state === 'collected' ? WARM : 0);
       putStem(engraving, i, size, lit * 0.85, note.state === 'missed' && !caught ? 1 : 0, spec.head === 'open');
     }
     putJoints(mark.symbol, engraving, size, joint, allMissed);
@@ -410,8 +477,58 @@ export const createNoteField: CreateNoteField = (kit) => {
     }
   };
 
+  /** Heights of the lines of the staff that fall where he runs and jumps. */
+  let lineHeights: number[] = [];
+  let linesOf: number | null = null;
+  const findLines = (note: CourseNote) => {
+    // One note says where the five are: half a space on paper is one step of the scale.
+    if (linesOf === note.midi * 100 + note.step) return;
+    linesOf = note.midi * 100 + note.step;
+    lineHeights = [0, 2, 4, 6, 8]
+      .map((line) => note.height + (line - staffStep(note.midi)) * STEP_HEIGHT)
+      .filter((height) => height > LINES.lowest && height < LINES.highest)
+      .slice(0, LINES.most);
+  };
+  /** The staff over the path, cut into straight pieces that follow the ground. */
+  const drawLines = (course: CourseView, here: number, travel: number) => {
+    const { piece, seen } = LINES;
+    const feet = threadFoot.array;
+    const heads = threadHead.array;
+    let beat = Math.ceil((here + LINES.from) / piece) * piece - piece;
+    let s0 = 0;
+    let c0 = 0;
+    let near = -1;
+    for (; beat < here + LINES.to + piece; beat += piece) {
+      const angle = beat * beatAngle - travel;
+      const s1 = Math.sin(angle);
+      const c1 = Math.cos(angle);
+      const ahead = beat - here;
+      const come = clamp01((ahead - LINES.from) / (LINES.near - LINES.from));
+      const go = clamp01((LINES.to - ahead) / (LINES.to - LINES.far));
+      const song = clamp01(beat - course.start + 1) * clamp01(course.end - 3 - beat);
+      const far = seen * come * go * song;
+      for (let i = 0; i < lineHeights.length && near >= 0 && near + far > 0.01 && threadCount < THREADS; i += 1) {
+        const radius = PLANET_RADIUS + lineHeights[i];
+        const at = threadCount * 4;
+        feet[at] = s0 * radius;
+        feet[at + 1] = c0 * radius;
+        feet[at + 2] = 0;
+        feet[at + 3] = near;
+        heads[at] = s1 * radius;
+        heads[at + 1] = c1 * radius;
+        heads[at + 2] = 0;
+        // A negative strength tells the shader that this one is a line.
+        heads[at + 3] = -Math.max(0.001, far);
+        threadCount += 1;
+      }
+      s0 = s1;
+      c0 = c1;
+      near = far;
+    }
+  };
+
   /** Around the whole planet, seen from far away. */
-  const drawSpiral = (time: number, camera: Parameters<ReturnType<CreateNoteField>['update']>[4], calm: boolean) => {
+  const drawSpiral = (time: number, camera: Parameters<NoteField['update']>[4], calm: boolean) => {
     unit = HEAD;
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     up.setFromMatrixColumn(camera.matrixWorld, 1);
@@ -480,7 +597,13 @@ export const createNoteField: CreateNoteField = (kit) => {
         const size = REST_SIZE * smoothstep(APPEARS, GROWN, ahead) * smoothstep(-1.2, -0.8, ahead);
         if (size <= 0.01) continue;
         stand(rest.beat * beatAngle - travel, REST_HEIGHT, YAW);
+        if (running) origin.z -= ASIDE.by * smoothstep(ASIDE.beats * 2, 0, ahead);
         put('rest', 0, 0, size, size, 0, REST_TONE, 0, 0.7 * size);
+        halo(origin, REST_HALO * size, 1, 0, 2);
+      }
+      if (running && notes.length) {
+        findLines(notes[0]);
+        drawLines(course, here, travel);
       }
       if (spiral > 0.01) drawSpiral(time, camera, calm);
 
@@ -505,21 +628,17 @@ export const createNoteField: CreateNoteField = (kit) => {
   };
 };
 
-/** Beat at which a caught head is heard: its own, or the touch if that came later. */
-const soundsFrom = (note: CourseNote, touched: number) => Math.max(note.beat, touched);
 /** 0..1: how much a head is sounding. It is out when its written value is over. */
-const soundingNow = (note: CourseNote, touched: number, here: number) => {
-  if (here < touched) return 0;
-  const from = soundsFrom(note, touched);
-  const end = note.beat + note.beats;
-  const tail = Math.min(0.12, note.beats * 0.3);
-  const ring = smoothstep(from - 0.05, from + 0.03, here) * smoothstep(end, end - tail, here);
+const soundingNow = (from: number, until: number, here: number) => {
   // From the touch to the beat it only waits, already warm.
+  if (here < from - 0.05 || here >= until) return 0;
+  const tail = Math.min(0.12, (until - from) * 0.3);
+  const ring = smoothstep(from - 0.05, from + 0.03, here) * smoothstep(until, until - tail, here);
   return ring * (0.72 + 0.28 * Math.exp(-Math.max(0, here - from) * 2.4));
 };
 /** 1 as it is struck, gone a quarter of a beat later. */
-const strikeOf = (note: CourseNote, touched: number, here: number) => {
-  if (here < touched) return 0;
-  const since = here - soundsFrom(note, touched);
+const strikeOf = (from: number, here: number) => {
+  const since = here - from;
+  if (since < -0.05 || since > 0.28) return 0;
   return smoothstep(-0.05, 0.03, since) * smoothstep(0.28, 0.03, since);
 };

@@ -8,9 +8,13 @@ import { phraseBeats, symbols } from '../game/notation';
  * note is still sounding while the light leaves his feet.
  */
 export const ENDING = {
-  /** The world holds its breath: lights lower, everything slows down. */
+  /**
+   * The world holds its breath: everything slows down and the lights lower a
+   * little. Not more: the colour of the sky follows them, and a world that has
+   * just woken up must not look asleep again while he holds what he found.
+   */
   breath: 0.7,
-  breathLight: 0.55,
+  breathLight: 0.88,
   breathPace: 0.25,
   /** The ground has come to rest under him. */
   still: 1.15,
@@ -27,6 +31,7 @@ export const ENDING = {
   /** The world's own gesture. Each world starts its own from `cues.finale`. */
   wave: { from: 4.7, to: 6.7 },
   climb: { from: 6, every: 5 },
+  /** The closing words, and the soonest moment for the card: they are read first. */
   line: 6.4,
   card: 8.4,
   /** Reduced motion: one cut, softened by a cross-fade, instead of a flight. */
@@ -47,17 +52,44 @@ export interface Stretch {
   lights: number;
   /** The song comes back whole here: one bar of heart alone after the last one. */
   theme: number;
+  /** And here it is over. */
+  over: number;
 }
+
+/** What a tap asks for during the ending. */
+export type Haste = 'none' | 'words' | 'card';
+/** Until here a tap is still the end of the run: he was jumping. */
+const HURRY_AFTER = 2;
+/** After this long without a touch, in seconds, a tap is meant: it is not a thumb still jumping. */
+const MEANT_AFTER = 1.5;
+
+/**
+ * A tap brings the words sooner. It never takes their time away, and it does
+ * not cut the song: for that he has to tap again once he has read them. Whoever
+ * goes on drumming to the music hears it to the end. `rested`: seconds since
+ * the touch before this one.
+ */
+export const hasteAfterTap = (haste: Haste, seconds: number, rested: number): Haste => {
+  if (seconds >= ENDING.card) return rested >= MEANT_AFTER ? 'card' : haste;
+  return haste === 'none' && seconds > HURRY_AFTER ? 'words' : haste;
+};
+/** How many times faster the ending goes: only on the way to the words. */
+export const paceOfEnding = (haste: Haste, seconds: number) => (haste !== 'none' && seconds < ENDING.line ? 5 : 1);
+/** The song he put together is heard whole before anything is asked of him. */
+export const cardIsDue = (haste: Haste, seconds: number, songIsOver: boolean) =>
+  seconds >= ENDING.card && (songIsOver || haste === 'card');
 
 export const stretchOf = (course: Pick<Course, 'phrases' | 'start' | 'end' | 'score'>): Stretch => {
   const last = course.phrases[course.phrases.length - 1];
   const note = last?.written?.notes.at(-1);
   const meet = note ? last.start + note.at : course.end - course.score.meter;
+  const theme = course.end + course.score.meter;
   return {
     meet,
     seen: course.start + (course.end - course.start) * SEEN_FROM,
     lights: meet - LAST_STRETCH,
-    theme: course.end + course.score.meter
+    theme,
+    over: theme + course.score.theme.length * phraseBeats(course.score)
   };
 };
 

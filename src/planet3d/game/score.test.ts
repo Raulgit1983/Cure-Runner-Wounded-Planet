@@ -109,12 +109,21 @@ describe('when a head sounds', () => {
     for (const beats of [0.25, 0.5, 1, 2, 3, 4]) {
       for (let late = 0; late <= 0.22; late += 0.01) {
         const sound = soundingOf({ beat: 8, beats }, 8 + late);
-        if (!sound) {
-          expect(beats).toBe(0.25);
-          continue;
-        }
         expect(sound.beat).toBeGreaterThanOrEqual(8 + late - 1e-9);
-        expect(sound.beat + sound.beats).toBeCloseTo(8 + beats, 9);
+        // A semicorchea touched at the very end of its time rings a hair longer.
+        const over = sound.beat + sound.beats - (8 + beats);
+        expect(over).toBeGreaterThanOrEqual(-1e-9);
+        expect(over).toBeLessThanOrEqual(beats === 0.25 ? 0.1 : 1e-9);
+      }
+    }
+  });
+
+  it('is never silent when it lights, and a quick one sounds as it is touched', () => {
+    for (const beats of [0.25, 0.5]) {
+      for (let late = 0.01; late <= 0.22; late += 0.01) {
+        const sound = soundingOf({ beat: 8, beats }, 8 + late);
+        expect(sound.beat).toBe(8 + late);
+        expect(sound.beats).toBeGreaterThanOrEqual(beats / 2);
       }
     }
   });

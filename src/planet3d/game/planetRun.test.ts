@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Direction } from '../contracts';
-import { FIXED_STEP } from '../content/worldConfig';
+import { FIXED_STEP, HERO_HEIGHT } from '../content/worldConfig';
 import { songs } from '../scores/songs';
 import { createPlanetLayout } from '../world/planetLayout';
 import { createAutopilot } from './autopilot';
-import { createCourse, HIGH_SHAPE, LEDGE_HEIGHT, LOW_SHAPES, lowShapeOf, type Course } from './course';
+import { createCourse, DRAWN_HEAD, HANGS_AT, HIGH_SHAPE, LEDGE_HEIGHT, LOW_SHAPES, lowShapeOf, type Course } from './course';
 import { createJumper, doubleJump, heightAt, singleJump, traceJump } from './jumpPhysics';
-import { createRunModel, HERO_HALF_WIDTH, type RunEvent, type RunModel } from './runModel';
+import { createRunModel, GRACE_SECONDS, HERO_HALF_WIDTH, type RunEvent, type RunModel } from './runModel';
 
 const layout = createPlanetLayout();
 const lights: Direction[] = [];
@@ -139,6 +139,20 @@ describe.each(cases)('course of %s', (_name, score) => {
     }
   });
 
+  it('never leaves the thumb more than two bars with nothing at all', () => {
+    const busy = [course.start, ...course.notes.map(({ beat }) => beat), ...course.hazards.map(({ beat }) => beat)].sort((a, b) => a - b);
+    busy.forEach((beat, index) => {
+      if (index) expect(beat - busy[index - 1]).toBeLessThanOrEqual(score.meter * 2);
+    });
+    // An answer is for listening: something to jump at most, and never a note.
+    for (const phrase of course.phrases) {
+      if (phrase.written) continue;
+      const inside = ({ beat }: { beat: number }) => beat >= phrase.start && beat < phrase.start + phrase.beats;
+      expect(course.notes.some(inside)).toBe(false);
+      expect(course.hazards.filter(inside).map(({ beat, form }) => [beat - phrase.start, form])).toEqual([[score.meter, 'low']]);
+    }
+  });
+
   it('gives every low hazard a wide moment to tap', () => {
     const perSecond = course.beatArc / secondsPerBeat;
     for (const hazard of low) {
@@ -259,6 +273,66 @@ describe('a run', () => {
     expect(touched.some((event) => 'hazard' in event && event.hazard.form === 'high')).toBe(true);
     const calm = play(score, () => undefined).events.filter((event) => event.type === 'hit' || event.type === 'shielded');
     expect(calm.every((event) => 'hazard' in event && event.hazard.form === 'low')).toBe(true);
+  });
+
+  it('hits under a hanging hazard only once he reaches it', () => {
+    for (const score of runs) {
+      let hits = 0;
+      // Every moment to tap near it, and three ways of doing it.
+      for (let lead = -0.2; lead < 0.9; lead += 0.05) {
+        for (const hold of [0.02, 0.1, 0.17]) {
+          let released = Number.POSITIVE_INFINITY;
+          let time = 0;
+          const done = new Set<number>();
+          const model = createRunModel({ lights, score });
+          model.begin();
+          while (model.phase === 'running') {
+            const next = model.course.hazards.find(({ form, id }) => form === 'high' && !done.has(id));
+            time += FIXED_STEP;
+            if (next && ((next.beat - model.beats) * 60) / score.bpm <= lead) {
+              done.add(next.id);
+              model.press();
+              released = time + hold;
+            }
+            if (time >= released) model.release();
+            for (const event of model.step(FIXED_STEP)) {
+              if ((event.type !== 'hit' && event.type !== 'shielded') || event.hazard.form !== 'high') continue;
+              hits += 1;
+              expect(model.jumper.height + DRAWN_HEAD).toBeGreaterThan(HANGS_AT);
+            }
+          }
+        }
+      }
+      expect(hits).toBeGreaterThan(5);
+      // And a whole jump under it does reach it.
+      expect(singleJump.apex + HERO_HEIGHT).toBeGreaterThan(HIGH_SHAPE.underside + 0.3);
+    }
+  });
+
+  it('lets whoever comes back from a pause find himself before anything hits him', () => {
+    const score = songs['wounded-planet'];
+    // Stopped right before the first thorns, and nobody jumps.
+    const run = (comesBack: boolean) => {
+      let left = false;
+      return play(score, (model) => {
+        const [next] = model.course.hazards;
+        if (left || !next || ((next.beat - model.beats) * 60) / score.bpm > 0.45) return;
+        left = true;
+        if (comesBack) model.welcomeBack();
+      });
+    };
+    const course = createCourse(score, 4);
+    course.extend(Number.POSITIVE_INFINITY);
+    const [first, second] = course.hazards;
+    const hitAt = (comesBack: boolean) => {
+      const hit = run(comesBack).events.find((event) => event.type === 'hit');
+      return hit?.type === 'hit' ? hit.hazard.beat : undefined;
+    };
+    expect(hitAt(false)).toBe(first.beat);
+    expect(hitAt(true)).toBe(second.beat);
+    // Long enough to see him and tap, too short to run through two of them.
+    expect(GRACE_SECONDS).toBeGreaterThanOrEqual(1);
+    expect((GRACE_SECONDS * score.bpm) / 60).toBeLessThan(3);
   });
 
   it('lets a hero on the ground run past a ledge that lies down, and carries a jumper', () => {
