@@ -4,7 +4,6 @@ import {
   chomperStatus
 } from '@/game/content/chomperText';
 import { audioCueBus } from '@/game/services/audio/audioCueBus';
-import { confirmExit } from '@/ui/confirmExit';
 import { CHOMPER_RULES as R, type ChomperSnapshot } from '@/game/systems/boss/ChomperEncounter';
 import type { ChapterMode, CourseNote, CourseView, ModeHost, ModeState } from '../../contracts';
 import { mix, smoothstep } from '../../core/random';
@@ -25,8 +24,9 @@ import { createFight } from './fight';
 import { fetchGatheringFile, gatheringFile } from './gatheringFile';
 import type { GatheringScene } from './gatheringScene';
 import { createGlows } from './glow';
+import { askToLeave } from './leaveQuestion';
 import { createSongLights, type TuneHome } from './songLights';
-import { createTouchGuard } from './touchGuard';
+import { createTouchGuard, listenToFingers } from './touchGuard';
 import './encounter.css';
 
 /**
@@ -121,20 +121,31 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const lostPanel = make('div', 'planet3d__panel');
   // It comes by itself, under a thumb that was tapping to jump.
   const guard = createTouchGuard();
-  lost.addEventListener('pointerdown', () => guard.touch(performance.now()), true);
-  const guarded = (action: () => void) => (event?: MouseEvent) => {
-    if (guard.accepts(performance.now(), event?.detail === 0)) action();
+  const deafen = listenToFingers(guard);
+  /** Beginning again harms nothing and answers to any new touch; the way out waits for a pause. */
+  const guarded = (action: () => void, afterPause: boolean) => (event?: MouseEvent) => {
+    if (guard.accepts(performance.now(), event?.detail === 0, afterPause)) action();
   };
-  const retry = button(CHOMPER_PANELS.lost.action, guarded(() => comeBack(seen.notes)));
+  const retry = button(CHOMPER_PANELS.lost.action, guarded(() => comeBack(seen.notes), false));
+  // The whole journey closes behind this one: it asks first, as on the poster.
+  const ask = () => askToLeave(wayOut, () => host.leave());
+  const wayOut = button(planetText.leave, guarded(ask, true), true);
   lostPanel.append(
     make('h2', 'planet3d__panel-title', CHOMPER_PANELS.lost.title),
     make('p', 'planet3d__panel-body', CHOMPER_PANELS.lost.body),
     retry,
-    // The whole journey closes behind this one: it asks first, as on the poster.
-    button(planetText.leave, guarded(() => confirmExit(undefined, () => host.leave())), true)
+    wayOut
   );
   lost.append(lostPanel);
   lost.hidden = true;
+  /** The back gesture after a loss is the same door as the button, and asks the same. */
+  const dialog = layer.closest('dialog');
+  const back = (event: Event) => {
+    if (over !== 'lost') return;
+    event.preventDefault();
+    if (!lost.hidden) ask();
+  };
+  dialog?.addEventListener('cancel', back);
   // The two bars Chomper gives back note by note, inked as they come.
   const staff = createStaffHud();
   const paper = make('div', 'planet3d__encounter-staff');
@@ -496,7 +507,6 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
       comeIn();
     },
     press() {
-      guard.touch(performance.now());
       if (over === 'won' && quietTime > HURRY_AFTER) held = 0;
       if (over !== 'no') return;
       if (isEarly(seen)) waits = true;
@@ -550,6 +560,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     },
     dispose() {
       gone = true;
+      deafen();
+      dialog?.removeEventListener('cancel', back);
       stage.hero.shade = 1;
       staff.dispose();
       shark.node.position.set(0, 0, 0);
