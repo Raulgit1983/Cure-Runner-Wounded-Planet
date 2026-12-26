@@ -441,6 +441,15 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
     poster.show();
   };
 
+  /**
+   * The question may be asked while the camera comes down. If the entry card
+   * came up behind it, whoever stays goes on from there and not from the picture.
+   */
+  const ask = () => {
+    confirmExit(undefined, leave);
+    document.querySelector('.exit-confirmation')?.addEventListener('close', () => state.place === 'entry' && !disposed && entry.focus());
+  };
+
   const flow: JourneyFlow = {
     get state() {
       return state;
@@ -469,7 +478,7 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
       else if (means === 'leave') leave();
       // The poster asks by itself, as its own "Inicio" does.
       else if (poster) poster.askHome();
-      else confirmExit(undefined, leave);
+      else ask();
     },
     get character() {
       return character;
