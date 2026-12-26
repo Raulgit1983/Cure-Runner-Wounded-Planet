@@ -20,9 +20,11 @@ aquí) están en [december-2026/iphone-whiteout.md](december-2026/iphone-whiteou
 - El mismo día Raúl pidió que **el salto tenga su instrumento** (el gesto de la cuíca, un
   grito en forma de «U» con aire, hecho por la banda de cada mundo) y que **el choque sea
   un elemento percutivo** de esa banda (semillas como un chequeré, un platillo, un break).
-  Está construido, medido y revisado en la rama `claude/keen-keller-vv7m60` y en la página
-  privada de revisión; **no está en `main`**. Nadie lo ha oído: lo juzga Raúl jugando, y
-  subirlo necesita su palabra. Qué toca cada banda, las medidas y cómo bajarlo si cansa:
+  Está construido, medido y revisado. A la pregunta de si subirlo o probarlo antes en la
+  página privada, Raúl respondió «Sube»: **fue a `main` el 26 de diciembre**, otra subida
+  única de eso y nada más. **Si lees esto en `main`, esa subida se hizo.** Nadie lo había
+  oído antes de subir: Raúl lo juzga jugando en la dirección del juego, y lo que pida
+  cambiar vuelve a la rama. Qué toca cada banda, las medidas y cómo bajarlo si cansa:
   [december-2026/journey3d-sound.md](december-2026/journey3d-sound.md), «El salto y el
   choque».
 

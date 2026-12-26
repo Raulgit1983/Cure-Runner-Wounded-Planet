@@ -189,6 +189,8 @@ seis mundos. Los trozos de los mundos no crecen.
 
 **Nadie lo ha oído.** Que parezca una cuíca, que no canse y que el choque no suene a
 castigo son conjeturas que decide Raúl jugando. Tampoco se ha probado en un teléfono.
+Raúl pidió subirlo así («Sube», 26 de diciembre) para oírlo en el juego; lo que diga
+después de jugar manda sobre todo lo escrito aquí.
 
 **Si cansa o molesta:** primero bajar `level` en `jump` (o en `stumble`) de la paleta
 de ese mundo, unos 3 dB, es decir, multiplicar por 0,7. Si lo que sobra es el gesto,
