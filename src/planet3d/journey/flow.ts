@@ -17,6 +17,7 @@ import { createTravelVeil } from '../hud/travelVeil';
 import { createRunMode } from '../run/runMode';
 import type { JourneyRuntime } from '../runtime';
 import type { Spot } from '../shell/bindInput';
+import { askAgain } from './askAgain';
 import { createLineUp, type LineUp } from './lineUp';
 import { nextState, type JourneyEvent, type JourneyState } from './journeyMachine';
 import { reach, readReached } from './progress';
@@ -98,6 +99,8 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   let touch: { on: PlayableCharacterId | null; dx: number; dy: number } | null = null;
   /** Grows with every journey to a world; an older one that arrives is dropped. */
   let trip = 0;
+  /** Worlds that did not arrive the last time they were asked for. */
+  const missed = new Set<ChapterId>();
 
   const modeLayer = make('div', 'planet3d__mode');
   layer.append(modeLayer);
@@ -201,9 +204,12 @@ export const createJourneyFlow = (options: FlowOptions): JourneyFlow => {
   const bring = async (id: ChapterId, mine: number) => {
     let loaded: ChapterModule;
     try {
-      loaded = await options.fetchWorld(id);
+      const load = () => options.fetchWorld(id);
+      loaded = await (missed.has(id) ? askAgain(load) : load());
       await runtime.prepare(loaded);
+      missed.delete(id);
     } catch (error) {
+      missed.add(id);
       throw new WorldOffline(String(error));
     }
     if (disposed || mine !== trip) return;
