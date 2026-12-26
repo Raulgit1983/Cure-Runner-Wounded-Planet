@@ -18,6 +18,7 @@ import { createInkHullMaterial, createToonMaterial } from '../../render/inkMater
 import { bow, createToy, mixInk, ToyBuilder } from '../../render/toy';
 import { aheadOf, heightOf } from './arenaSpace';
 import { groundAt } from './bodyCurve';
+import { CUE_LEAD, sinceCue } from './cue';
 
 /**
  * What crosses the arena: the violet ink of Mateo's marker. A line first shows
@@ -37,8 +38,9 @@ const LOW = heightOf(R.lowY);
 const HIGH = heightOf(R.highY);
 const VIOLET = '#7a45a3';
 const VIOLET_LIGHT = '#b98ae0';
-/** How long the line stays wide and pale when «¡Ahora!» begins. */
-const CUE_SECONDS = 0.3;
+/** How long the line stays wide and pale once «¡Ahora!» has come. */
+const CUE_SECONDS = CUE_LEAD + 0.3;
+const CUE_COMES_SECONDS = 0.08;
 
 const createLane = ({ uniforms, disposer }: Kit) => {
   const own = {
@@ -195,7 +197,8 @@ export const createBreath = (kit: Kit): Breath => {
       shown = 0;
 
       // ------------------------------------------------------------- the line
-      const cue = attacking ? 1 - smoothstep(CUE_SECONDS * 0.6, CUE_SECONDS, s.phaseElapsed) : 0;
+      const said = sinceCue(s);
+      const cue = smoothstep(0, CUE_COMES_SECONDS, said) * smoothstep(CUE_SECONDS, CUE_SECONDS * 0.7, said);
       lane.mesh.visible = warning || (attacking && s.phaseProgress < 0.6);
       if (lane.mesh.visible) {
         const { own } = lane;

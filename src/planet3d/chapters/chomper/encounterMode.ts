@@ -19,6 +19,7 @@ import { createSongMemory } from '../../scores/songMemory';
 import { heightOf, songBeat } from './arenaSpace';
 import { createCueBot } from './bot';
 import { COIL } from './bodyCurve';
+import { isEarly, sinceCue } from './cue';
 import { createArenaFigure } from './figure';
 import { fetchGatheringFile, gatheringFile } from './gatheringFile';
 import type { GatheringScene } from './gatheringScene';
@@ -34,6 +35,8 @@ import './encounter.css';
 /** Chomper rises to his full height before the first warning. */
 const SET_OFF_SECONDS = 1.3;
 const HIT_SECONDS = 0.55;
+/** The shared pose of a landing, held while a quick jump waits. */
+const CROUCH = 0.08;
 /** After the last energy the picture stays: he sees what happened before the panel comes. */
 const LOST_SECONDS = 0.9;
 /** The stumble is heard before the song stops. */
@@ -79,7 +82,6 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   const effects = createEffects(world, kit.uniforms, kit.disposer);
   const songLights = createSongLights(kit);
   world.node.add(figure.node, notes.node, effects.node, songLights.node);
-
 
   // ------------------------------------------------------------- the gathering
   const glows = createGlows(kit, WORLDS);
@@ -144,6 +146,8 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
   let begun = false;
   let settingOff = 0;
   let hitLock = 0;
+  /** He answered the word at once: he bends his knees and jumps when it is good. */
+  let waits = false;
   let hits = 0;
   let quietTime = 0;
   let restSeconds = REST_SECONDS;
@@ -204,7 +208,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     status.animate?.([at(1), { ...at(1.07), offset: 0.15 }, { ...at(1), offset: 0.3 }, { ...at(1), offset: 0.7 }, {}], { duration: 1100, easing: 'ease-out' });
   };
   const write = () => {
-    const text = chomperInstruction(seen.phase, seen.attack);
+    const text = chomperInstruction(sinceCue(seen) >= 0 ? 'attack' : seen.phase, seen.attack);
     if (instruction.textContent !== text) instruction.textContent = text;
     const energy = chomperStatus(seen.lives, R.lives, seen.notes, R.notesToWin);
     if (status.textContent !== energy) status.textContent = energy;
@@ -233,6 +237,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     memory = createSongMemory(written);
     hits = 0;
     hitLock = 0;
+    waits = false;
     ringsUntil = -1;
     offered.id = 0;
     host.music()?.quiet();
@@ -326,6 +331,13 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     }
   };
 
+  const jump = () => {
+    if (!encounter.jump()) return;
+    const { jumpsUsed } = encounter.snapshot();
+    if (host.audible()) audioCueBus.emit({ type: 'jump_player', intensity: jumpsUsed > 1 ? 1.4 : 1 });
+    effects.dust(stage.hero.motion.height, 0.45);
+  };
+
   const step = (seconds: number) => {
     const { hero } = stage;
     const { motion } = hero;
@@ -340,6 +352,10 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     }
     if (over === 'no' && seen.phase !== 'ready') {
       if (bot?.(seen)) encounter.jump();
+      if (waits && !isEarly(seen)) {
+        waits = false;
+        jump();
+      }
       const before = seen;
       encounter.advance(seconds);
       seen = encounter.snapshot();
@@ -368,7 +384,7 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     motion.velocityY = seen.velocityY;
     motion.grounded = seen.grounded;
     motion.hitLockSeconds = hitLock;
-    motion.landingLockSeconds = 0;
+    motion.landingLockSeconds = waits ? CROUCH : 0;
     motion.pace = 0;
     motion.floor = 0;
     motion.jumps = seen.jumpsUsed;
@@ -462,10 +478,9 @@ export const createEncounterMode = (host: ModeHost): ChapterMode => {
     press() {
       guard.touch(performance.now());
       if (over === 'won') hurried ||= quietTime > HURRY_AFTER;
-      if (over !== 'no' || !encounter.jump()) return;
-      const { jumpsUsed } = encounter.snapshot();
-      if (host.audible()) audioCueBus.emit({ type: 'jump_player', intensity: jumpsUsed > 1 ? 1.4 : 1 });
-      effects.dust(stage.hero.motion.height, 0.45);
+      if (over !== 'no') return;
+      if (isEarly(seen)) waits = true;
+      else jump();
     },
     release() {
       // The encounter's jump does not depend on how long it is held.
