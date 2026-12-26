@@ -9,7 +9,7 @@ decisiones tomadas están en [december-2026/journey3d-brief.md](december-2026/jo
 («Quinto aviso»). Esta nota es el estado a las 04:40 UTC del 26; si la sesión se
 cortó, aquí está lo que falta.
 
-**En la rama `claude/keen-keller-vv7m60` (subido, `70ea052` o posterior):** el viaje
+**En la rama `claude/keen-keller-vv7m60` (subido, `1c98237` o posterior; desde ahí 877 pruebas y el segundo paso del motor de sonido: la respuesta del mundo con su hueco, las tres bandas igual de fuertes, −19,9 LUFS):** el viaje
 3D entero con la reunión de los amigos en la orilla, el encaje en pantallas, el pase
 de rendimiento, el motor nuevo de la banda (primer paso: paletas de timbre como
 datos; borradores A, B y C del primer planeta; un borrador para luna, bosque y
@@ -24,6 +24,10 @@ Nadie ha escuchado el sonido nuevo ni lo ha probado en un teléfono de verdad.
 
 **Página privada de revisión (solo de Raúl):**
 <https://claude.ai/artifact/HBmKaRiG8bxjV3SjYkSwwq> — el juego completo de esta rama.
+Al abrirla pregunta qué banda toca en el primer planeta (A, B o C: las mismas notas,
+otro timbre) y una letra pequeña en la esquina dice cuál suena. En la versión
+construida `?banda=a|b|c` cambia la banda de verdad (comprobado: sin valor o con un
+valor desconocido suena A).
 Se actualiza con `make-artifact-bands.py` (copia `dist/`, quita la CSP del juego
 porque el visor pone la suya, añade el selector de bandas) y se vuelve a subir a la
 misma página. La página pública de diciembre **no se toca**: es la versión anterior
@@ -45,9 +49,13 @@ que Raúl pidió conservar.
 2. *Costuras.* Tres revisores nuevos miran el juego ya unido (lo que se rompe donde
    se tocan dos áreas, la imagen entera, la versión construida) y tres arregladores
    corrigen lo confirmado en `j3d/v1` a `v3`.
-3. *Después:* llevar la dirección de timbre a la luna, el bosque, Chomper y la
-   canción final (cada mundo con su personalidad, el final las reúne); verificación
-   final; página de revisión con las tres bandas.
+3. *Los otros mundos.* En `j3d/wm` (luna: vidrio y aliento), `j3d/wf` (bosque:
+   madera, lengüeta y piel) y `j3d/wc` (Chomper: una lengüeta grave con dos voces, y
+   la canción final que reúne los colores); un integrador los une en `j3d/w`, iguala
+   el volumen de todo el viaje y dos revisores miden. Guion:
+   `scratchpad/sound/wf/worlds-run.js` (no está en el repositorio).
+4. *Después:* unir `j3d/md` (las tres bandas terminadas) y `j3d/w` a la rama,
+   verificación final y actualizar la página de revisión.
 
 **Decisiones que esperan a Raúl:**
 
